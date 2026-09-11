@@ -39,10 +39,11 @@ npm run server                   # Express backend on :3001
 npm run dev:all                  # both concurrently
 npm run server:watch             # backend with auto-reload
 npm run build                    # production frontend build
+npm test                         # run backend tests (node:test via tsx)
 ./start.sh                       # build + serve production
 ```
 
-No test runner is configured.
+Tests cover the backend proxy helpers (`server/*.test.ts`); the frontend has no test suite yet.
 
 ## Architecture — How the Pieces Connect
 
@@ -54,11 +55,11 @@ No test runner is configured.
                                                      SQLite DB (auth, settings, profiles)
 ```
 
-- The **agent** captures 802.11 frames via `pnet` on a monitor-mode interface, parses them in `beacon.rs`, stores everything in global `Lazy<Mutex<HashMap>>` state (in-memory only), and serves it through Axum handlers in `web.rs`. Attacks shell out to external tools (`mdk4`, `hostapd-mana`, `reaver`, etc.).
+- The **agent** captures 802.11 frames via `pnet` on a monitor-mode interface, parses them in the `beacon/` module, stores everything in global `Lazy<Mutex<HashMap>>` state (in-memory only), and serves it through Axum handlers in the `web/` module. Attacks shell out to external tools (`mdk4`, `hostapd-mana`, `reaver`, etc.).
 
 - The **dashboard frontend** fetches WiFi data directly from the agent (not from its own Express backend). The agent's API URL is stored per-user in the Express backend's SQLite DB and resolved client-side via `src/services/database.ts`. Pages fall back to example JSON from `public/` when no device URL is configured.
 
-- The **dashboard backend** only handles authentication (bcrypt + UUID session tokens) and user settings/profile storage. It does not proxy WiFi data.
+- The **dashboard backend** handles authentication (bcrypt + UUID session tokens) and user settings/profile storage, and hosts the **multi-device proxy** (`server/proxy.ts`, mounted at `/api/proxy`): it resolves a `device_id` from the query or body and forwards WiFi commands to the correct agent, fanning read requests out across all enabled devices.
 
 - **WebSocket notifications** flow from agent (`/api/ws/notifications`) directly to the React frontend (`src/contexts/WebSocketContext.tsx`), which dispatches `CustomEvent('ws-notification')` on `window`.
 

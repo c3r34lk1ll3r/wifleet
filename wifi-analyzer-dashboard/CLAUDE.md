@@ -27,7 +27,7 @@ npm run preview
 
 The frontend runs on port **3000** (Vite dev) or **3001** (production via Express). The backend always runs on **3001**.
 
-There is no test runner configured in this project.
+Run `npm test` to execute the backend test suite (`server/*.test.ts`, via `tsx --test`). The frontend has no test suite yet.
 
 ## Dev Credentials
 

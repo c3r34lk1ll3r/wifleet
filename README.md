@@ -19,7 +19,7 @@ A self-hosted platform for **802.11 monitoring, wireless threat detection, and a
                                                              SQLite (auth, profiles)
 ```
 
-- **`agent/`** — Rust + [Axum](https://github.com/tokio-rs/axum) backend. Captures 802.11 frames via `pnet` on a monitor-mode interface, parses them, keeps state in memory, and exposes a REST/WebSocket API on `:8080`. Active attacks are run by shelling out to standard tools (`mdk4`, `hostapd-mana`, `reaver`, `hcxdumptool`, …). See [`agent/README`](agent/CLAUDE.md) and [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md).
+- **`agent/`** — Rust + [Axum](https://github.com/tokio-rs/axum) backend. Captures 802.11 frames via `pnet` on a monitor-mode interface, parses them, keeps state in memory, and exposes a REST/WebSocket API on `:8080`. Active attacks are run by shelling out to standard tools (`mdk4`, `hostapd-mana`, `reaver`, `hcxdumptool`, …). See the architecture notes in [`agent/CLAUDE.md`](agent/CLAUDE.md) and the tool list in [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md).
 - **`wifi-analyzer-dashboard/`** — React 19 + [Refine](https://refine.dev/) + Ant Design frontend with a thin Express backend. The frontend talks **directly** to one or more agents; the Express backend handles authentication and settings and **proxies** WiFi commands to the correct agent based on a `device_id`. See [`wifi-analyzer-dashboard/README.md`](wifi-analyzer-dashboard/README.md).
 
 The dashboard is **multi-device**: register several agents (e.g. a Raspberry Pi in one location, a laptop in another) and switch between them from the UI. The proxy layer resolves the target agent per request.
@@ -99,7 +99,8 @@ Open `http://localhost:3000`, create an account, then register your agent's URL 
 |---|---|---|
 | Build | `cargo build` | `npm run build` |
 | Run | `sudo cargo run` | `npm run dev:all` |
-| Check | `cargo check` | `npm run build` (strict TS) |
+| Check | `cargo check` | `npx tsc --noEmit` (strict TS) |
+| Test | — (no tests yet) | `npm test` (backend) |
 | Lint/format | `cargo clippy` · `cargo fmt` | — |
 
 Both sub-projects have their own `CLAUDE.md` with deeper architecture notes.

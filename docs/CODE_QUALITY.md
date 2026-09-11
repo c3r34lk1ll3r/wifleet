@@ -3,21 +3,52 @@
 Living record of the clean-code effort (readability/maintainability only — no new features).
 Each iteration: **analyze → plan → implement → re-analyze**.
 
+Verification gates used throughout: `cargo fmt --check`, `cargo clippy`, `cargo check`
+(agent); `tsc --noEmit` for both TS configs and `npm test` (dashboard).
+
 ---
 
 ## Iteration 1 — Repository hygiene & GitHub readiness ✅
 
-**Analysis:** Source was reasonably modular, but the *repository* was not publishable: committed SQLite DBs / pcaps / generated reports (credential & real-data leak), ~45 screenshots, a 196 MB abandoned `web/wifilogger` Vue app, ~40 scattered AI-generated status-report docs, broken symlinks and scratch files, a junk 3-commit git history in `agent/` only, no root README/LICENSE/.gitignore, and a stale `agent/CLAUDE.md`.
+**Analysis:** Source was reasonably modular, but the *repository* was not publishable: committed SQLite DBs / pcaps / generated reports (credential & real-data leak), ~45 screenshots, a 196 MB abandoned `web/wifilogger` Vue app, ~40 scattered AI-generated status-report docs, scratch files, a junk 3-commit git history in `agent/` only, no root README/LICENSE/.gitignore, and a stale `agent/CLAUDE.md`.
 
-**Implemented:**
-- Fresh monorepo git history at the repo root (old `agent/.git` discarded).
-- Root `README.md`, GPL-3.0 `LICENSE`, comprehensive `.gitignore` (excludes build output, `node_modules`, and all runtime data: DBs, pcaps, `reports_storage/`, logs).
-- Deleted screenshots, `presentation/`, `slideshow/`, abandoned `agent/web/`, scratch/log/resume files, broken `eaphammer` symlink.
-- Consolidated docs into `docs/`, `agent/docs/`, `wifi-analyzer-dashboard/docs/`; deleted redundant `*_SUMMARY/*_FEATURE/*_IMPLEMENTATION` reports.
-- Updated `agent/CLAUDE.md` to the current module layout (`beacon/`, `web/`, `rogue.rs`, `db.rs`, …).
-- Verified `cargo check` passes (3 pre-existing dead-code warnings noted for a later iteration).
+**Implemented:** Fresh monorepo git history at the root; root `README.md`, GPL-3.0 `LICENSE`, comprehensive `.gitignore` (build output, `node_modules`, all runtime data); deleted screenshots/presentation/abandoned app/scratch; consolidated docs into `docs/`, `agent/docs/`, `wifi-analyzer-dashboard/docs/`; refreshed `agent/CLAUDE.md` to the real module layout.
 
-**Manual step still required (needs sudo):** remove root-owned runtime dirs:
-`sudo rm -rf agent/captures agent/data` — they are git-ignored so will not be published, but should be cleared locally.
+**Manual step (needs sudo, still pending):** `sudo rm -rf agent/captures agent/data` — git-ignored so they will never be published, but should be cleared locally.
 
-**Re-analysis → feeds Iteration 2:** The code itself now needs attention. Candidates spotted: dead code (clippy/`cargo check` warnings), large files (`beacon/parser.rs` ~2.1k LOC, `rogue.rs` ~1.7k, dashboard `defense/config.tsx` ~1.3k), likely duplicated fetch/proxy logic in the dashboard, and inconsistent error handling. Iteration 2 will start from a fresh lint/scan pass.
+## Iteration 2 — Agent lint, format & dead code ✅
+
+**Analysis:** `cargo clippy` reported 22 warnings: 19 mechanical readability (collapsible `if`, `map_or`) and 3 genuine dead-code items.
+
+**Implemented:** Auto-fixed the 19 readability lints; removed dead code (`HostapdCtrl::poll_sta`, `HostapdCtrl::stop_ap`, `StationInfo::parse_all_public`, unread `StopManaRequest.pid`); ran `cargo fmt`. **Result: clippy is warning-clean.**
+
+## Iteration 3 — Type-safe error handling (frontend) ✅
+
+**Analysis:** 235 `any` across `src` (strict-TS project); 29 `catch (e: any)` accessing `.message`; `errorFields` form-validation checks duplicated ad-hoc.
+
+**Implemented:** Added `src/utils/errors.ts` (`getErrorMessage`, `isFormValidationError`); converted 29 catch blocks to `catch (e: unknown)`; unified the inline `errorFields` checks. **Frontend `any` dropped 235 → 65; `tsc` clean.**
+
+## Iteration 4 — Type-safe errors & debug logging (backend) ✅
+
+**Analysis:** The Express backend mirrored the same smells: 34 `catch (e: any)` and verbose per-request proxy `console.log` tracing that would spam production.
+
+**Implemented:** Added `server/errors.ts` and `server/logger.ts` (server mirrors of the frontend helpers); converted all 34 catches to `unknown` + `getErrorMessage` (preserving each fallback string) with safe guards for `error.code` / `res.destroy(Error)`; gated the proxy traces behind `debugLog`. **Both `tsc` configs clean; 10/10 tests pass.**
+
+## Iteration 5 — Documentation accuracy & final consistency ✅
+
+**Analysis:** Re-reading the docs against the code surfaced a factual defect: root and dashboard docs claimed "no test runner / no tests", but `npm test` runs 10 passing backend tests. The root `CLAUDE.md` also still described `beacon.rs`/`web.rs` as single files and claimed the backend "does not proxy WiFi data" (it hosts the multi-device proxy).
+
+**Implemented:** Corrected the test claims (root + dashboard `CLAUDE.md`, root `README` dev table now lists `npm test`); fixed the stale `beacon.rs`/`web.rs` and "does not proxy" statements; fixed the misleading `agent/README` link.
+
+---
+
+## Final re-evaluation — GitHub readiness
+
+**Verified state (all green):** agent `fmt` clean & **0 clippy warnings**; frontend & backend `tsc` **0 errors**; **10/10 backend tests pass**. The repository now has a clean single history, a root README, a GPL-3.0 license with an authorized-use disclaimer, a `.gitignore` that keeps all sensitive runtime data out, and docs that match the code.
+
+**Verdict: ready to publish** once the one pending sudo cleanup is run.
+
+**Deliberately deferred (future work, higher risk / not "clean-code" scope):**
+- ~65 remaining frontend `any` and server data-shape `any`s (proper API response typing — a feature-typing effort best done with tests).
+- Large modules worth splitting for readability: `agent/src/beacon/parser.rs` (~2.1k LOC), `agent/src/rogue.rs` (~1.7k), `agent/src/web/mana/mod.rs` (~1.2k), dashboard `pages/defense/config.tsx` (~1.3k).
+- No frontend test suite; no CI workflow. Adding a GitHub Actions pipeline (clippy + tsc + tests) would guard all the gates above.
