@@ -1,3 +1,4 @@
+import { getErrorMessage } from './errors.js';
 /**
  * siem.ts — SIEM connector push logic.
  *
@@ -112,8 +113,8 @@ export async function pushAlertsToSiem(connector: SiemConnector, alerts: any[]):
     }
     const text = await res.text().catch(() => '');
     return { ok: false, status: res.status, error: text || `HTTP ${res.status}` };
-  } catch (err: any) {
-    return { ok: false, error: err.message || 'Connection failed' };
+  } catch (err: unknown) {
+    return { ok: false, error: getErrorMessage(err, 'Connection failed') };
   }
 }
 

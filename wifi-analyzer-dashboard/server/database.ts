@@ -1,3 +1,4 @@
+import { getErrorMessage } from './errors.js';
 import Database, { type Database as DatabaseType } from 'better-sqlite3';
 import bcrypt from 'bcryptjs';
 import path from 'path';
@@ -394,8 +395,13 @@ export const createUser = async (email: string, password: string): Promise<User>
       email: sanitizedEmail,
       created_at: new Date().toISOString(),
     };
-  } catch (error: any) {
-    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+  } catch (error: unknown) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 'SQLITE_CONSTRAINT_UNIQUE'
+    ) {
       throw new Error('Email already exists');
     }
     throw error;

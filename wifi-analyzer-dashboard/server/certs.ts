@@ -1,3 +1,4 @@
+import { getErrorMessage } from './errors.js';
 /**
  * certs.ts — Local certificate management.
  *
@@ -188,8 +189,8 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response) => {
       success: true,
       message: `Certificate set '${name}' generated successfully (CA + server + DH params + EAP users)`,
     });
-  } catch (err: any) {
-    res.json({ success: false, message: `Certificate generation failed: ${err.message}` });
+  } catch (err: unknown) {
+    res.json({ success: false, message: `Certificate generation failed: ${getErrorMessage(err)}` });
   }
 });
 
@@ -270,8 +271,8 @@ router.post('/upload', uploadFields, async (req: AuthenticatedRequest, res: Resp
       success: true,
       message: `Certificate set '${name}' uploaded successfully`,
     });
-  } catch (err: any) {
-    res.json({ success: false, message: `Upload failed: ${err.message}` });
+  } catch (err: unknown) {
+    res.json({ success: false, message: `Upload failed: ${getErrorMessage(err)}` });
   }
 });
 

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '../errors.js';
 /**
  * reports/router.ts — Express routes for the pen-test report generator.
  *
@@ -124,13 +125,13 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         const pdf = await renderPdfFromHtml(html);
         pdfPath = path.join(dir, `${baseName}.pdf`);
         await fs.writeFile(pdfPath, pdf);
-      } catch (err: any) {
-        console.error('[reports] PDF render failed:', err.message);
+      } catch (err: unknown) {
+        console.error('[reports] PDF render failed:', getErrorMessage(err));
         // HTML still gets stored — surface the failure but don't 500
         if (parsed.format === 'pdf') {
           // user explicitly requested only PDF — return error
           await fs.unlink(htmlPath).catch(() => {});
-          res.status(500).json({ error: `PDF rendering failed: ${err.message}` });
+          res.status(500).json({ error: `PDF rendering failed: ${getErrorMessage(err)}` });
           return;
         }
       }
@@ -159,9 +160,9 @@ router.post('/', async (req: AuthenticatedRequest, res: Response) => {
         pdf: !!pdfPath,
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[reports] generation failed:', err);
-    res.status(500).json({ error: err.message ?? 'Report generation failed' });
+    res.status(500).json({ error: getErrorMessage(err, 'Report generation failed') });
   }
 });
 
@@ -181,8 +182,8 @@ router.get('/', (req: AuthenticatedRequest, res: Response) => {
       };
     });
     res.json(safe);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message ?? 'Failed to list reports' });
+  } catch (err: unknown) {
+    res.status(500).json({ error: getErrorMessage(err, 'Failed to list reports') });
   }
 });
 
@@ -229,8 +230,8 @@ router.get('/:id/download', async (req: AuthenticatedRequest, res: Response) => 
     res.setHeader('Content-Type', format === 'pdf' ? 'application/pdf' : 'text/html; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buf);
-  } catch (err: any) {
-    res.status(500).json({ error: `Failed to read report file: ${err.message}` });
+  } catch (err: unknown) {
+    res.status(500).json({ error: `Failed to read report file: ${getErrorMessage(err)}` });
   }
 });
 

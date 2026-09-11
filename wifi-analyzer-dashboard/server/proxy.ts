@@ -1,3 +1,5 @@
+import { getErrorMessage } from './errors.js';
+import { debugLog } from './logger.js';
 /**
  * proxy.ts — Multi-device proxy router.
  *
@@ -93,7 +95,7 @@ async function fanOut<T>(
       }
 
       try {
-        console.log(`[proxy→device] GET ${url} (device: ${device.name})`);
+        debugLog(`[proxy→device] GET ${url} (device: ${device.name})`);
         const r = await fetch(url, {
           ...options,
           headers: { ...headers, ...(options?.headers as Record<string, string> ?? {}) },
@@ -101,16 +103,16 @@ async function fanOut<T>(
         });
 
         if (!r.ok) {
-          console.log(`[proxy←device] GET ${url} → ${r.status} ${r.statusText} (device: ${device.name})`);
+          debugLog(`[proxy←device] GET ${url} → ${r.status} ${r.statusText} (device: ${device.name})`);
           return { device, ok: false, error: `HTTP ${r.status} ${r.statusText}` };
         }
 
         const data = (await r.json()) as T;
-        console.log(`[proxy←device] GET ${url} → ${r.status} OK (device: ${device.name})`);
+        debugLog(`[proxy←device] GET ${url} → ${r.status} OK (device: ${device.name})`);
         return { device, ok: true, data };
-      } catch (err: any) {
-        console.log(`[proxy←device] GET ${url} → ERROR: ${err.message ?? 'Connection failed'} (device: ${device.name})`);
-        return { device, ok: false, error: err.message ?? 'Connection failed' };
+      } catch (err: unknown) {
+        debugLog(`[proxy←device] GET ${url} → ERROR: ${getErrorMessage(err, 'Connection failed')} (device: ${device.name})`);
+        return { device, ok: false, error: getErrorMessage(err, 'Connection failed') };
       }
     })
   );
@@ -151,7 +153,7 @@ async function forwardAction(
   }
 
   const bodyStr = method !== 'GET' ? JSON.stringify(body) : undefined;
-  console.log(`[proxy→device] ${method} ${url}${bodyStr ? ` body=${bodyStr}` : ''}`);
+  debugLog(`[proxy→device] ${method} ${url}${bodyStr ? ` body=${bodyStr}` : ''}`);
   try {
     const r = await fetch(url, {
       method,
@@ -161,11 +163,11 @@ async function forwardAction(
     });
 
     const data = await r.json().catch(() => ({}));
-    console.log(`[proxy←device] ${method} ${url} → ${r.status} ${r.ok ? 'OK' : r.statusText} data=${JSON.stringify(data)}`);
+    debugLog(`[proxy←device] ${method} ${url} → ${r.status} ${r.ok ? 'OK' : r.statusText} data=${JSON.stringify(data)}`);
     return { ok: r.ok, status: r.status, data };
-  } catch (err: any) {
-    console.log(`[proxy←device] ${method} ${url} → ERROR: ${err.message ?? 'Connection failed'}`);
-    return { ok: false, status: 502, data: { error: err.message ?? 'Connection failed' } };
+  } catch (err: unknown) {
+    debugLog(`[proxy←device] ${method} ${url} → ERROR: ${getErrorMessage(err, 'Connection failed')}`);
+    return { ok: false, status: 502, data: { error: getErrorMessage(err, 'Connection failed') } };
   }
 }
 
@@ -1055,9 +1057,9 @@ router.get('/capture/tcpdump/:iface/download', async (req: AuthenticatedRequest,
       return;
     }
     await pipeFetchToResponse(r, res);
-  } catch (err: any) {
-    if (!res.headersSent) respondOffline(res, err.message ?? 'Connection failed');
-    else res.destroy(err);
+  } catch (err: unknown) {
+    if (!res.headersSent) respondOffline(res, getErrorMessage(err, 'Connection failed'));
+    else res.destroy(err instanceof Error ? err : undefined);
   }
 });
 
@@ -1256,8 +1258,8 @@ router.post('/attacks/mana', async (req: AuthenticatedRequest, res: Response) =>
         res.status(502).json({ success: false, message: `Failed to upload certificates to agent: ${(uploadResult.data as any)?.message ?? 'unknown error'}` });
         return;
       }
-    } catch (err: any) {
-      res.status(500).json({ success: false, message: `Failed to read local certificates: ${err.message}` });
+    } catch (err: unknown) {
+      res.status(500).json({ success: false, message: `Failed to read local certificates: ${getErrorMessage(err)}` });
       return;
     }
   }
@@ -1493,10 +1495,10 @@ router.get('/handshakes/:id/download', async (req: AuthenticatedRequest, res: Re
     }
     // [P3.3] Stream the body straight to the client — no full buffering.
     await pipeFetchToResponse(r, res);
-  } catch (err: any) {
+  } catch (err: unknown) {
     // [P2.6] Standardized 502 + _offline flag for download fetch failures.
-    if (!res.headersSent) respondOffline(res, err.message ?? 'Connection failed');
-    else res.destroy(err);
+    if (!res.headersSent) respondOffline(res, getErrorMessage(err, 'Connection failed'));
+    else res.destroy(err instanceof Error ? err : undefined);
   }
 });
 
@@ -1527,10 +1529,10 @@ router.get('/attacks/mana/:interface/handshakes/download', async (req: Authentic
     }
     // [P3.3] Stream the body straight to the client — no full buffering.
     await pipeFetchToResponse(r, res);
-  } catch (err: any) {
+  } catch (err: unknown) {
     // [P2.6] Standardized 502 + _offline flag for download fetch failures.
-    if (!res.headersSent) respondOffline(res, err.message ?? 'Connection failed');
-    else res.destroy(err);
+    if (!res.headersSent) respondOffline(res, getErrorMessage(err, 'Connection failed'));
+    else res.destroy(err instanceof Error ? err : undefined);
   }
 });
 

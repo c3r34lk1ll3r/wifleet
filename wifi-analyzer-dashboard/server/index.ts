@@ -1,3 +1,4 @@
+import { getErrorMessage } from './errors.js';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { v4 as uuidv4 } from 'uuid';
@@ -146,10 +147,10 @@ app.post('/api/auth/register', authRateLimit, async (req: Request, res: Response
       user: { id: user.id, email: user.email },
       token: sessionId,
     });
-  } catch (error: any) {
-    console.error('Registration error:', error.message);
+  } catch (error: unknown) {
+    console.error('Registration error:', getErrorMessage(error));
     res.status(400).json({ 
-      error: error.message || 'Registration failed' 
+      error: getErrorMessage(error, 'Registration failed') 
     });
   }
 });
@@ -189,8 +190,8 @@ app.post('/api/auth/login', authRateLimit, async (req: Request, res: Response) =
       user: { id: user.id, email: user.email },
       token: sessionId,
     });
-  } catch (error: any) {
-    console.error('Login error:', error.message);
+  } catch (error: unknown) {
+    console.error('Login error:', getErrorMessage(error));
     res.status(500).json({ error: 'Login failed' });
   }
 });
@@ -201,8 +202,8 @@ app.post('/api/auth/logout', authMiddleware, (req: AuthenticatedRequest, res: Re
       deleteSession(req.sessionId);
     }
     res.json({ success: true });
-  } catch (error: any) {
-    console.error('Logout error:', error.message);
+  } catch (error: unknown) {
+    console.error('Logout error:', getErrorMessage(error));
     res.status(500).json({ error: 'Logout failed' });
   }
 });
@@ -247,8 +248,8 @@ app.get('/api/profile', authMiddleware, (req: AuthenticatedRequest, res: Respons
       auto_scan_on_connect: false,
       theme: 'dark',
     });
-  } catch (error: any) {
-    console.error('Get profile error:', error.message);
+  } catch (error: unknown) {
+    console.error('Get profile error:', getErrorMessage(error));
     res.status(500).json({ error: 'Failed to get profile' });
   }
 });
@@ -266,9 +267,9 @@ app.post('/api/profile', authMiddleware, (req: AuthenticatedRequest, res: Respon
       theme: theme || 'dark',
     });
     res.json({ success: true, profile });
-  } catch (error: any) {
-    console.error('Save profile error:', error.message);
-    res.status(400).json({ error: error.message || 'Failed to save profile' });
+  } catch (error: unknown) {
+    console.error('Save profile error:', getErrorMessage(error));
+    res.status(400).json({ error: getErrorMessage(error, 'Failed to save profile') });
   }
 });
 
@@ -277,8 +278,8 @@ app.get('/api/settings', authMiddleware, (req: AuthenticatedRequest, res: Respon
   try {
     const settings = getSettings(req.user!.id);
     res.json(settings || { api_url: null, api_key: null });
-  } catch (error: any) {
-    console.error('Get settings error:', error.message);
+  } catch (error: unknown) {
+    console.error('Get settings error:', getErrorMessage(error));
     res.status(500).json({ error: 'Failed to get settings' });
   }
 });
@@ -288,8 +289,8 @@ app.post('/api/settings', authMiddleware, (req: AuthenticatedRequest, res: Respo
     const { api_url, api_key } = req.body;
     const settings = upsertSettings(req.user!.id, api_url || null, api_key || null);
     res.json({ success: true, settings });
-  } catch (error: any) {
-    console.error('Save settings error:', error.message);
+  } catch (error: unknown) {
+    console.error('Save settings error:', getErrorMessage(error));
     res.status(500).json({ error: 'Failed to save settings' });
   }
 });
@@ -310,8 +311,8 @@ app.get('/api/devices', authMiddleware, (req: AuthenticatedRequest, res: Respons
         + '/ws/notifications',
     }));
     res.json(safe);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to list devices' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Failed to list devices') });
   }
 });
 
@@ -325,8 +326,8 @@ app.post('/api/devices', authMiddleware, (req: AuthenticatedRequest, res: Respon
     const device = createDevice(req.user!.id, name, api_url, api_key || null);
     const { api_key: _ak, user_id: _uid, ...safe } = device;
     res.status(201).json(safe);
-  } catch (error: any) {
-    res.status(400).json({ error: error.message || 'Failed to create device' });
+  } catch (error: unknown) {
+    res.status(400).json({ error: getErrorMessage(error, 'Failed to create device') });
   }
 });
 
@@ -339,8 +340,8 @@ app.get('/api/devices/:id', authMiddleware, (req: AuthenticatedRequest, res: Res
     }
     const { api_key, user_id: _uid, ...rest } = device;
     res.json({ ...rest, has_api_key: !!api_key });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to get device' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Failed to get device') });
   }
 });
 
@@ -350,9 +351,9 @@ app.put('/api/devices/:id', authMiddleware, (req: AuthenticatedRequest, res: Res
     const device = updateDevice(req.user!.id, parseInt(req.params.id as string), { name, api_url, api_key, enabled });
     const { api_key: _ak, user_id: _uid, ...safe } = device;
     res.json(safe);
-  } catch (error: any) {
-    const status = error.message === 'Device not found' ? 404 : 400;
-    res.status(status).json({ error: error.message || 'Failed to update device' });
+  } catch (error: unknown) {
+    const status = getErrorMessage(error) === 'Device not found' ? 404 : 400;
+    res.status(status).json({ error: getErrorMessage(error, 'Failed to update device') });
   }
 });
 
@@ -360,8 +361,8 @@ app.delete('/api/devices/:id', authMiddleware, (req: AuthenticatedRequest, res: 
   try {
     deleteDevice(req.user!.id, parseInt(req.params.id as string));
     res.json({ success: true });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to delete device' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Failed to delete device') });
   }
 });
 
@@ -387,8 +388,8 @@ app.get('/api/devices/:id/ping', authMiddleware, async (req: AuthenticatedReques
     } catch {
       res.json({ online: false, latency_ms: Date.now() - start, error: 'Connection failed' });
     }
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Ping failed' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Ping failed') });
   }
 });
 
@@ -398,8 +399,8 @@ app.get('/api/siem', authMiddleware, (req: AuthenticatedRequest, res: Response) 
   try {
     const connectors = listSiemConnectors(req.user!.id);
     res.json(connectors);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to list SIEM connectors' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Failed to list SIEM connectors') });
   }
 });
 
@@ -411,8 +412,8 @@ app.get('/api/siem/:id', authMiddleware, (req: AuthenticatedRequest, res: Respon
       return;
     }
     res.json(connector);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to get SIEM connector' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Failed to get SIEM connector') });
   }
 });
 
@@ -434,8 +435,8 @@ app.post('/api/siem', authMiddleware, (req: AuthenticatedRequest, res: Response)
       enabled: enabled !== undefined ? (enabled ? 1 : 0) : 1,
     });
     res.status(201).json(connector);
-  } catch (error: any) {
-    res.status(400).json({ error: error.message || 'Failed to create SIEM connector' });
+  } catch (error: unknown) {
+    res.status(400).json({ error: getErrorMessage(error, 'Failed to create SIEM connector') });
   }
 });
 
@@ -453,9 +454,9 @@ app.put('/api/siem/:id', authMiddleware, (req: AuthenticatedRequest, res: Respon
 
     const connector = updateSiemConnector(parseInt(req.params.id as string), req.user!.id, data);
     res.json(connector);
-  } catch (error: any) {
-    const status = error.message === 'SIEM connector not found' ? 404 : 400;
-    res.status(status).json({ error: error.message || 'Failed to update SIEM connector' });
+  } catch (error: unknown) {
+    const status = getErrorMessage(error) === 'SIEM connector not found' ? 404 : 400;
+    res.status(status).json({ error: getErrorMessage(error, 'Failed to update SIEM connector') });
   }
 });
 
@@ -463,8 +464,8 @@ app.delete('/api/siem/:id', authMiddleware, (req: AuthenticatedRequest, res: Res
   try {
     deleteSiemConnector(parseInt(req.params.id as string), req.user!.id);
     res.json({ success: true });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to delete SIEM connector' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Failed to delete SIEM connector') });
   }
 });
 
@@ -477,8 +478,8 @@ app.post('/api/siem/:id/test', authMiddleware, async (req: AuthenticatedRequest,
     }
     const result = await testSiemConnection(connector);
     res.json({ success: result.ok, status: result.status, error: result.error });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Test failed' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Test failed') });
   }
 });
 
@@ -500,8 +501,8 @@ app.post('/api/siem/:id/push', authMiddleware, async (req: AuthenticatedRequest,
       updateSiemConnectorStatus(connector.id, new Date().toISOString(), `ok (${alerts.length} alerts)`, null);
     }
     res.json({ success: result.ok, pushed: result.ok ? alerts.length : 0, error: result.error });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Push failed' });
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Push failed') });
   }
 });
 
