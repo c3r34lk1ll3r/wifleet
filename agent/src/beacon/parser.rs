@@ -2146,3 +2146,78 @@ pub fn parsing_qos_null(qos_null: libwifi::frame::QosNull, radiotap: Radiotap) -
     increment_data_counters(&bssid);
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // LLC/SNAP (8 bytes) with the EAPOL EtherType (0x888E) at bytes 6-7.
+    fn llc_snap_eapol() -> Vec<u8> {
+        vec![0xAA, 0xAA, 0x03, 0x00, 0x00, 0x00, 0x88, 0x8E]
+    }
+
+    #[test]
+    fn is_eapol_packet_is_bounds_safe_and_correct() {
+        // Short/empty inputs must not panic and must be rejected.
+        assert!(!is_eapol_packet(&[]));
+        assert!(!is_eapol_packet(&[0xAA; 3]));
+        assert!(!is_eapol_packet(&[0x00; 8])); // right length, wrong bytes
+        assert!(is_eapol_packet(&llc_snap_eapol()));
+    }
+
+    #[test]
+    fn get_eapol_message_type_is_bounds_safe() {
+        // Too short to hold the EAPOL key-info bytes → None, no panic.
+        assert_eq!(get_eapol_message_type(&[]), None);
+        assert_eq!(get_eapol_message_type(&[0u8; 10]), None);
+    }
+
+    #[test]
+    fn get_eapol_message_type_detects_m1() {
+        // payload = 8-byte LLC/SNAP + EAPOL where packet type (idx 1) == 3 and
+        // key-info (idx 5..6, big-endian) has ACK set (0x0080), MIC clear → M1.
+        let mut payload = llc_snap_eapol();
+        payload.extend_from_slice(&[0x01, 0x03, 0x00, 0x00, 0x02, 0x00, 0x80, 0x00, 0x00]);
+        assert_eq!(get_eapol_message_type(&payload), Some(1));
+    }
+
+    #[test]
+    fn extract_anonce_is_bounds_safe_and_extracts_32_bytes() {
+        assert_eq!(extract_anonce(&[0u8; 20]), None); // too short → no panic
+        let mut payload = vec![0u8; 8 + 49];
+        for (i, b) in payload[8 + 17..8 + 49].iter_mut().enumerate() {
+            *b = i as u8;
+        }
+        let anonce = extract_anonce(&payload).expect("57-byte frame yields an ANonce");
+        assert_eq!(anonce.len(), 64); // 32 bytes hex-encoded
+    }
+
+    #[test]
+    fn extract_pmkid_is_bounds_safe_on_short_input() {
+        // The PMKID parser must never panic on a truncated frame.
+        assert_eq!(extract_pmkid(&[]), None);
+        assert_eq!(extract_pmkid(&[0u8; 40]), None);
+    }
+
+    #[test]
+    fn extract_pmkid_reads_vendor_ie() {
+        // EAPOL data (after 8-byte LLC/SNAP) with a 22-byte key-data block:
+        // key-data length at EAPOL bytes 76-77, then a 0xDD IE carrying
+        // OUI 00:0F:AC type 04 + a 16-byte PMKID.
+        let mut eapol = vec![0u8; 78];
+        let pmkid = [0x11u8; 16];
+        let mut key_data = vec![0xDD, 0x14, 0x00, 0x0F, 0xAC, 0x04];
+        key_data.extend_from_slice(&pmkid);
+        eapol[76] = 0x00;
+        eapol[77] = key_data.len() as u8;
+        eapol.extend_from_slice(&key_data);
+
+        let mut payload = vec![0u8; 8]; // LLC/SNAP placeholder
+        payload.extend_from_slice(&eapol);
+
+        assert_eq!(
+            extract_pmkid(&payload).as_deref(),
+            Some(&*hex::encode(pmkid))
+        );
+    }
+}

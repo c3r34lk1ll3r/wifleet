@@ -78,7 +78,31 @@ by the existing hardening (the net addition was `CatchPanicLayer`).
 
 ---
 
+---
+
+## Iteration 7 — CI and tests ✅
+
+**Analysis:** nothing mechanically guarded the clean state, and the agent had
+**zero** tests despite being the security-critical component.
+
+**Implemented:**
+- `.github/workflows/ci.yml` — two jobs: **Agent** (`cargo fmt --check`,
+  `cargo clippy --all-targets -D warnings`, `cargo test`) and **Dashboard**
+  (`npm install --legacy-peer-deps`, strict `tsc` for both configs, `npm test`).
+- Agent unit tests (first in the crate): `auth.rs` (constant-time compare,
+  query-param parsing incl. a regression guard, percent-decoding, single-use
+  tickets) and `beacon/parser.rs` (EAPOL detection, message-type, ANonce and
+  PMKID — proving **no panic on short/malformed frames** plus correct
+  extraction). Writing these found and fixed a latent `query_param` bug (a
+  valueless pair aborted the search).
+- Backend `server/errors.test.ts` for `getErrorMessage`.
+
+**Verified:** agent `cargo test` 10/10; backend `npm test` 15/15; clippy
+`--all-targets` clean; both `tsc` clean.
+
+---
+
 **Deliberately deferred (future work, higher risk / not "clean-code" scope):**
-- ~65 remaining frontend `any` and server data-shape `any`s (proper API response typing — a feature-typing effort best done with tests).
+- ~65 remaining frontend `any` and server data-shape `any`s (proper API response typing).
 - Large modules worth splitting for readability: `agent/src/beacon/parser.rs` (~2.1k LOC), `agent/src/rogue.rs` (~1.7k), `agent/src/web/mana/mod.rs` (~1.2k), dashboard `pages/defense/config.tsx` (~1.3k).
-- No frontend test suite; no CI workflow. Adding a GitHub Actions pipeline (clippy + tsc + tests) would guard all the gates above.
+- No frontend test suite yet (no in-browser/component runner). The shared `errors.ts` logic is covered on the backend via its mirror; adding Vitest for component/util tests is the natural next step.

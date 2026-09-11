@@ -88,8 +88,11 @@ fn presented_key(req: &Request) -> Option<String> {
 fn query_param(query: Option<&str>, name: &str) -> Option<String> {
     let query = query?;
     for pair in query.split('&') {
-        let (k, v) = pair.split_once('=')?;
-        if k == name {
+        // Skip valueless fragments (e.g. "foo" in "foo&api_key=bar") rather than
+        // aborting the whole search.
+        if let Some((k, v)) = pair.split_once('=')
+            && k == name
+        {
             return Some(percent_decode(v));
         }
     }
@@ -169,4 +172,55 @@ fn consume_ws_ticket(ticket: &str) -> bool {
 pub async fn ws_ticket_handler() -> Json<serde_json::Value> {
     let (ticket, expires_in) = issue_ws_ticket();
     Json(serde_json::json!({ "ticket": ticket, "expires_in": expires_in }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn constant_time_eq_matches_only_identical_bytes() {
+        assert!(constant_time_eq(b"secret-key", b"secret-key"));
+        assert!(!constant_time_eq(b"secret-key", b"secret-keX"));
+        assert!(!constant_time_eq(b"secret", b"secret-key")); // different length
+        assert!(constant_time_eq(b"", b""));
+    }
+
+    #[test]
+    fn query_param_finds_value_and_tolerates_odd_pairs() {
+        assert_eq!(
+            query_param(Some("api_key=abc123"), "api_key").as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(
+            query_param(Some("x=1&ticket=t9&y=2"), "ticket").as_deref(),
+            Some("t9")
+        );
+        // A valueless fragment must not abort the search (regression guard).
+        assert_eq!(
+            query_param(Some("flag&api_key=k"), "api_key").as_deref(),
+            Some("k")
+        );
+        assert_eq!(query_param(Some("a=1"), "missing"), None);
+        assert_eq!(query_param(None, "api_key"), None);
+    }
+
+    #[test]
+    fn percent_decode_handles_escapes_and_plus() {
+        assert_eq!(percent_decode("a%20b"), "a b");
+        assert_eq!(percent_decode("a+b"), "a b");
+        assert_eq!(percent_decode("plain"), "plain");
+        assert_eq!(percent_decode("100%25"), "100%");
+        // Malformed escape is left as-is rather than panicking.
+        assert_eq!(percent_decode("bad%zz"), "bad%zz");
+    }
+
+    #[test]
+    fn ws_tickets_are_single_use() {
+        let (ticket, ttl) = issue_ws_ticket();
+        assert_eq!(ttl, TICKET_TTL.as_secs());
+        assert!(consume_ws_ticket(&ticket), "first use should succeed");
+        assert!(!consume_ws_ticket(&ticket), "reuse must fail");
+        assert!(!consume_ws_ticket("never-issued"), "bogus must fail");
+    }
 }
