@@ -43,11 +43,11 @@ pub fn maybe_stop_jam_hopper(attack_type: &str, interface: Option<&str>) {
     if jam_iface_still_active(iface) {
         return; // other jam modes still running on this iface
     }
-    if let Ok(mut hoppers) = JAM_HOPPERS.lock() {
-        if let Some(flag) = hoppers.remove(iface) {
-            flag.store(true, Ordering::Relaxed);
-            tracing::debug!("Signalled channel-jam hopper to stop on {}", iface);
-        }
+    if let Ok(mut hoppers) = JAM_HOPPERS.lock()
+        && let Some(flag) = hoppers.remove(iface)
+    {
+        flag.store(true, Ordering::Relaxed);
+        tracing::debug!("Signalled channel-jam hopper to stop on {}", iface);
     }
 }
 
@@ -944,10 +944,10 @@ pub async fn channel_jam_attack(
         // the hopper loop. Replace any pre-existing flag for the same interface (the
         // previous hopper will see the new flag's owner's drop and our new `store(true)`).
         let stop_flag = Arc::new(AtomicBool::new(false));
-        if let Ok(mut hoppers) = JAM_HOPPERS.lock() {
-            if let Some(old) = hoppers.insert(interface.clone(), stop_flag.clone()) {
-                old.store(true, Ordering::Relaxed);
-            }
+        if let Ok(mut hoppers) = JAM_HOPPERS.lock()
+            && let Some(old) = hoppers.insert(interface.clone(), stop_flag.clone())
+        {
+            old.store(true, Ordering::Relaxed);
         }
         let thread_flag = stop_flag.clone();
 

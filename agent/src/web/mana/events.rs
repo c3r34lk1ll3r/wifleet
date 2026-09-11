@@ -30,16 +30,16 @@ pub async fn clear_event_log(Json(payload): Json<ClearDataRequest>) -> Json<serd
 }
 
 pub(super) fn stop_event_listener(interface: &str) {
-    if let Ok(mut listeners) = EVENT_LISTENERS.lock() {
-        if let Some(stop_tx) = listeners.remove(interface) {
-            // [A3] Log if stop signal fails to send
-            if let Err(e) = stop_tx.send(true) {
-                tracing::warn!(
-                    "Failed to send stop signal for event listener on {}: {}",
-                    interface,
-                    e
-                );
-            }
+    if let Ok(mut listeners) = EVENT_LISTENERS.lock()
+        && let Some(stop_tx) = listeners.remove(interface)
+    {
+        // [A3] Log if stop signal fails to send
+        if let Err(e) = stop_tx.send(true) {
+            tracing::warn!(
+                "Failed to send stop signal for event listener on {}: {}",
+                interface,
+                e
+            );
         }
     }
 }

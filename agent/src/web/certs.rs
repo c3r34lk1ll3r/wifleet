@@ -92,8 +92,8 @@ pub async fn list_certs_hostapd() -> Result<Json<CertsListResponse>, StatusCode>
         let mut not_after = String::new();
 
         // Parse server cert details if it exists
-        if has_server {
-            if let Ok(output) = Command::new("openssl")
+        if has_server
+            && let Ok(output) = Command::new("openssl")
                 .args([
                     "x509",
                     "-noout",
@@ -106,18 +106,17 @@ pub async fn list_certs_hostapd() -> Result<Json<CertsListResponse>, StatusCode>
                 .arg(dir.join("server.pem"))
                 .output()
                 .await
-            {
-                let text = String::from_utf8_lossy(&output.stdout);
-                for line in text.lines() {
-                    if let Some(v) = line.strip_prefix("subject=") {
-                        subject = v.trim().to_string();
-                    } else if let Some(v) = line.strip_prefix("issuer=") {
-                        issuer = v.trim().to_string();
-                    } else if let Some(v) = line.strip_prefix("notBefore=") {
-                        not_before = v.trim().to_string();
-                    } else if let Some(v) = line.strip_prefix("notAfter=") {
-                        not_after = v.trim().to_string();
-                    }
+        {
+            let text = String::from_utf8_lossy(&output.stdout);
+            for line in text.lines() {
+                if let Some(v) = line.strip_prefix("subject=") {
+                    subject = v.trim().to_string();
+                } else if let Some(v) = line.strip_prefix("issuer=") {
+                    issuer = v.trim().to_string();
+                } else if let Some(v) = line.strip_prefix("notBefore=") {
+                    not_before = v.trim().to_string();
+                } else if let Some(v) = line.strip_prefix("notAfter=") {
+                    not_after = v.trim().to_string();
                 }
             }
         }

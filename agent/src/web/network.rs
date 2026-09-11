@@ -52,13 +52,13 @@ pub async fn start_forwarding(
     }
 
     // Check if already forwarding for this AP interface
-    if let Ok(state) = FORWARDING_STATE.lock() {
-        if state.contains_key(ap) {
-            return Ok(Json(ForwardResponse {
-                success: true,
-                message: format!("Forwarding already active for {}", ap),
-            }));
-        }
+    if let Ok(state) = FORWARDING_STATE.lock()
+        && state.contains_key(ap)
+    {
+        return Ok(Json(ForwardResponse {
+            success: true,
+            message: format!("Forwarding already active for {}", ap),
+        }));
     }
 
     // 1. Enable ip_forward

@@ -388,15 +388,15 @@ pub struct DhcpStopRequest {
 
 pub async fn stop_dhcp_server(Json(payload): Json<DhcpStopRequest>) -> Json<StopAttackResponse> {
     // [A2] Validate interface name if provided
-    if let Some(ref iface) = payload.interface {
-        if !super::common::is_valid_interface_name(iface) {
-            return Json(StopAttackResponse {
-                success: false,
-                message:
-                    "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
-                        .to_string(),
-            });
-        }
+    if let Some(ref iface) = payload.interface
+        && !super::common::is_valid_interface_name(iface)
+    {
+        return Json(StopAttackResponse {
+            success: false,
+            message:
+                "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
+                    .to_string(),
+        });
     }
     if let Some(ref iface) = payload.interface {
         // Remove tracked registry entries for this interface first — the owned

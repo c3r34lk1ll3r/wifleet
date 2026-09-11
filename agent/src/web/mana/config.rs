@@ -161,7 +161,7 @@ pub(super) fn generate_hostapd_config(
             || config
                 .karma_ssid_list
                 .as_ref()
-                .map_or(false, |l| !l.is_empty())
+                .is_some_and(|l| !l.is_empty())
         {
             c.push_str(&format!("karma_ssid_list_file={}\n", ssid_list_path));
         }

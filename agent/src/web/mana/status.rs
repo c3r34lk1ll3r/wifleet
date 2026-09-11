@@ -174,49 +174,48 @@ pub(super) fn get_captured_data(interface: &str) -> ManaCapturedData {
     let eap_cred_file = format!("{}/karma_creds_{}.log", WORK_DIR, interface);
     let mut eap_credentials = eap::parse_eap_credentials(&eap_cred_file);
     // Enrich with client MAC from event log (ctrl events have sa= but the cred file may not)
-    if let Ok(logs) = EVENT_LOG.lock() {
-        if let Some(events) = logs.get(interface) {
-            let mut identity_mac: std::collections::HashMap<String, String> =
-                std::collections::HashMap::new();
-            for event in events {
-                if event.event_type == "eap_credential" {
-                    // message: "EAP credential captured from AA:BB:CC:DD:EE:FF"
-                    // details: "EAP-GTC identity=user ..."
-                    let mac = event
-                        .message
-                        .strip_prefix("EAP credential captured from ")
-                        .unwrap_or("")
-                        .to_string();
-                    if !mac.is_empty() {
-                        if let Some(ref details) = event.details {
-                            if let Some(id_start) = details.find("identity=") {
-                                let rest = &details[id_start + 9..];
-                                let id = rest.split_whitespace().next().unwrap_or("").to_string();
-                                if !id.is_empty() {
-                                    identity_mac.insert(id, mac);
-                                }
-                            }
-                        }
+    if let Ok(logs) = EVENT_LOG.lock()
+        && let Some(events) = logs.get(interface)
+    {
+        let mut identity_mac: std::collections::HashMap<String, String> =
+            std::collections::HashMap::new();
+        for event in events {
+            if event.event_type == "eap_credential" {
+                // message: "EAP credential captured from AA:BB:CC:DD:EE:FF"
+                // details: "EAP-GTC identity=user ..."
+                let mac = event
+                    .message
+                    .strip_prefix("EAP credential captured from ")
+                    .unwrap_or("")
+                    .to_string();
+                if !mac.is_empty()
+                    && let Some(ref details) = event.details
+                    && let Some(id_start) = details.find("identity=")
+                {
+                    let rest = &details[id_start + 9..];
+                    let id = rest.split_whitespace().next().unwrap_or("").to_string();
+                    if !id.is_empty() {
+                        identity_mac.insert(id, mac);
                     }
-                } else if event.event_type == "eap_identity" {
-                    // message: "EAP identity 'user' from AA:BB:CC:DD:EE:FF"
-                    if let Some(rest) = event.message.strip_prefix("EAP identity '") {
-                        if let Some(sep) = rest.find("' from ") {
-                            let id = rest[..sep].to_string();
-                            let mac = rest[sep + 7..].to_string();
-                            if !id.is_empty() && !mac.is_empty() {
-                                identity_mac.insert(id, mac);
-                            }
-                        }
+                }
+            } else if event.event_type == "eap_identity" {
+                // message: "EAP identity 'user' from AA:BB:CC:DD:EE:FF"
+                if let Some(rest) = event.message.strip_prefix("EAP identity '")
+                    && let Some(sep) = rest.find("' from ")
+                {
+                    let id = rest[..sep].to_string();
+                    let mac = rest[sep + 7..].to_string();
+                    if !id.is_empty() && !mac.is_empty() {
+                        identity_mac.insert(id, mac);
                     }
                 }
             }
-            for cred in &mut eap_credentials {
-                if cred.client_mac.is_empty() {
-                    if let Some(mac) = identity_mac.get(&cred.identity) {
-                        cred.client_mac = mac.clone();
-                    }
-                }
+        }
+        for cred in &mut eap_credentials {
+            if cred.client_mac.is_empty()
+                && let Some(mac) = identity_mac.get(&cred.identity)
+            {
+                cred.client_mac = mac.clone();
             }
         }
     }

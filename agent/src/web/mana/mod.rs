@@ -208,7 +208,6 @@ pub struct ManaResponse {
 
 #[derive(Deserialize)]
 pub struct StopManaRequest {
-    pub pid: Option<u32>,
     pub interface: Option<String>,
 }
 
@@ -588,15 +587,15 @@ pub async fn stop_mana_attack(Json(payload): Json<StopManaRequest>) -> Json<Stop
     use std::process::Command;
 
     // [A2] Validate interface name if provided
-    if let Some(ref iface) = payload.interface {
-        if !super::common::is_valid_interface_name(iface) {
-            return Json(StopAttackResponse {
-                success: false,
-                message:
-                    "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
-                        .to_string(),
-            });
-        }
+    if let Some(ref iface) = payload.interface
+        && !super::common::is_valid_interface_name(iface)
+    {
+        return Json(StopAttackResponse {
+            success: false,
+            message:
+                "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
+                    .to_string(),
+        });
     }
 
     // [A5] Acquire per-interface lock to prevent concurrent start/stop races
@@ -616,13 +615,12 @@ pub async fn stop_mana_attack(Json(payload): Json<StopManaRequest>) -> Json<Stop
 
     // Try graceful shutdown via socket first
     let mut terminated_via_socket = false;
-    if let Some(ref iface) = payload.interface {
-        if let Ok(ctrl) = HostapdCtrl::connect(iface).await {
-            if ctrl.terminate().await.unwrap_or(false) {
-                terminated_via_socket = true;
-                tracing::info!("Terminated hostapd via socket for {}", iface);
-            }
-        }
+    if let Some(ref iface) = payload.interface
+        && let Ok(ctrl) = HostapdCtrl::connect(iface).await
+        && ctrl.terminate().await.unwrap_or(false)
+    {
+        terminated_via_socket = true;
+        tracing::info!("Terminated hostapd via socket for {}", iface);
     }
 
     // If socket TERMINATE didn't work and we have a PID, try connecting by scanning interfaces

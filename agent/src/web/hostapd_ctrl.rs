@@ -161,12 +161,6 @@ impl HostapdCtrl {
         Ok(resp.trim() == "OK")
     }
 
-    /// Poll a station (send QoS null frame to check if alive).
-    pub async fn poll_sta(&self, mac: &str) -> Result<bool, String> {
-        let resp = self.request(&format!("POLL_STA {}", mac)).await?;
-        Ok(resp.trim() == "OK")
-    }
-
     /// Enable AP on the interface.
     pub async fn enable(&self) -> Result<bool, String> {
         let resp = self.request("ENABLE").await?;
@@ -176,12 +170,6 @@ impl HostapdCtrl {
     /// Disable AP on the interface (disconnects all stations).
     pub async fn disable(&self) -> Result<bool, String> {
         let resp = self.request("DISABLE").await?;
-        Ok(resp.trim() == "OK")
-    }
-
-    /// Stop AP operation.
-    pub async fn stop_ap(&self) -> Result<bool, String> {
-        let resp = self.request("STOP_AP").await?;
         Ok(resp.trim() == "OK")
     }
 
@@ -313,22 +301,6 @@ pub struct StationInfo {
 }
 
 impl StationInfo {
-    /// Parse a response containing multiple station blocks.
-    /// Format:
-    /// ```
-    /// 00:11:22:33:44:55
-    /// flags=AUTHENTICATED ASSOCIATED
-    /// aid=1
-    /// ...
-    ///
-    /// aa:bb:cc:dd:ee:ff
-    /// flags=...
-    /// ```
-    /// Public wrapper for diagnostic use from mana.rs
-    pub fn parse_all_public(response: &str) -> Vec<Self> {
-        Self::parse_all(response)
-    }
-
     /// Parse a single station response from STA-FIRST or STA-NEXT.
     /// Format: MAC on first line, then key=value pairs.
     fn parse_single(response: &str) -> Option<Self> {
@@ -433,8 +405,8 @@ impl KarmaStatus {
     fn parse(response: &str) -> Self {
         let raw = parse_key_value_response(response);
         Self {
-            karma_enabled: raw.get("karma_enabled").map_or(false, |v| v == "1"),
-            karma_loud: raw.get("karma_loud").map_or(false, |v| v == "1"),
+            karma_enabled: raw.get("karma_enabled").is_some_and(|v| v == "1"),
+            karma_loud: raw.get("karma_loud").is_some_and(|v| v == "1"),
             karma_loud_interval: raw
                 .get("karma_loud_interval")
                 .and_then(|v| v.parse().ok())
@@ -693,9 +665,9 @@ pub fn spawn_event_listener(
                                     tracing::debug!("[{}] Karma probe resp: {} -> {}", interface, mac, spoofed_ssid);
 
                                     // Dynamic loud-mode: append new SSID to list file and reload
-                                    if loud_mode {
-                                        if let (Some(path), Some(cmd)) = (&ssid_list_path, &cmd_ctrl) {
-                                            if known_ssids.insert(spoofed_ssid.clone()) {
+                                    if loud_mode
+                                        && let (Some(path), Some(cmd)) = (&ssid_list_path, &cmd_ctrl)
+                                            && known_ssids.insert(spoofed_ssid.clone()) {
                                                 // New SSID — append to file and reload
                                                 use std::io::Write;
                                                 if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -714,8 +686,6 @@ pub fn spawn_event_listener(
                                                     ),
                                                 }
                                             }
-                                        }
-                                    }
 
                                     ("karma_probe_resp", format!("Spoofed '{}' for {}", spoofed_ssid, mac), Some(format!("signal={}", signal)))
                                 }
