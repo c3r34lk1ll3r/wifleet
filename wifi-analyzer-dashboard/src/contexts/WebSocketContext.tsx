@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useGetIdentity } from '@refinedev/core';
 import { useLocation } from 'react-router-dom';
 import { AuthUser } from '../services/authProvider';
-import { listDevices, DevicePublic } from '../services/deviceApi';
+import { listDevices, fetchWsTicket, DevicePublic } from '../services/deviceApi';
 import {
   LoggedNotification,
   appendNotification,
@@ -176,7 +176,8 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     connectionsRef.current.set(device.id, conn);
     devicesRef.current.set(device.id, device);
 
-    const ws = new WebSocket(device.ws_url);
+    const startSocket = (wsUrl: string) => {
+    const ws = new WebSocket(wsUrl);
     conn.ws = ws;
 
     ws.onopen = () => {
@@ -218,6 +219,22 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (current) connectDevice(current.device);
       }, delay) as unknown as number;
     };
+    };
+
+    // A network-exposed agent requires an API key. Browsers can't set an
+    // Authorization header on a WebSocket, so fetch a short-lived ticket
+    // (the backend holds the key) and pass it as a query parameter.
+    const base = device.ws_url!; // guaranteed by the early return above
+    if (device.has_api_key) {
+      fetchWsTicket(device.id)
+        .then((ticket) => {
+          const sep = base.includes('?') ? '&' : '?';
+          startSocket(ticket ? `${base}${sep}ticket=${encodeURIComponent(ticket)}` : base);
+        })
+        .catch(() => startSocket(base));
+    } else {
+      startSocket(base);
+    }
   }, []);
 
   // ── Disconnect one device ───────────────────────────────────────────────────

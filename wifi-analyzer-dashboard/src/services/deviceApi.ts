@@ -51,3 +51,10 @@ export const deleteDevice = (id: number): Promise<void> =>
 
 export const pingDevice = (id: number): Promise<PingResult> =>
   request(`/devices/${id}/ping`);
+
+// Obtain a short-lived WebSocket ticket for a device whose agent requires an
+// API key. The backend holds the key and mints the ticket; `null` means the
+// agent needs no authentication (loopback-bound). See the agent's auth.rs.
+export const fetchWsTicket = (deviceId: number): Promise<string | null> =>
+  request<{ ticket: string | null }>(`/proxy/ws-ticket?device_id=${deviceId}`)
+    .then((r) => r.ticket ?? null);

@@ -455,6 +455,29 @@ function mergeChannelAnalysis(results: DeviceResult<any>[]): {
 
 // ── Data-read proxy routes ────────────────────────────────────────────────────
 
+// Mint a short-lived WebSocket ticket for one device. The browser can't send
+// the Authorization header on a WS handshake, so it asks us (we hold the key)
+// and we forward to the agent's Bearer-protected /auth/ws-ticket endpoint.
+// `ticket: null` means the agent is loopback-bound and needs no auth.
+router.get('/ws-ticket', async (req: AuthenticatedRequest, res: Response) => {
+  const deviceId = extractDeviceId(req);
+  if (!deviceId) {
+    res.status(400).json({ error: 'device_id is required' });
+    return;
+  }
+  const device = getDevice(req.user!.id, deviceId);
+  if (!device || !device.enabled) {
+    res.status(404).json({ error: 'Device not found or disabled' });
+    return;
+  }
+  if (!device.api_key) {
+    res.json({ ticket: null });
+    return;
+  }
+  const result = await forwardAction(device, '/auth/ws-ticket', 'GET', {});
+  res.status(result.ok ? 200 : result.status).json(result.data);
+});
+
 router.get('/info', async (req: AuthenticatedRequest, res: Response) => {
   const deviceIdParam = extractDeviceId(req);
 
