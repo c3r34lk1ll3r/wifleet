@@ -80,8 +80,21 @@ sudo ip link set wlan0 down
 sudo iw wlan0 set monitor none
 sudo ip link set wlan0 up
 
-sudo ./target/release/agent     # raw sockets require root; serves on :8080
+sudo ./target/release/agent     # raw sockets require root
 ```
+
+By default the agent binds to **`127.0.0.1:8080`** (local only, no auth). To
+drive it from a dashboard on another host, expose it to the network — which
+**requires an API key**:
+
+```bash
+# Exposes the API; prints a generated API key once on first start.
+sudo AGENT_BIND=0.0.0.0:8080 ./target/release/agent
+# Or pin your own key:  sudo AGENT_BIND=0.0.0.0:8080 AGENT_API_KEY=<key> ./target/release/agent
+```
+
+Copy the key into the dashboard when registering the device. See
+[`docs/SECURITY.md`](docs/SECURITY.md) for the full security model.
 
 ### 2. Dashboard
 

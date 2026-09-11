@@ -24,6 +24,20 @@ cargo fmt
 
 There are no automated tests in this project.
 
+## Configuration & security
+
+Runtime configuration is environment-driven (see `src/config.rs`):
+
+- `AGENT_BIND` — listen address. Default `127.0.0.1:8080` (local only).
+- `AGENT_API_KEY` — API key to require. If unset on a network bind, one is generated.
+- `AGENT_API_KEY_FILE` — key file path. Default `data/api_key` (git-ignored, `0600`).
+
+**Authentication is bind-aware** (`src/auth.rs`): loopback binds need no key;
+non-loopback binds require `Authorization: Bearer <key>` (HTTP) or a short-lived
+single-use `?ticket=` from `GET /api/auth/ws-ticket` (WebSocket). Comparison is
+constant-time. The key is never compiled in. Full details in
+[`../docs/SECURITY.md`](../docs/SECURITY.md).
+
 ## Architecture
 
 This is a **WiFi security monitoring and attack agent** written in Rust. It exposes a REST/WebSocket API on `http://localhost:8080` and is designed to run on Linux with a monitor-mode-capable WiFi adapter.
