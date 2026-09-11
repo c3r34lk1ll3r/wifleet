@@ -1,0 +1,157 @@
+{
+  "client": {
+    "client_mac": "A4:83:E7:2F:3C:4D",
+    "vendor": "Apple, Inc.",
+    "first_seen": "2026-01-15T06:15:30Z",
+    "last_seen": "2026-01-15T09:05:22Z",
+    "total_probes": 156,
+    "unique_ssids": 8,
+    "broadcast_probes": 45,
+    "directed_probes": 111,
+    "avg_signal_strength": -58,
+    "signal_history": [
+      {
+        "timestamp": "2026-01-15T08:30:00Z",
+        "signal_strength": -55,
+        "latitude": 37.7749,
+        "longitude": -122.4194,
+        "ssid": "HomeNetwork_5G"
+      },
+      {
+        "timestamp": "2026-01-15T08:35:00Z",
+        "signal_strength": -52,
+        "latitude": 37.7751,
+        "longitude": -122.4192,
+        "ssid": "HomeNetwork_5G"
+      },
+      {
+        "timestamp": "2026-01-15T08:40:00Z",
+        "signal_strength": -60,
+        "latitude": 37.7748,
+        "longitude": -122.4196,
+        "ssid": "CoffeeShop_WiFi"
+      },
+      {
+        "timestamp": "2026-01-15T08:45:00Z",
+        "signal_strength": -58,
+        "latitude": 37.7750,
+        "longitude": -122.4193
+      },
+      {
+        "timestamp": "2026-01-15T08:50:00Z",
+        "signal_strength": -56,
+        "latitude": 37.7752,
+        "longitude": -122.4191,
+        "ssid": "HomeNetwork_5G"
+      },
+      {
+        "timestamp": "2026-01-15T08:55:00Z",
+        "signal_strength": -61,
+        "latitude": 37.7747,
+        "longitude": -122.4197
+      }
+    ],
+    "ssids_searched": [
+      "HomeNetwork_5G",
+      "CoffeeShop_WiFi",
+      "Airport_Free_WiFi",
+      "Office_Guest",
+      "Hotel_Lobby",
+      "Starbucks",
+      "xfinitywifi",
+      "attwifi"
+    ],
+    "associated_aps": [
+      {
+        "bssid": "A4:91:B1:2C:5D:7E",
+        "ssid": "HomeNetwork_5G",
+        "first_seen": "2026-01-15T06:15:30Z",
+        "last_seen": "2026-01-15T09:00:15Z",
+        "connection_count": 8,
+        "total_duration": 7245,
+        "avg_signal_strength": -52,
+        "data_transmitted": 456789012,
+        "data_received": 2345678901
+      },
+      {
+        "bssid": "B8:27:EB:4A:3C:2D",
+        "ssid": "CoffeeShop_WiFi",
+        "first_seen": "2026-01-15T07:30:45Z",
+        "last_seen": "2026-01-15T08:15:22Z",
+        "connection_count": 2,
+        "total_duration": 2677,
+        "avg_signal_strength": -65,
+        "data_transmitted": 12345678,
+        "data_received": 98765432
+      },
+      {
+        "bssid": "DC:A6:32:7B:8F:1E",
+        "ssid": "Office_Guest",
+        "first_seen": "2026-01-14T14:20:10Z",
+        "last_seen": "2026-01-14T18:45:33Z",
+        "connection_count": 5,
+        "total_duration": 15323,
+        "avg_signal_strength": -58,
+        "data_transmitted": 234567890,
+        "data_received": 1234567890
+      }
+    ],
+    "device_fingerprint": {
+      "manufacturer": "Apple, Inc.",
+      "device_type": "Smartphone",
+      "os_type": "iOS",
+      "os_version": "17.2",
+      "hostname": "iPhone-John",
+      "dhcp_fingerprint": "1,3,6,15,119,252",
+      "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15"
+    },
+    "randomized_mac": false,
+    "privacy_features": [
+      "Protected Management Frames",
+      "802.11w (PMF)",
+      "MAC Address Randomization (Disabled)",
+      "DNS over HTTPS"
+    ],
+    "power_save_mode": true,
+    "supported_rates": [
+      "1 Mbps",
+      "2 Mbps",
+      "5.5 Mbps",
+      "11 Mbps",
+      "6 Mbps",
+      "9 Mbps",
+      "12 Mbps",
+      "18 Mbps",
+      "24 Mbps",
+      "36 Mbps",
+      "48 Mbps",
+      "54 Mbps"
+    ],
+    "capabilities": [
+      "WPA2-PSK",
+      "WPA3-SAE",
+      "802.11n (HT)",
+      "802.11ac (VHT)",
+      "802.11ax (HE)",
+      "Short GI",
+      "STBC",
+      "LDPC",
+      "Beamforming"
+    ],
+    "encryption_support": [
+      "WPA2-PSK (CCMP)",
+      "WPA3-SAE (CCMP)",
+      "WPA2-Enterprise (802.1X)",
+      "WEP (Legacy)"
+    ],
+    "last_connected_ap": "HomeNetwork_5G (A4:91:B1:2C:5D:7E)",
+    "connection_pattern": "Regular - Morning and Evening",
+    "activity_hours": [0, 0, 0, 0, 0, 5, 12, 18, 22, 15, 8, 3, 2, 4, 8, 12, 15, 20, 18, 12, 8, 5, 2, 0],
+    "total_packets_sent": 125678,
+    "total_packets_received": 234567,
+    "total_data_transmitted": 703702580,
+    "total_data_received": 3678912223,
+    "average_session_duration": 1815,
+    "roaming_count": 15
+  }
+}

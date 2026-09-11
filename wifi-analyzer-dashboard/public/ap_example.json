@@ -1,0 +1,139 @@
+{
+  "access_points": [
+    {
+      "ssid": "HomeNetwork_5G",
+      "bssid": "A4:91:B1:2F:3C:4D",
+      "frequency": 5180,
+      "channel": 36,
+      "signal_strength": -45,
+      "security": "WPA2-PSK",
+      "bandwidth": "80 MHz"
+    },
+    {
+      "ssid": "OfficeWiFi",
+      "bssid": "B8:27:EB:5A:1F:2C",
+      "frequency": 2437,
+      "channel": 6,
+      "signal_strength": -52,
+      "security": "WPA3",
+      "bandwidth": "40 MHz"
+    },
+    {
+      "ssid": "Neighbor_Guest",
+      "bssid": "C0:4A:00:8B:9E:3F",
+      "frequency": 2412,
+      "channel": 1,
+      "signal_strength": -68,
+      "security": "WPA2-PSK",
+      "bandwidth": "20 MHz"
+    },
+    {
+      "ssid": "CoffeeShop_Public",
+      "bssid": "D4:6E:0E:1A:2B:3C",
+      "frequency": 2462,
+      "channel": 11,
+      "signal_strength": -71,
+      "security": "Open",
+      "bandwidth": "20 MHz"
+    },
+    {
+      "ssid": "SmartHome_IoT",
+      "bssid": "E8:94:F6:7C:8D:9E",
+      "frequency": 2422,
+      "channel": 3,
+      "signal_strength": -58,
+      "security": "WPA2-PSK",
+      "bandwidth": "20 MHz"
+    },
+    {
+      "ssid": "Building_5G_Fast",
+      "bssid": "F0:9F:C2:1E:2F:3D",
+      "frequency": 5240,
+      "channel": 48,
+      "signal_strength": -62,
+      "security": "WPA2-Enterprise",
+      "bandwidth": "80 MHz"
+    },
+    {
+      "ssid": "GamerNet",
+      "bssid": "10:DA:43:4E:5F:6A",
+      "frequency": 5785,
+      "channel": 157,
+      "signal_strength": -50,
+      "security": "WPA3",
+      "bandwidth": "160 MHz"
+    },
+    {
+      "ssid": "OldRouter",
+      "bssid": "20:E5:2A:3B:4C:5D",
+      "frequency": 2427,
+      "channel": 4,
+      "signal_strength": -75,
+      "security": "WEP",
+      "bandwidth": "20 MHz"
+    },
+    {
+      "ssid": "Conference_Room",
+      "bssid": "30:C6:F7:8D:9E:AF",
+      "frequency": 5200,
+      "channel": 40,
+      "signal_strength": -55,
+      "security": "WPA2-PSK",
+      "bandwidth": "80 MHz"
+    },
+    {
+      "ssid": "MobileHotspot",
+      "bssid": "40:B0:34:5C:6D:7E",
+      "frequency": 2447,
+      "channel": 8,
+      "signal_strength": -64,
+      "security": "WPA2-PSK",
+      "bandwidth": "20 MHz"
+    },
+    {
+      "ssid": "SmartTV_Direct",
+      "bssid": "50:C7:BF:1A:2B:3C",
+      "frequency": 5220,
+      "channel": 44,
+      "signal_strength": -48,
+      "security": "WPA2-PSK",
+      "bandwidth": "40 MHz"
+    },
+    {
+      "ssid": "Basement_Extender",
+      "bssid": "60:A4:4C:7D:8E:9F",
+      "frequency": 2412,
+      "channel": 1,
+      "signal_strength": -82,
+      "security": "WPA2-PSK",
+      "bandwidth": "20 MHz"
+    },
+    {
+      "ssid": "School_WiFi",
+      "bssid": "70:3A:CB:9E:AF:B0",
+      "frequency": 2437,
+      "channel": 6,
+      "signal_strength": -70,
+      "security": "WPA2-Enterprise",
+      "bandwidth": "40 MHz"
+    },
+    {
+      "ssid": "FiberNet_5G",
+      "bssid": "80:2A:A8:3C:4D:5E",
+      "frequency": 5745,
+      "channel": 149,
+      "signal_strength": -53,
+      "security": "WPA3",
+      "bandwidth": "80 MHz"
+    },
+    {
+      "ssid": "PrinterWiFi",
+      "bssid": "90:61:AE:6F:70:81",
+      "frequency": 2462,
+      "channel": 11,
+      "signal_strength": -66,
+      "security": "WPA2-PSK",
+      "bandwidth": "20 MHz"
+    }
+  ]
+}

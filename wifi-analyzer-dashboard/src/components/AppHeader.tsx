@@ -1,0 +1,235 @@
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useGetIdentity } from "@refinedev/core";
+import { useNavigate } from "react-router-dom";
+import { Layout, Space, Tag, Badge, Tooltip, Popover, theme, Typography } from "antd";
+import {
+  ThunderboltOutlined,
+  WifiOutlined,
+  BellOutlined,
+  SignalFilled,
+  LoadingOutlined,
+} from "@ant-design/icons";
+import { AuthUser } from "../services/authProvider";
+import { fetchDeviceInfoById, getHoppingStatus } from "../services/apiService";
+import { getActiveAttacks } from "../services/attackApi";
+import { listDevices, pingDevice, DevicePublic } from "../services/deviceApi";
+import { DeviceInfo, HoppingStatus } from "../types/device";
+import { ActiveAttack } from "../types/attack";
+import { useWebSocket } from "../contexts/WebSocketContext";
+import { NotificationCenter } from "./NotificationCenter";
+
+const { Text } = Typography;
+
+interface DeviceStatus {
+  device: DevicePublic;
+  info: DeviceInfo | null;
+  hopping: HoppingStatus | null;
+  online: boolean;
+  latencyMs: number | null;
+  loading: boolean;
+}
+
+const loadOneDeviceStatus = async (device: DevicePublic): Promise<DeviceStatus> => {
+  const [infoRes, hopRes, pingRes] = await Promise.allSettled([
+    fetchDeviceInfoById(device.id),
+    getHoppingStatus(device.id),
+    pingDevice(device.id),
+  ]);
+  const info = infoRes.status === "fulfilled" ? infoRes.value : null;
+  const hopping = hopRes.status === "fulfilled" ? hopRes.value : null;
+  const ping = pingRes.status === "fulfilled" ? pingRes.value : null;
+  return {
+    device,
+    info,
+    hopping,
+    online: ping?.online ?? !!info,
+    latencyMs: ping?.latency_ms ?? null,
+    loading: false,
+  };
+};
+
+const DevicePill: React.FC<{ status: DeviceStatus; onClick: () => void }> = ({ status, onClick }) => {
+  const { device, info, hopping, online, latencyMs } = status;
+  const chan = info?.current_channel ?? null;
+  const isHopping = hopping?.is_hopping ?? false;
+  const dotColor = !online ? "#ff4d4f" : isHopping ? "#52c41a" : "#1890ff";
+  const latencyLabel =
+    latencyMs !== null && online ? `${latencyMs.toFixed(0)}ms` : online ? "—" : "offline";
+
+  const tooltip = (
+    <div>
+      <div><strong>{device.name}</strong></div>
+      <div>{device.api_url}</div>
+      <div>Status: {online ? "online" : "offline"}</div>
+      {online && info && (
+        <>
+          <div>Channel: {chan ?? "n/a"}{isHopping ? " (hopping)" : ""}</div>
+          <div>Scanning: {info.scanning ? "on" : "off"}</div>
+          {latencyMs !== null && <div>Latency: {latencyMs.toFixed(0)} ms</div>}
+        </>
+      )}
+    </div>
+  );
+
+  return (
+    <Tooltip title={tooltip}>
+      <div
+        onClick={onClick}
+        style={{
+          cursor: "pointer",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          background: "rgba(255,255,255,0.08)",
+          border: "1px solid rgba(255,255,255,0.15)",
+          borderRadius: 16,
+          padding: "2px 10px",
+          color: "#fff",
+          fontSize: 12,
+          lineHeight: 1.6,
+          whiteSpace: "nowrap",
+        }}
+      >
+        <span
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: "50%",
+            background: dotColor,
+            flexShrink: 0,
+          }}
+        />
+        <strong>{device.name}</strong>
+        {online && chan !== null && <span>ch{chan}</span>}
+        {online && isHopping && <SignalFilled style={{ fontSize: 11 }} />}
+        <span style={{ opacity: 0.75 }}>{latencyLabel}</span>
+      </div>
+    </Tooltip>
+  );
+};
+
+export const AppHeader: React.FC = () => {
+  const { token } = theme.useToken();
+  const { data: user } = useGetIdentity<AuthUser>();
+  const navigate = useNavigate();
+  const { unreadCount, markAllNotificationsRead } = useWebSocket();
+  const [devices, setDevices] = useState<DevicePublic[]>([]);
+  const [statusById, setStatusById] = useState<Record<number, DeviceStatus>>({});
+  const [activeAttacks, setActiveAttacks] = useState<ActiveAttack[]>([]);
+  const [bellOpen, setBellOpen] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (document.hidden) return;
+    try {
+      const list = await listDevices();
+      const enabled = list.filter((d) => d.enabled);
+      setDevices(enabled);
+      const results = await Promise.all(enabled.map(loadOneDeviceStatus));
+      const map: Record<number, DeviceStatus> = {};
+      for (const r of results) map[r.device.id] = r;
+      setStatusById(map);
+    } catch {
+      // ignore
+    }
+    try {
+      const res = await getActiveAttacks();
+      if (res?.success) setActiveAttacks(res.attacks || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    refresh();
+    const id = setInterval(refresh, 15000);
+    return () => clearInterval(id);
+  }, [user?.id, refresh]);
+
+  const orderedStatuses = useMemo(
+    () => devices.map((d) => statusById[d.id]).filter(Boolean) as DeviceStatus[],
+    [devices, statusById],
+  );
+
+  const onBellOpenChange = (open: boolean) => {
+    setBellOpen(open);
+    if (open && unreadCount > 0) markAllNotificationsRead();
+  };
+
+  return (
+    <Layout.Header
+      style={{
+        backgroundColor: "#001529",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "0 16px",
+        height: 56,
+        borderBottom: "1px solid #434343",
+        gap: 12,
+        flexWrap: "wrap",
+      }}
+    >
+      {/* Left: per-device pills */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          flex: 1,
+          minWidth: 0,
+          overflowX: "auto",
+        }}
+      >
+        {orderedStatuses.length === 0 ? (
+          <Tag color="default">No devices configured</Tag>
+        ) : (
+          orderedStatuses.map((s) => (
+            <DevicePill key={s.device.id} status={s} onClick={() => navigate("/settings")} />
+          ))
+        )}
+        {orderedStatuses.some((s) => s.loading) && (
+          <LoadingOutlined style={{ color: "#fff" }} />
+        )}
+      </div>
+
+      {/* Right: active attacks · bell · user */}
+      <Space size={16} align="center">
+        <Tooltip title="Click to go to Offensive Tools">
+          <div
+            onClick={() => navigate("/offensive-tools")}
+            style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
+          >
+            <Badge count={activeAttacks.length} offset={[5, 0]}>
+              <ThunderboltOutlined style={{ color: "#fff", fontSize: 16 }} />
+            </Badge>
+            <Tag color={activeAttacks.length > 0 ? "error" : "default"} style={{ margin: 0 }}>
+              {activeAttacks.length} attack{activeAttacks.length === 1 ? "" : "s"}
+            </Tag>
+          </div>
+        </Tooltip>
+
+        <Popover
+          trigger="click"
+          placement="bottomRight"
+          open={bellOpen}
+          onOpenChange={onBellOpenChange}
+          content={<NotificationCenter onNavigate={() => setBellOpen(false)} />}
+        >
+          <div style={{ cursor: "pointer" }}>
+            <Badge count={unreadCount} offset={[5, 0]} overflowCount={99}>
+              <BellOutlined style={{ color: "#fff", fontSize: 18 }} />
+            </Badge>
+          </div>
+        </Popover>
+
+        {user?.email && (
+          <Text style={{ color: "#fff" }}>
+            <WifiOutlined style={{ marginRight: 6, color: token.colorPrimary }} />
+            {user.email}
+          </Text>
+        )}
+      </Space>
+    </Layout.Header>
+  );
+};

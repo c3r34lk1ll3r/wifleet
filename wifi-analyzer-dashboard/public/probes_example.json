@@ -1,0 +1,164 @@
+{
+  "probes": [
+    {
+      "client_mac": "A4:83:E7:2F:3C:4D",
+      "ssid": "HomeNetwork_5G",
+      "signal_strength": -52,
+      "timestamp": "2026-01-14T15:20:15Z",
+      "frequency": 5180,
+      "sequence_number": 1234
+    },
+    {
+      "client_mac": "B8:27:EB:5A:1F:2C",
+      "ssid": "OfficeWiFi",
+      "signal_strength": -48,
+      "timestamp": "2026-01-14T15:20:18Z",
+      "frequency": 2437,
+      "sequence_number": 5678
+    },
+    {
+      "client_mac": "C0:4A:00:8B:9E:3F",
+      "ssid": "CoffeeShop_Public",
+      "signal_strength": -65,
+      "timestamp": "2026-01-14T15:20:22Z",
+      "frequency": 2412,
+      "sequence_number": 9012
+    },
+    {
+      "client_mac": "D4:6E:0E:1A:2B:3C",
+      "ssid": "",
+      "signal_strength": -70,
+      "timestamp": "2026-01-14T15:20:25Z",
+      "frequency": 2462,
+      "sequence_number": 3456
+    },
+    {
+      "client_mac": "E8:94:F6:7C:8D:9E",
+      "ssid": "SmartHome_IoT",
+      "signal_strength": -55,
+      "timestamp": "2026-01-14T15:20:30Z",
+      "frequency": 2422,
+      "sequence_number": 7890
+    },
+    {
+      "client_mac": "F0:9F:C2:1E:2F:3D",
+      "ssid": "Building_5G_Fast",
+      "signal_strength": -60,
+      "timestamp": "2026-01-14T15:20:35Z",
+      "frequency": 5240,
+      "sequence_number": 2345
+    },
+    {
+      "client_mac": "10:DA:43:4E:5F:6A",
+      "ssid": "GamerNet",
+      "signal_strength": -45,
+      "timestamp": "2026-01-14T15:20:40Z",
+      "frequency": 5785,
+      "sequence_number": 6789
+    },
+    {
+      "client_mac": "20:E5:2A:3B:4C:5D",
+      "ssid": "",
+      "signal_strength": -72,
+      "timestamp": "2026-01-14T15:20:45Z",
+      "frequency": 2427,
+      "sequence_number": 1234
+    },
+    {
+      "client_mac": "30:C6:F7:8D:9E:AF",
+      "ssid": "Conference_Room",
+      "signal_strength": -58,
+      "timestamp": "2026-01-14T15:20:50Z",
+      "frequency": 5200,
+      "sequence_number": 5678
+    },
+    {
+      "client_mac": "40:B0:34:5C:6D:7E",
+      "ssid": "MobileHotspot",
+      "signal_strength": -63,
+      "timestamp": "2026-01-14T15:20:55Z",
+      "frequency": 2447,
+      "sequence_number": 9012
+    },
+    {
+      "client_mac": "A4:83:E7:2F:3C:4D",
+      "ssid": "OfficeWiFi",
+      "signal_strength": -50,
+      "timestamp": "2026-01-14T15:21:00Z",
+      "frequency": 2437,
+      "sequence_number": 3456
+    },
+    {
+      "client_mac": "50:C7:BF:1A:2B:3C",
+      "ssid": "",
+      "signal_strength": -68,
+      "timestamp": "2026-01-14T15:21:05Z",
+      "frequency": 5220,
+      "sequence_number": 7890
+    },
+    {
+      "client_mac": "60:A4:4C:7D:8E:9F",
+      "ssid": "HomeNetwork_5G",
+      "signal_strength": -75,
+      "timestamp": "2026-01-14T15:21:10Z",
+      "frequency": 5180,
+      "sequence_number": 2345
+    },
+    {
+      "client_mac": "70:3A:CB:9E:AF:B0",
+      "ssid": "School_WiFi",
+      "signal_strength": -69,
+      "timestamp": "2026-01-14T15:21:15Z",
+      "frequency": 2437,
+      "sequence_number": 6789
+    },
+    {
+      "client_mac": "B8:27:EB:5A:1F:2C",
+      "ssid": "OfficeWiFi",
+      "signal_strength": -47,
+      "timestamp": "2026-01-14T15:21:20Z",
+      "frequency": 2437,
+      "sequence_number": 1011
+    },
+    {
+      "client_mac": "80:2A:A8:3C:4D:5E",
+      "ssid": "FiberNet_5G",
+      "signal_strength": -54,
+      "timestamp": "2026-01-14T15:21:25Z",
+      "frequency": 5745,
+      "sequence_number": 1213
+    },
+    {
+      "client_mac": "90:61:AE:6F:70:81",
+      "ssid": "",
+      "signal_strength": -78,
+      "timestamp": "2026-01-14T15:21:30Z",
+      "frequency": 2462,
+      "sequence_number": 1415
+    },
+    {
+      "client_mac": "10:DA:43:4E:5F:6A",
+      "ssid": "GamerNet",
+      "signal_strength": -43,
+      "timestamp": "2026-01-14T15:21:35Z",
+      "frequency": 5785,
+      "sequence_number": 1617
+    },
+    {
+      "client_mac": "A0:B1:C2:D3:E4:F5",
+      "ssid": "SmartTV_Direct",
+      "signal_strength": -61,
+      "timestamp": "2026-01-14T15:21:40Z",
+      "frequency": 5220,
+      "sequence_number": 1819
+    },
+    {
+      "client_mac": "F0:9F:C2:1E:2F:3D",
+      "ssid": "Building_5G_Fast",
+      "signal_strength": -59,
+      "timestamp": "2026-01-14T15:21:45Z",
+      "frequency": 5240,
+      "sequence_number": 2021
+    }
+  ]
+}

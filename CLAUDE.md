@@ -1,0 +1,70 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+This is a **WiFi penetration testing platform** consisting of two independent sub-projects that communicate over HTTP/WebSocket:
+
+1. **`agent/`** — Rust backend that runs on a device with a monitor-mode WiFi adapter. Captures packets, exposes a REST/WebSocket API on `:8080`.
+2. **`wifi-analyzer-dashboard/`** — React + Express web dashboard. Express backend on `:3001` handles auth/settings; React frontend proxies WiFi commands to the agent's API.
+
+Both sub-projects have their own `CLAUDE.md` with detailed architecture notes — read those when working in either directory.
+
+## Commands
+
+### Agent (Rust)
+
+```bash
+cd agent
+cargo build                  # debug build
+cargo build --release        # release build
+sudo cargo run               # run (requires root for raw sockets)
+cargo check                  # type-check without building
+cargo clippy                 # lints
+cargo fmt                    # format
+```
+
+Cross-compile for aarch64 is configured in `agent/.cargo/config.toml`.
+
+No automated tests exist.
+
+### Dashboard (TypeScript/React)
+
+```bash
+cd wifi-analyzer-dashboard
+npm install --legacy-peer-deps   # install (legacy-peer-deps is required)
+npm run dev                      # frontend dev server on :3000
+npm run server                   # Express backend on :3001
+npm run dev:all                  # both concurrently
+npm run server:watch             # backend with auto-reload
+npm run build                    # production frontend build
+./start.sh                       # build + serve production
+```
+
+No test runner is configured.
+
+## Architecture — How the Pieces Connect
+
+```
+[WiFi Adapter] --> agent (Rust, :8080) <--HTTP/WS--> dashboard frontend (React, :3000/:3001)
+                                                          |
+                                                    dashboard backend (Express, :3001)
+                                                          |
+                                                     SQLite DB (auth, settings, profiles)
+```
+
+- The **agent** captures 802.11 frames via `pnet` on a monitor-mode interface, parses them in `beacon.rs`, stores everything in global `Lazy<Mutex<HashMap>>` state (in-memory only), and serves it through Axum handlers in `web.rs`. Attacks shell out to external tools (`mdk4`, `hostapd-mana`, `reaver`, etc.).
+
+- The **dashboard frontend** fetches WiFi data directly from the agent (not from its own Express backend). The agent's API URL is stored per-user in the Express backend's SQLite DB and resolved client-side via `src/services/database.ts`. Pages fall back to example JSON from `public/` when no device URL is configured.
+
+- The **dashboard backend** only handles authentication (bcrypt + UUID session tokens) and user settings/profile storage. It does not proxy WiFi data.
+
+- **WebSocket notifications** flow from agent (`/api/ws/notifications`) directly to the React frontend (`src/contexts/WebSocketContext.tsx`), which dispatches `CustomEvent('ws-notification')` on `window`.
+
+## Key Constraints
+
+- Agent requires Linux with a monitor-mode-capable WiFi adapter and root privileges.
+- Agent depends on external system tools (`iw`, `mdk4`, `hostapd-mana`, `reaver`, `hcxdumptool`, `hashcat`, `aircrack-ng`) — see `agent/DEPENDENCIES.md`.
+- Dashboard frontend uses **Refine** framework with **Ant Design** components. TypeScript strict mode is on with `noUnusedLocals` and `noUnusedParameters` — unused variables cause build errors.
+- `npm install` requires `--legacy-peer-deps` due to dependency conflicts.

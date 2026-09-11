@@ -1,0 +1,174 @@
+{
+  "handshakes": [
+    {
+      "id": "hs_001",
+      "client_mac": "A4:83:E7:2F:3C:4D",
+      "ap_mac": "B8:27:EB:5A:1F:2C",
+      "ssid": "OfficeWiFi",
+      "timestamp": "2026-01-14T15:30:15Z",
+      "capture_type": "full",
+      "message_pair": "M1M2M3M4",
+
+      "channel": 6,
+      "encryption": "WPA2-PSK",
+      "anonce": "a1b2c3d4e5f6...",
+      "snonce": "f6e5d4c3b2a1...",
+      "pmkid": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
+      "mic": "valid",
+      "file_path": "/captures/office_wifi_001.pcap"
+    },
+    {
+      "id": "hs_002",
+      "client_mac": "C0:4A:00:8B:9E:3F",
+      "ap_mac": "D4:6E:0E:1A:2B:3C",
+      "ssid": "HomeNetwork_5G",
+      "timestamp": "2026-01-14T15:32:45Z",
+      "capture_type": "full",
+      "message_pair": "M1M2M3M4",
+
+      "channel": 36,
+      "encryption": "WPA2-PSK",
+      "anonce": "1a2b3c4d5e6f...",
+      "snonce": "6f5e4d3c2b1a...",
+      "pmkid": null,
+      "mic": "valid",
+      "file_path": "/captures/home_network_002.pcap"
+    },
+    {
+      "id": "hs_003",
+      "client_mac": "E8:94:F6:7C:8D:9E",
+      "ap_mac": "F0:9F:C2:1E:2F:3D",
+      "ssid": "CoffeeShop_Guest",
+      "timestamp": "2026-01-14T15:35:20Z",
+      "capture_type": "partial",
+      "message_pair": "M1M2",
+
+      "channel": 11,
+      "encryption": "WPA2-PSK",
+      "anonce": "7c8d9eaf0b1c...",
+      "snonce": null,
+      "pmkid": null,
+      "mic": "pending",
+      "file_path": "/captures/coffee_shop_003.pcap"
+    },
+    {
+      "id": "hs_004",
+      "client_mac": "10:DA:43:4E:5F:6A",
+      "ap_mac": "20:E5:2A:3B:4C:5D",
+      "ssid": "SecureNetwork",
+      "timestamp": "2026-01-14T15:38:10Z",
+      "capture_type": "full",
+      "message_pair": "M1M2M3M4",
+
+      "channel": 48,
+      "encryption": "WPA3",
+      "anonce": "4e5f6a7b8c9d...",
+      "snonce": "9d8c7b6a5f4e...",
+      "pmkid": null,
+      "mic": "valid",
+      "file_path": "/captures/secure_network_004.pcap"
+    },
+    {
+      "id": "hs_005",
+      "client_mac": "30:C6:F7:8D:9E:AF",
+      "ap_mac": "40:B0:34:5C:6D:7E",
+      "ssid": "GuestNetwork",
+      "timestamp": "2026-01-14T15:40:55Z",
+      "capture_type": "full",
+      "message_pair": "M1M2M3M4",
+
+      "channel": 1,
+      "encryption": "WPA2-PSK",
+      "anonce": "8d9eaf0b1c2d...",
+      "snonce": "2d1c0baf9e8d...",
+      "pmkid": null,
+      "mic": "valid",
+      "file_path": "/captures/guest_network_005.pcap"
+    },
+    {
+      "id": "hs_006",
+      "client_mac": "50:C7:BF:1A:2B:3C",
+      "ap_mac": "60:A4:4C:7D:8E:9F",
+      "ssid": "Building_5G",
+      "timestamp": "2026-01-14T15:42:30Z",
+      "capture_type": "partial",
+      "message_pair": "M1M2M3",
+
+      "channel": 149,
+      "encryption": "WPA2-PSK",
+      "anonce": "1a2b3c4d5e6f...",
+      "snonce": "6f5e4d3c2b1a...",
+      "pmkid": null,
+      "mic": "pending",
+      "file_path": "/captures/building_5g_006.pcap"
+    },
+    {
+      "id": "hs_007",
+      "client_mac": "70:3A:CB:9E:AF:B0",
+      "ap_mac": "80:2A:A8:3C:4D:5E",
+      "ssid": "SmartHome_IoT",
+      "timestamp": "2026-01-14T15:45:12Z",
+      "capture_type": "full",
+      "message_pair": "M1M2M3M4",
+
+      "channel": 3,
+      "encryption": "WPA2-PSK",
+      "anonce": "af0b1c2d3e4f...",
+      "snonce": "4f3e2d1c0baf...",
+      "pmkid": null,
+      "mic": "valid",
+      "file_path": "/captures/smart_home_007.pcap"
+    },
+    {
+      "id": "hs_008",
+      "client_mac": "90:61:AE:6F:70:81",
+      "ap_mac": "A0:B1:C2:D3:E4:F5",
+      "ssid": "TestLab_WiFi",
+      "timestamp": "2026-01-14T15:47:40Z",
+      "capture_type": "full",
+      "message_pair": "M1M2M3M4",
+
+      "channel": 157,
+      "encryption": "WPA2-Enterprise",
+      "anonce": "6f7081929aa3...",
+      "snonce": "a39a92817069...",
+      "pmkid": null,
+      "mic": "valid",
+      "file_path": "/captures/testlab_wifi_008.pcap"
+    },
+    {
+      "id": "hs_009",
+      "client_mac": "B0:C1:D2:E3:F4:05",
+      "ap_mac": "C0:D1:E2:F3:04:15",
+      "ssid": "DevNetwork",
+      "timestamp": "2026-01-14T15:48:25Z",
+      "capture_type": "partial",
+      "message_pair": "M1M2",
+
+      "channel": 44,
+      "encryption": "WPA2-PSK",
+      "anonce": "e3f405162738...",
+      "snonce": null,
+      "pmkid": null,
+      "mic": "pending",
+      "file_path": "/captures/dev_network_009.pcap"
+    },
+    {
+      "id": "hs_010",
+      "client_mac": "D0:E1:F2:03:14:25",
+      "ap_mac": "E0:F1:02:13:24:35",
+      "ssid": "Conference_Room",
+      "timestamp": "2026-01-14T15:49:05Z",
+      "capture_type": "full",
+      "message_pair": "M1M2M3M4",
+
+      "channel": 40,
+      "encryption": "WPA2-PSK",
+      "anonce": "0314253647586...",
+      "snonce": "6857463524130...",
+      "pmkid": null,
+      "mic": "valid",
+      "file_path": "/captures/conference_010.pcap"
+    }
+  ]
+}

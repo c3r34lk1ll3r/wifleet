@@ -1,0 +1,141 @@
+{
+  "access_point": {
+    "ssid": "SecureNet_5G",
+    "bssid": "A4:91:B1:2C:5D:7E",
+    "frequency": 5180,
+    "channel": 36,
+    "signal_strength": -45,
+    "security": "WPA2-PSK",
+    "bandwidth": "80 MHz",
+    "vendor": "TP-Link Technologies Co., Ltd.",
+    "first_seen": "2026-01-15T06:30:22Z",
+    "last_seen": "2026-01-15T08:10:45Z",
+    "beacon_interval": 100,
+    "wps_enabled": true,
+    "wps_locked": false,
+    "encryption_cipher": "CCMP (AES)",
+    "authentication_method": "PSK",
+    "max_data_rate": "866 Mbps",
+    "supported_rates": ["6 Mbps", "9 Mbps", "12 Mbps", "18 Mbps", "24 Mbps", "36 Mbps", "48 Mbps", "54 Mbps"],
+    "country_code": "US",
+    "signal_history": [
+      {
+        "timestamp": "2026-01-15T08:00:00Z",
+        "signal_strength": -48,
+        "latitude": 37.7749,
+        "longitude": -122.4194
+      },
+      {
+        "timestamp": "2026-01-15T08:02:00Z",
+        "signal_strength": -45,
+        "latitude": 37.7750,
+        "longitude": -122.4193
+      },
+      {
+        "timestamp": "2026-01-15T08:04:00Z",
+        "signal_strength": -43,
+        "latitude": 37.7752,
+        "longitude": -122.4192
+      },
+      {
+        "timestamp": "2026-01-15T08:06:00Z",
+        "signal_strength": -47,
+        "latitude": 37.7748,
+        "longitude": -122.4195
+      },
+      {
+        "timestamp": "2026-01-15T08:08:00Z",
+        "signal_strength": -45,
+        "latitude": 37.7749,
+        "longitude": -122.4194
+      },
+      {
+        "timestamp": "2026-01-15T08:10:00Z",
+        "signal_strength": -44,
+        "latitude": 37.7751,
+        "longitude": -122.4193
+      }
+    ],
+    "connected_clients": [
+      {
+        "mac_address": "B8:27:EB:4A:3C:2D",
+        "signal_strength": -52,
+        "connected_duration": 3600,
+        "data_transmitted": 45678900,
+        "data_received": 123456789,
+        "last_seen": "2026-01-15T08:10:30Z"
+      },
+      {
+        "mac_address": "DC:A6:32:7B:8F:1E",
+        "signal_strength": -58,
+        "connected_duration": 1800,
+        "data_transmitted": 12345678,
+        "data_received": 23456789,
+        "last_seen": "2026-01-15T08:09:45Z"
+      },
+      {
+        "mac_address": "F4:5C:89:9D:2A:6B",
+        "signal_strength": -61,
+        "connected_duration": 900,
+        "data_transmitted": 5678901,
+        "data_received": 8901234,
+        "last_seen": "2026-01-15T08:10:15Z"
+      }
+    ],
+    "beacon_count": 12458,
+    "data_packets": 45892,
+    "management_packets": 15234,
+    "control_packets": 8765,
+    "retry_rate": 12.5,
+    "channel_utilization": 45.3,
+    "capabilities": [
+      "ESS",
+      "Privacy",
+      "Short Preamble",
+      "Short Slot Time",
+      "Radio Measurement"
+    ],
+    "extended_capabilities": [
+      "HT Information Exchange Support",
+      "Extended Channel Switching",
+      "BSS Transition",
+      "Operating Mode Notification",
+      "TFS",
+      "WNM-Sleep Mode",
+      "TIM Broadcast",
+      "Interworking",
+      "QoS Map",
+      "SSPN Interface",
+      "UTF-8 SSID"
+    ],
+    "ht_capabilities": [
+      "LDPC Coding",
+      "40 MHz Channel Width",
+      "SM Power Save Disabled",
+      "HT-Greenfield",
+      "Short GI for 20 MHz",
+      "Short GI for 40 MHz",
+      "Tx STBC",
+      "Rx STBC 1 stream",
+      "HT-Delayed Block Ack",
+      "Max A-MSDU Length: 7935 bytes",
+      "DSSS/CCK in 40 MHz"
+    ],
+    "vht_capabilities": [
+      "Max MPDU Length: 11454 bytes",
+      "Supported Channel Width: 80 MHz",
+      "Rx LDPC",
+      "Short GI for 80 MHz",
+      "Tx STBC",
+      "SU Beamformer Capable",
+      "SU Beamformee Capable",
+      "MU Beamformer Capable",
+      "MU Beamformee Capable",
+      "VHT TXOP PS",
+      "HTC-VHT Capable",
+      "Max A-MPDU Length: 1048575 bytes",
+      "VHT Link Adaptation: Both"
+    ],
+    "he_capabilities": []
+  }
+}

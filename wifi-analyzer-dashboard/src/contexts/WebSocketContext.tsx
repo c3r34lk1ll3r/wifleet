@@ -1,0 +1,299 @@
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { useGetIdentity } from '@refinedev/core';
+import { useLocation } from 'react-router-dom';
+import { AuthUser } from '../services/authProvider';
+import { listDevices, DevicePublic } from '../services/deviceApi';
+import {
+  LoggedNotification,
+  appendNotification,
+  categoryForType,
+  clearNotifications,
+  generateId,
+  loadNotifications,
+  markAllRead,
+} from '../utils/notificationLog';
+
+// [P3.7] Every notification dispatched via the global `ws-notification`
+// CustomEvent carries `_device_id` and `_device_name` keys identifying the
+// originating sensor. Page-level listeners that scope to a single device
+// (e.g. the access-points / clients / handshakes list pages, which use
+// useSelectedDevice() from components/DeviceSelector) should filter on
+// `_device_id` before refreshing — avoids spurious refetches when a *different*
+// sensor fires an event while the user is browsing this one.
+interface WebSocketNotification {
+  type: string;
+  timestamp: string;
+  _device_id?: number;
+  _device_name?: string;
+  [key: string]: any;
+}
+
+interface WebSocketContextType {
+  connected: boolean;
+  notifications: LoggedNotification[];
+  unreadCount: number;
+  markAllNotificationsRead: () => void;
+  clearAllNotifications: () => void;
+}
+
+const WebSocketContext = createContext<WebSocketContextType>({
+  connected: false,
+  notifications: [],
+  unreadCount: 0,
+  markAllNotificationsRead: () => {},
+  clearAllNotifications: () => {},
+});
+
+export const useWebSocket = () => useContext(WebSocketContext);
+
+// ── Per-device connection state ───────────────────────────────────────────────
+
+interface DeviceConnection {
+  device: DevicePublic;
+  ws: WebSocket | null;
+  reconnectTimeout: number | null;
+  pingInterval: number | null;
+  connected: boolean;
+  failures: number;
+}
+
+const RECONNECT_BASE_MS = 1000;
+const RECONNECT_MAX_MS = 60_000;
+
+const buildTitleAndSummary = (
+  notif: WebSocketNotification,
+): { title: string; summary: string } => {
+  switch (notif.type) {
+    case 'new_access_point':
+      return {
+        title: 'New Access Point',
+        summary: `${notif.ssid || '<Hidden>'} · ${notif.bssid} · Ch ${notif.channel} · ${notif.signal_strength} dBm`,
+      };
+    case 'new_handshake':
+      return {
+        title: 'Handshake Captured',
+        summary: `${notif.ssid || '<Hidden>'} · ${notif.bssid} · Client ${notif.client_mac} (${notif.capture_type})`,
+      };
+    case 'rogue_ap_client_connected':
+      return {
+        title: 'Client Connected to Rogue AP',
+        summary: `${notif.client_mac} on ${notif.interface} · ${notif.signal_strength} dBm`,
+      };
+    default:
+      return { title: notif.type, summary: '' };
+  }
+};
+
+export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { data: user } = useGetIdentity<AuthUser>();
+  const location = useLocation();
+  const [connectedCount, setConnectedCount] = useState(0);
+  const [notifications, setNotifications] = useState<LoggedNotification[]>([]);
+  const connectionsRef = useRef<Map<number, DeviceConnection>>(new Map());
+  const locationRef = useRef(location.pathname);
+  const devicesRef = useRef<Map<number, DevicePublic>>(new Map());
+
+  useEffect(() => {
+    locationRef.current = location.pathname;
+  }, [location.pathname]);
+
+  useEffect(() => {
+    setNotifications(loadNotifications(user?.id));
+  }, [user?.id]);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setNotifications(markAllRead(user?.id));
+  }, [user?.id]);
+
+  const clearAllNotifications = useCallback(() => {
+    setNotifications(clearNotifications(user?.id));
+  }, [user?.id]);
+
+  const logNotification = useCallback(
+    (notif: WebSocketNotification, deviceId: number) => {
+      const category = categoryForType(notif.type);
+      if (category === 'other') return;
+      const device = devicesRef.current.get(deviceId);
+      const { title, summary } = buildTitleAndSummary(notif);
+      const entry: LoggedNotification = {
+        id: generateId(),
+        category,
+        type: notif.type,
+        title,
+        summary,
+        detail: notif,
+        deviceId,
+        deviceName: device?.name,
+        timestamp: notif.timestamp || new Date().toISOString(),
+        read: false,
+      };
+      setNotifications(appendNotification(user?.id, entry));
+    },
+    [user?.id],
+  );
+
+  const logNotificationRef = useRef(logNotification);
+  useEffect(() => {
+    logNotificationRef.current = logNotification;
+  }, [logNotification]);
+
+  const handleNotification = useCallback((notif: WebSocketNotification, deviceId: number) => {
+    if (notif.type === 'connected') return;
+    logNotificationRef.current(notif, deviceId);
+    const currentPath = locationRef.current;
+    const shouldRefresh =
+      (notif.type === 'new_access_point' && currentPath === '/access-points') ||
+      (notif.type === 'new_handshake' && currentPath === '/handshakes') ||
+      (notif.type === 'rogue_ap_client_connected' && currentPath === '/rogue-ap') ||
+      (notif.type === 'new_access_point' && currentPath === '/clients');
+    if (shouldRefresh) {
+      window.dispatchEvent(new CustomEvent('ws-notification', { detail: { ...notif, _device_id: deviceId } }));
+    }
+  }, []);
+
+  const handleNotificationRef = useRef(handleNotification);
+  useEffect(() => { handleNotificationRef.current = handleNotification; }, [handleNotification]);
+
+  // ── Connect one device ──────────────────────────────────────────────────────
+
+  const connectDevice = useCallback((device: DevicePublic) => {
+    if (!device.ws_url || !device.enabled) return;
+
+    const existing = connectionsRef.current.get(device.id);
+    if (existing?.ws && (existing.ws.readyState === WebSocket.OPEN || existing.ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+
+    const conn: DeviceConnection = existing ?? {
+      device,
+      ws: null,
+      reconnectTimeout: null,
+      pingInterval: null,
+      connected: false,
+      failures: 0,
+    };
+    conn.device = device;
+    connectionsRef.current.set(device.id, conn);
+    devicesRef.current.set(device.id, device);
+
+    const ws = new WebSocket(device.ws_url);
+    conn.ws = ws;
+
+    ws.onopen = () => {
+      conn.connected = true;
+      conn.failures = 0;
+      setConnectedCount((prev) => prev + 1);
+
+      if (conn.pingInterval) clearInterval(conn.pingInterval);
+      conn.pingInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) ws.send('ping');
+      }, 30000) as unknown as number;
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const notif = JSON.parse(event.data);
+        handleNotificationRef.current(notif, device.id);
+      } catch {
+        // Ignore parse errors
+      }
+    };
+
+    ws.onerror = () => {
+      // onclose will fire next and handle reconnect
+    };
+
+    ws.onclose = () => {
+      if (conn.connected) {
+        conn.connected = false;
+        setConnectedCount((prev) => Math.max(0, prev - 1));
+      }
+      if (conn.pingInterval) { clearInterval(conn.pingInterval); conn.pingInterval = null; }
+
+      conn.failures += 1;
+      const delay = Math.min(RECONNECT_BASE_MS * 2 ** (conn.failures - 1), RECONNECT_MAX_MS);
+      if (conn.reconnectTimeout) clearTimeout(conn.reconnectTimeout);
+      conn.reconnectTimeout = setTimeout(() => {
+        const current = connectionsRef.current.get(device.id);
+        if (current) connectDevice(current.device);
+      }, delay) as unknown as number;
+    };
+  }, []);
+
+  // ── Disconnect one device ───────────────────────────────────────────────────
+
+  const disconnectDevice = useCallback((deviceId: number) => {
+    const conn = connectionsRef.current.get(deviceId);
+    if (!conn) return;
+    if (conn.reconnectTimeout) clearTimeout(conn.reconnectTimeout);
+    if (conn.pingInterval) clearInterval(conn.pingInterval);
+    if (conn.ws) {
+      conn.ws.onclose = null;
+      conn.ws.close();
+    }
+    if (conn.connected) setConnectedCount((prev) => Math.max(0, prev - 1));
+    connectionsRef.current.delete(deviceId);
+    devicesRef.current.delete(deviceId);
+  }, []);
+
+  // ── Initialize / re-sync on mount and user change ─────────────────────────
+
+  useEffect(() => {
+    if (!user?.id) return;
+
+    let cancelled = false;
+
+    const syncDevices = async () => {
+      try {
+        const devices = await listDevices();
+        if (cancelled) return;
+
+        for (const d of devices) devicesRef.current.set(d.id, d);
+
+        const currentIds = new Set(connectionsRef.current.keys());
+        const newIds = new Set(devices.filter((d) => d.enabled && d.ws_url).map((d) => d.id));
+
+        // Disconnect removed or disabled devices
+        for (const id of currentIds) {
+          if (!newIds.has(id)) disconnectDevice(id);
+        }
+
+        // Connect new/enabled devices
+        for (const device of devices) {
+          if (device.enabled && device.ws_url) {
+            connectDevice(device);
+          }
+        }
+      } catch {
+        // Devices endpoint not available yet (no devices configured), ignore
+      }
+    };
+
+    syncDevices();
+
+    return () => {
+      cancelled = true;
+      // Cleanup all connections on unmount
+      for (const id of Array.from(connectionsRef.current.keys())) {
+        disconnectDevice(id);
+      }
+    };
+  }, [user?.id, connectDevice, disconnectDevice]);
+
+  const connected = connectedCount > 0;
+  const unreadCount = notifications.reduce((n, e) => n + (e.read ? 0 : 1), 0);
+
+  return (
+    <WebSocketContext.Provider
+      value={{
+        connected,
+        notifications,
+        unreadCount,
+        markAllNotificationsRead,
+        clearAllNotifications,
+      }}
+    >
+      {children}
+    </WebSocketContext.Provider>
+  );
+};

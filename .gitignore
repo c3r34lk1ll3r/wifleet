@@ -1,0 +1,44 @@
+# ---- Rust (agent) ----
+/agent/target/
+**/*.rs.bk
+
+# ---- Node / dashboard ----
+node_modules/
+/wifi-analyzer-dashboard/dist/
+.vite/
+
+# ---- Runtime / captured data (never commit — may contain real traffic & credentials) ----
+/agent/captures/
+/agent/data/
+/wifi-analyzer-dashboard/server/reports_storage/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.pcap
+**/*.pcapng
+**/*.cap
+**/*.hccapx
+
+# ---- Secrets & env ----
+.env
+.env.*
+!.env.example
+
+# ---- Logs & scratch ----
+*.log
+events.log
+keystroke.log
+user.log
+wskeylogger.log
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# ---- Assistant/session scratch ----
+claude_resume
+copilot_resume
+.playwright-mcp/

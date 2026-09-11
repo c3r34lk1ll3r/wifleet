@@ -1,0 +1,26 @@
+{
+  "interfaces": [
+    {
+      "name": "wlan0",
+      "mac_address": "AA:BB:CC:DD:EE:FF",
+      "mode": "monitor",
+      "driver": "ath9k_htc",
+      "chipset": "Atheros AR9271",
+      "tx_power": 20
+    },
+    {
+      "name": "wlan1",
+      "mac_address": "11:22:33:44:55:66",
+      "mode": "managed",
+      "driver": "rtl8812au",
+      "chipset": "Realtek RTL8812AU",
+      "tx_power": 30
+    }
+  ],
+  "ip_address": "192.168.1.105",
+  "current_channel": 6,
+  "frequency_band": "2.4GHz",
+  "scanning": false,
+  "hostname": "wifi-hunter-01",
+  "uptime": 3600
+}

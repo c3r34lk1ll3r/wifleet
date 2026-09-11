@@ -1,0 +1,113 @@
+# WiFi Analyzer & Penetration-Testing Platform
+
+A self-hosted platform for **802.11 monitoring, wireless threat detection, and authorized penetration testing**. It pairs a Rust capture/attack agent that runs on a device with a monitor-mode WiFi adapter with a web dashboard that can manage **multiple agents across different devices** from one place.
+
+> ⚠️ **Authorized use only.** This software captures wireless traffic and can launch active attacks (deauthentication, evil-twin/MANA, WPS brute force, etc.). Use it **only** on networks you own or are explicitly authorized in writing to test. Unauthorized interception of or interference with wireless networks is illegal in most jurisdictions. This project is provided for security research and education. See [Legal & Ethics](#legal--ethics).
+
+---
+
+## Architecture
+
+```
+                         HTTP / WebSocket
+ [WiFi adapter] ── agent (Rust, :8080) ◄──────────────► dashboard frontend (React, :3000)
+  monitor mode    capture · parse · attack                        │ proxies WiFi calls
+                                                                   ▼
+                                               dashboard backend (Express, :3001)
+                                               auth · settings · multi-device proxy
+                                                                   │
+                                                             SQLite (auth, profiles)
+```
+
+- **`agent/`** — Rust + [Axum](https://github.com/tokio-rs/axum) backend. Captures 802.11 frames via `pnet` on a monitor-mode interface, parses them, keeps state in memory, and exposes a REST/WebSocket API on `:8080`. Active attacks are run by shelling out to standard tools (`mdk4`, `hostapd-mana`, `reaver`, `hcxdumptool`, …). See [`agent/README`](agent/CLAUDE.md) and [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md).
+- **`wifi-analyzer-dashboard/`** — React 19 + [Refine](https://refine.dev/) + Ant Design frontend with a thin Express backend. The frontend talks **directly** to one or more agents; the Express backend handles authentication and settings and **proxies** WiFi commands to the correct agent based on a `device_id`. See [`wifi-analyzer-dashboard/README.md`](wifi-analyzer-dashboard/README.md).
+
+The dashboard is **multi-device**: register several agents (e.g. a Raspberry Pi in one location, a laptop in another) and switch between them from the UI. The proxy layer resolves the target agent per request.
+
+## Features
+
+**Monitoring & analysis**
+- Live access-point, client, and probe-request discovery
+- Spectrum / channel-utilization analysis
+- EAPOL handshake capture (saved as `.pcap`)
+- OUI vendor lookup
+
+**Offensive (authorized testing)**
+- Deauthentication and beacon/probe floods
+- Evil-twin / rogue AP with captive portal (`hostapd-mana`)
+- WPS attacks (`reaver` / `bully`)
+- Handshake cracking handoff (`hashcat` / `aircrack-ng`)
+
+**Defensive**
+- Rogue-AP and evil-twin detection with a configurable whitelist
+- Attack detection (deauth/disassoc/auth/probe floods, signal anomalies, suspicious channels)
+- Threat dashboard and a lightweight SIEM view
+
+## Repository layout
+
+```
+.
+├── agent/                     # Rust capture/attack agent (:8080)
+│   ├── src/                   #   beacon/ (parsing), web/ (API handlers), rogue.rs, sniffer.rs, db.rs
+│   ├── docs/                  #   protocol & tooling reference
+│   └── DEPENDENCIES.md        #   required system tools
+├── wifi-analyzer-dashboard/   # React + Express dashboard (:3000 / :3001)
+│   ├── src/                   #   pages, components, services
+│   ├── server/                #   Express backend + multi-device proxy
+│   └── docs/                  #   API reference
+├── docs/                      # cross-cutting docs, roadmaps, design notes
+├── LICENSE                    # GPL-3.0
+└── README.md
+```
+
+## Prerequisites
+
+- **Linux** (the agent uses raw sockets and monitor mode; it will not run on macOS/Windows).
+- A **monitor-mode-capable WiFi adapter**.
+- **Rust** (stable, 2024 edition) and **Node.js 18+**.
+- System tools the agent shells out to — see [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md). Core: `iw`, `ip`, `iptables`. Attacks: `mdk4`, `hostapd`, `hostapd-mana`, `reaver`/`bully`, `hcxdumptool`, `hcxpcapngtool`, `hashcat`/`aircrack-ng`.
+
+## Quick start
+
+### 1. Agent (on the device with the WiFi adapter)
+
+```bash
+cd agent
+cargo build --release
+
+# Put the adapter into monitor mode (example for wlan0):
+sudo ip link set wlan0 down
+sudo iw wlan0 set monitor none
+sudo ip link set wlan0 up
+
+sudo ./target/release/agent     # raw sockets require root; serves on :8080
+```
+
+### 2. Dashboard
+
+```bash
+cd wifi-analyzer-dashboard
+npm install --legacy-peer-deps   # --legacy-peer-deps is required
+npm run dev:all                  # frontend on :3000, backend on :3001
+```
+
+Open `http://localhost:3000`, create an account, then register your agent's URL (e.g. `http://<device-ip>:8080`) under Settings.
+
+## Development
+
+| | Agent (Rust) | Dashboard (TS/React) |
+|---|---|---|
+| Build | `cargo build` | `npm run build` |
+| Run | `sudo cargo run` | `npm run dev:all` |
+| Check | `cargo check` | `npm run build` (strict TS) |
+| Lint/format | `cargo clippy` · `cargo fmt` | — |
+
+Both sub-projects have their own `CLAUDE.md` with deeper architecture notes.
+
+## Legal & Ethics
+
+This is a dual-use security tool. By using it you accept full responsibility for complying with all applicable laws. **Only** operate it against infrastructure you own or have explicit, written authorization to test. The authors accept no liability for misuse or for any damage caused by this software.
+
+## License
+
+Licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE). Any derivative work that is distributed must also be released under the GPL-3.0.
