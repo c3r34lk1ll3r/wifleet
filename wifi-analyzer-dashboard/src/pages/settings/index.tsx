@@ -1,3 +1,4 @@
+import { getErrorMessage, isFormValidationError } from "../../utils/errors";
 import React, { useState, useEffect, useCallback } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import {
@@ -635,8 +636,8 @@ export const SettingsPage: React.FC = () => {
         display_name: values.displayName || null,
       });
       message.success("Profile saved successfully!");
-    } catch (error: any) {
-      message.error(error.message || "Failed to save profile");
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error) || "Failed to save profile");
     } finally {
       setLoading(false);
     }
@@ -675,9 +676,9 @@ export const SettingsPage: React.FC = () => {
       }
       setModalOpen(false);
       deviceForm.resetFields();
-    } catch (err: any) {
-      if (err.errorFields) return; // form validation error
-      message.error(err.message || "Failed to save device");
+    } catch (err: unknown) {
+      if (isFormValidationError(err)) return; // form validation error
+      message.error(getErrorMessage(err) || "Failed to save device");
     } finally {
       setSavingDevice(false);
     }
@@ -688,8 +689,8 @@ export const SettingsPage: React.FC = () => {
       await deleteDevice(id);
       setDevices((prev) => prev.filter((d) => d.id !== id));
       message.success("Device removed");
-    } catch (err: any) {
-      message.error(err.message || "Failed to delete device");
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err) || "Failed to delete device");
     }
   };
 
@@ -697,8 +698,8 @@ export const SettingsPage: React.FC = () => {
     try {
       const updated = await updateDevice(device.id, { enabled });
       setDevices((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-    } catch (err: any) {
-      message.error(err.message || "Failed to update device");
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err) || "Failed to update device");
     }
   };
 
@@ -707,9 +708,9 @@ export const SettingsPage: React.FC = () => {
     try {
       const result = await pingDevice(device.id);
       setPingStatus((prev) => ({ ...prev, [device.id]: { ...result, testing: false } }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       setPingStatus((prev) => ({ ...prev, [device.id]: { online: false, latency_ms: 0, testing: false } }));
-      message.error(err.message || "Ping failed");
+      message.error(getErrorMessage(err) || "Ping failed");
     }
   };
 

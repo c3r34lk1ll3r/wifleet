@@ -1,3 +1,4 @@
+import { getErrorMessage, isFormValidationError } from "../../utils/errors";
 import React, { useState, useEffect } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
@@ -169,11 +170,11 @@ export const ClientDetailPage: React.FC = () => {
         setDeauthModalVisible(false);
         deauthForm.resetFields();
       }
-    } catch (error: any) {
-      if (error.errorFields) {
+    } catch (error: unknown) {
+      if (isFormValidationError(error)) {
         message.error('Please select an interface');
       } else {
-        message.error(`Failed to start attack: ${error.message}`);
+        message.error(`Failed to start attack: ${getErrorMessage(error)}`);
       }
     } finally {
       setDeauthLoading(false);

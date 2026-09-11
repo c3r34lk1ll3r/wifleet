@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { isFormValidationError } from "../../utils/errors";
 import { useGetIdentity } from "@refinedev/core";
 import {
   Card,
@@ -549,7 +550,7 @@ export const DefenseConfigPage: React.FC = () => {
       setEditingEntry(null);
       loadWhitelist();
     } catch (err) {
-      if (err && typeof err === "object" && "errorFields" in err) return; // form validation
+      if (isFormValidationError(err)) return; // form validation
       message.error((err as Error).message || "Failed to update entry");
     } finally {
       setEditingLoading(false);

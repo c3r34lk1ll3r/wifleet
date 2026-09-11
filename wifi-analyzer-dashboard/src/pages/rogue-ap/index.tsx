@@ -1,3 +1,4 @@
+import { isFormValidationError } from "../../utils/errors";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import {
@@ -445,8 +446,8 @@ export const RogueAPPage: React.FC = () => {
           key: 'rogue-ap-dhcp-hint',
         });
       }
-    } catch (error: any) {
-      message.error(`Failed to start Rogue AP: ${error.message}`);
+    } catch (error: unknown) {
+      message.error(`Failed to start Rogue AP: ${getErrorMessage(error)}`);
     } finally {
       setActionLoading(null);
     }
@@ -466,8 +467,8 @@ export const RogueAPPage: React.FC = () => {
         loadActiveAttacks();
         if (selectedInterface) loadManaStatus();
       }
-    } catch (error: any) {
-      message.error(`Failed to stop Rogue AP: ${error.message}`);
+    } catch (error: unknown) {
+      message.error(`Failed to stop Rogue AP: ${getErrorMessage(error)}`);
     } finally {
       setActionLoading(null);
     }
@@ -483,9 +484,9 @@ export const RogueAPPage: React.FC = () => {
       // [B12]
       if (isErrorResponse(data)) message.error(getErrorMessage(data, 'Failed to start DHCP server'));
       else { message.success('DHCP server started'); loadActiveAttacks(); loadDhcpInterfaceInfo(); }
-    } catch (error: any) {
-      if (error.errorFields) message.error('Please fill in all required fields');
-      else message.error(`Failed to start DHCP: ${error.message}`);
+    } catch (error: unknown) {
+      if (isFormValidationError(error)) message.error('Please fill in all required fields');
+      else message.error(`Failed to start DHCP: ${getErrorMessage(error)}`);
     } finally { setActionLoading(null); }
   };
 
@@ -499,8 +500,8 @@ export const RogueAPPage: React.FC = () => {
       // [B12]
       if (isErrorResponse(response)) message.error(getErrorMessage(response, 'Failed to stop DHCP'));
       else { message.success('DHCP server stopped'); loadActiveAttacks(); loadDhcpInterfaceInfo(); }
-    } catch (error: any) {
-      message.error(`Failed to stop DHCP: ${error.message}`);
+    } catch (error: unknown) {
+      message.error(`Failed to stop DHCP: ${getErrorMessage(error)}`);
     } finally { setActionLoading(null); }
   };
 
@@ -510,7 +511,7 @@ export const RogueAPPage: React.FC = () => {
       await deauthManaClient(selectedInterface, mac, selectedDeviceId);
       message.success(`Deauthenticated ${mac}`);
       loadManaStatus();
-    } catch (error: any) { message.error(`Deauth failed: ${error.message}`); }
+    } catch (error: unknown) { message.error(`Deauth failed: ${getErrorMessage(error)}`); }
   };
 
   const handleDisassociateClient = async (mac: string) => {
@@ -519,19 +520,19 @@ export const RogueAPPage: React.FC = () => {
       await disassociateManaClient(selectedInterface, mac, selectedDeviceId);
       message.success(`Disassociated ${mac}`);
       loadManaStatus();
-    } catch (error: any) { message.error(`Disassociate failed: ${error.message}`); }
+    } catch (error: unknown) { message.error(`Disassociate failed: ${getErrorMessage(error)}`); }
   };
 
   const handleEnableAp = async () => {
     if (!selectedInterface) return;
     try { await enableManaAp(selectedInterface, selectedDeviceId); message.success('AP enabled'); loadManaStatus(); }
-    catch (error: any) { message.error(`Enable failed: ${error.message}`); }
+    catch (error: unknown) { message.error(`Enable failed: ${getErrorMessage(error)}`); }
   };
 
   const handleDisableAp = async () => {
     if (!selectedInterface) return;
     try { await disableManaAp(selectedInterface, selectedDeviceId); message.success('AP disabled'); loadManaStatus(); }
-    catch (error: any) { message.error(`Disable failed: ${error.message}`); }
+    catch (error: unknown) { message.error(`Disable failed: ${getErrorMessage(error)}`); }
   };
 
   const handleGenerateCerts = async () => {
@@ -545,13 +546,13 @@ export const RogueAPPage: React.FC = () => {
       // [B12]
       if (isErrorResponse(response)) message.error(getErrorMessage(response, 'Failed to generate certificates'));
       else { message.success(response.message || 'Certificates generated'); loadCerts(); }
-    } catch (error: any) { message.error(`Failed to generate certs: ${error.message}`); }
+    } catch (error: unknown) { message.error(`Failed to generate certs: ${getErrorMessage(error)}`); }
     finally { setActionLoading(null); }
   };
 
   const handleDeleteCerts = async (name: string) => {
     try { await deleteHostapdCerts(name); message.success(`Certificate set '${name}' deleted`); loadCerts(); }
-    catch (error: any) { message.error(`Failed to delete certs: ${error.message}`); }
+    catch (error: unknown) { message.error(`Failed to delete certs: ${getErrorMessage(error)}`); }
   };
 
   const handleUploadCerts = async () => {
@@ -608,7 +609,7 @@ export const RogueAPPage: React.FC = () => {
           // [B12]
           if (isErrorResponse(response)) message.error(getErrorMessage(response, 'Upload failed'));
           else { message.success(response.message || 'Certificates uploaded'); loadCerts(); }
-        } catch (error: any) { message.error(`Upload failed: ${error.message}`); }
+        } catch (error: unknown) { message.error(`Upload failed: ${getErrorMessage(error)}`); }
         finally { setActionLoading(null); input.remove(); /* [B6] */ }
       };
       input.oncancel = () => { setActionLoading(null); input.remove(); /* [B6] */ };

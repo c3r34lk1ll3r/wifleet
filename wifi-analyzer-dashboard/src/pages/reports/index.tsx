@@ -1,3 +1,4 @@
+import { getErrorMessage } from "../../utils/errors";
 import React, { useEffect, useState, useCallback } from "react";
 import {
   Card, Table, Button, Space, Typography, Tag, Popconfirm, message, Empty, Tooltip,
@@ -23,8 +24,8 @@ export const ReportsPage: React.FC = () => {
     try {
       const data = await listReports();
       setReports(data);
-    } catch (e: any) {
-      message.error(`Failed to load reports: ${e.message}`);
+    } catch (e: unknown) {
+      message.error(`Failed to load reports: ${getErrorMessage(e)}`);
     } finally {
       setLoading(false);
     }
@@ -37,8 +38,8 @@ export const ReportsPage: React.FC = () => {
       await deleteReport(id);
       message.success("Report deleted");
       await reload();
-    } catch (e: any) {
-      message.error(`Delete failed: ${e.message}`);
+    } catch (e: unknown) {
+      message.error(`Delete failed: ${getErrorMessage(e)}`);
     }
   };
 
@@ -46,8 +47,8 @@ export const ReportsPage: React.FC = () => {
     const safe = r.title.replace(/[^a-zA-Z0-9_-]+/g, "_").substring(0, 80) || "report";
     try {
       await downloadReport(r.id, format, `${safe}-${r.id}.${format}`);
-    } catch (e: any) {
-      message.error(`Download failed: ${e.message}`);
+    } catch (e: unknown) {
+      message.error(`Download failed: ${getErrorMessage(e)}`);
     }
   };
 

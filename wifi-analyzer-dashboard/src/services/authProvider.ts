@@ -1,3 +1,4 @@
+import { getErrorMessage } from "../utils/errors";
 import { AuthProvider } from "@refinedev/core";
 import { 
   loginApi, 
@@ -20,12 +21,12 @@ export const authProvider: AuthProvider = {
         success: true,
         redirectTo: "/",
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       return {
         success: false,
         error: {
           name: "LoginError",
-          message: error.message || "Invalid email or password",
+          message: getErrorMessage(error) || "Invalid email or password",
         },
       };
     }
@@ -38,12 +39,12 @@ export const authProvider: AuthProvider = {
         success: true,
         redirectTo: "/",
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       return {
         success: false,
         error: {
           name: "RegisterError",
-          message: error.message || "Registration failed",
+          message: getErrorMessage(error) || "Registration failed",
         },
       };
     }

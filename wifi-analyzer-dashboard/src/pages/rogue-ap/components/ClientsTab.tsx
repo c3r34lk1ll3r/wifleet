@@ -1,3 +1,4 @@
+import { getErrorMessage } from "../../../utils/errors";
 // [B4] Extracted from rogue-ap/index.tsx
 // [A1] This tab is now the single consolidated "Captured Data" view: it
 // renders connected/historical clients, captured WPA handshakes, EAP
@@ -50,8 +51,8 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
       const data = await getManaLogs(selectedInterface, selectedDeviceId);
       setLogs(data);
       setLogsError(data._offline ? "Device offline — showing last cached snapshot" : null);
-    } catch (e: any) {
-      setLogsError(e?.message || "Failed to load captured logs");
+    } catch (e: unknown) {
+      setLogsError(getErrorMessage(e) || "Failed to load captured logs");
     } finally {
       setLogsLoading(false);
     }
@@ -101,11 +102,11 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
     const macRe = /([0-9a-f]{2}(?::[0-9a-f]{2}){5})/i;
     return ssids.map(ssid => {
       const related = probeEvents.filter(e =>
-        (e.message || '').includes(ssid) || (e.details || '').includes(ssid)
+        (getErrorMessage(e) || '').includes(ssid) || (e.details || '').includes(ssid)
       );
       const macs = new Set<string>();
       related.forEach(e => {
-        const m = (e.details || e.message || '').match(macRe);
+        const m = (e.details || getErrorMessage(e) || '').match(macRe);
         if (m) macs.add(m[1].toLowerCase());
       });
       return { ssid, probe_count: related.length, client_macs: Array.from(macs) };
@@ -134,8 +135,8 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
     try {
       const r = await downloadManaHandshakes(selectedInterface, { deviceId: selectedDeviceId });
       message.success(`Downloaded ${r.filename}`);
-    } catch (e: any) {
-      message.error(e?.message || 'Download failed');
+    } catch (e: unknown) {
+      message.error(getErrorMessage(e) || 'Download failed');
     } finally {
       setDownloadingKey(null);
     }
@@ -149,8 +150,8 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
         bssid: h.bssid, clientMac: h.client_mac, deviceId: selectedDeviceId,
       });
       message.success(`Downloaded ${r.filename}`);
-    } catch (e: any) {
-      message.error(e?.message || 'Download failed');
+    } catch (e: unknown) {
+      message.error(getErrorMessage(e) || 'Download failed');
     } finally {
       setDownloadingKey(null);
     }

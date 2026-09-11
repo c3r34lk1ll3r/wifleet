@@ -1,3 +1,4 @@
+import { getErrorMessage, isFormValidationError } from "../../utils/errors";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Card,
@@ -144,9 +145,9 @@ export const SiemConnectorsPage: React.FC = () => {
       }
       setModalOpen(false);
       fetchConnectors();
-    } catch (err: any) {
-      if (err.errorFields) return; // form validation
-      message.error(err.message || "Failed to save connector");
+    } catch (err: unknown) {
+      if (isFormValidationError(err)) return; // form validation
+      message.error(getErrorMessage(err) || "Failed to save connector");
     }
   };
 
@@ -179,8 +180,8 @@ export const SiemConnectorsPage: React.FC = () => {
         message.error(`Connection test failed: ${result.error || "Unknown error"}`);
       }
       fetchConnectors();
-    } catch (err: any) {
-      message.error(err.message || "Test failed");
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err) || "Test failed");
     } finally {
       setTestingId(null);
     }
@@ -196,8 +197,8 @@ export const SiemConnectorsPage: React.FC = () => {
         message.error(`Push failed: ${result.error || "Unknown error"}`);
       }
       fetchConnectors();
-    } catch (err: any) {
-      message.error(err.message || "Push failed");
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err) || "Push failed");
     } finally {
       setPushingId(null);
     }

@@ -1,3 +1,4 @@
+import { getErrorMessage, isFormValidationError } from "../../utils/errors";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Modal, Form, Input, Select, Checkbox, DatePicker, Radio, Space, Typography, Alert, message,
@@ -39,7 +40,7 @@ export const GenerateReportModal: React.FC<Props> = ({ open, onClose, onCreated 
     setLoadingDevices(true);
     listDevices()
       .then((d) => setDevices(d))
-      .catch((e) => message.error(`Failed to load devices: ${e.message}`))
+      .catch((e) => message.error(`Failed to load devices: ${getErrorMessage(e)}`))
       .finally(() => setLoadingDevices(false));
   }, [open]);
 
@@ -64,9 +65,9 @@ export const GenerateReportModal: React.FC<Props> = ({ open, onClose, onCreated 
       form.resetFields();
       onCreated(report.id);
       onClose();
-    } catch (err: any) {
-      if (err?.errorFields) return;
-      message.error(`Report generation failed: ${err?.message ?? err}`);
+    } catch (err: unknown) {
+      if (isFormValidationError(err)) return;
+      message.error(`Report generation failed: ${getErrorMessage(err)}`);
     } finally {
       setSubmitting(false);
     }
