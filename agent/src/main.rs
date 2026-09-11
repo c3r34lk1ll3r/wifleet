@@ -1,13 +1,15 @@
 use axum::{
-    Router,
+    Router, middleware,
     routing::{get, post},
 };
-use std::net::SocketAddr;
 use tokio::net::TcpListener;
+use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 extern crate libc;
+mod auth;
 mod beacon;
+mod config;
 mod db;
 mod notifications;
 mod oui;
@@ -47,6 +49,11 @@ async fn shutdown_signal() {
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt::init();
+
+    // Resolve bind address and API-key policy (see config.rs for the rules).
+    let config = config::AgentConfig::load();
+    let bind_addr = config.bind_addr;
+    let auth_state = auth::AuthState::new(config.api_key);
 
     // Start background thread to reap zombie processes
     std::thread::spawn(|| {
@@ -285,16 +292,31 @@ async fn main() {
         .route("/api/rogue/config", get(web::get_detection_config))
         .route("/api/rogue/config", post(web::update_detection_config))
         .route("/api/rogue/karma", get(web::get_karma_tracker))
+        .route("/api/auth/ws-ticket", get(auth::ws_ticket_handler))
+        // Layer order (outermost first): trace → catch-panic → CORS → auth.
+        // CORS preflight is answered before auth; panics become 500s.
+        .layer(middleware::from_fn_with_state(
+            auth_state,
+            auth::require_api_key,
+        ))
         .layer(cors)
+        .layer(CatchPanicLayer::new())
         .layer(TraceLayer::new_for_http());
 
     // Run the server with graceful shutdown
-    let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
-    tracing::info!("Server running at http://{}", addr);
+    tracing::info!("Server running at http://{}", bind_addr);
 
-    let listener = TcpListener::bind(addr).await.unwrap();
-    axum::serve(listener, app)
+    let listener = match TcpListener::bind(bind_addr).await {
+        Ok(listener) => listener,
+        Err(e) => {
+            tracing::error!("Failed to bind {bind_addr}: {e}");
+            return;
+        }
+    };
+    if let Err(e) = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
-        .unwrap();
+    {
+        tracing::error!("Server error: {e}");
+    }
 }
