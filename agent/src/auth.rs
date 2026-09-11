@@ -53,20 +53,19 @@ pub async fn require_api_key(
         return Ok(next.run(req).await);
     };
 
-    if let Some(provided) = presented_key(&req) {
-        if constant_time_eq(provided.as_bytes(), expected.as_bytes()) {
-            return Ok(next.run(req).await);
-        }
+    if let Some(provided) = presented_key(&req)
+        && constant_time_eq(provided.as_bytes(), expected.as_bytes())
+    {
+        return Ok(next.run(req).await);
     }
 
     // WebSocket handshakes can't carry an Authorization header; accept a valid
     // single-use ticket instead.
-    if req.uri().path() == WS_PATH {
-        if let Some(ticket) = query_param(req.uri().query(), "ticket") {
-            if consume_ws_ticket(&ticket) {
-                return Ok(next.run(req).await);
-            }
-        }
+    if req.uri().path() == WS_PATH
+        && let Some(ticket) = query_param(req.uri().query(), "ticket")
+        && consume_ws_ticket(&ticket)
+    {
+        return Ok(next.run(req).await);
     }
 
     Err(StatusCode::UNAUTHORIZED)
@@ -75,12 +74,11 @@ pub async fn require_api_key(
 /// The key presented by the client: `Authorization: Bearer <key>` header, or an
 /// `api_key` query parameter (useful for WS where headers aren't settable).
 fn presented_key(req: &Request) -> Option<String> {
-    if let Some(value) = req.headers().get(AUTHORIZATION) {
-        if let Ok(s) = value.to_str() {
-            if let Some(token) = s.strip_prefix("Bearer ") {
-                return Some(token.trim().to_string());
-            }
-        }
+    if let Some(value) = req.headers().get(AUTHORIZATION)
+        && let Ok(s) = value.to_str()
+        && let Some(token) = s.strip_prefix("Bearer ")
+    {
+        return Some(token.trim().to_string());
     }
     query_param(req.uri().query(), "api_key")
 }

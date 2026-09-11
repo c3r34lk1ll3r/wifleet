@@ -22,7 +22,7 @@
 //! Bind address is taken from `AGENT_BIND` (default `127.0.0.1:8080`).
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const DEFAULT_BIND: &str = "127.0.0.1:8080";
 const DEFAULT_KEY_FILE: &str = "data/api_key";
@@ -134,11 +134,11 @@ fn generate_key() -> String {
 }
 
 /// Write the key to `path` with owner-only (`0600`) permissions.
-fn persist_key(path: &PathBuf, key: &str) -> std::io::Result<()> {
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent)?;
-        }
+fn persist_key(path: &Path, key: &str) -> std::io::Result<()> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
     }
     std::fs::write(path, key)?;
     #[cfg(unix)]
@@ -149,7 +149,7 @@ fn persist_key(path: &PathBuf, key: &str) -> std::io::Result<()> {
     Ok(())
 }
 
-fn announce_generated_key(key: &str, path: &PathBuf) {
+fn announce_generated_key(key: &str, path: &Path) {
     // Printed to stdout (not only the tracing log) so the operator reliably
     // sees it once, even with a high log filter. This is the only time the
     // full key is displayed.

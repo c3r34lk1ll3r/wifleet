@@ -48,6 +48,36 @@ Verification gates used throughout: `cargo fmt --check`, `cargo clippy`, `cargo 
 
 **Verdict: ready to publish** once the one pending sudo cleanup is run.
 
+---
+
+## Iteration 6 — Security hardening: agent authentication ✅
+
+**Deep analysis finding (the real top risk):** the agent served its full
+capture/attack API on `0.0.0.0:8080` with **no authentication** and permissive
+CORS. The packet parser (0 `unwrap` on the frame path, every slice guarded),
+concurrency (169 `lock_or_recover`, 0 raw `lock().unwrap()`), command exec (no
+shell; args as separate `Vec<String>`), input validation (`is_valid_interface_name`,
+`is_valid_mac` at handler entry), and SQL (prepared statements) were all already
+sound — so the one gap that mattered was auth.
+
+**Implemented (see [SECURITY.md](SECURITY.md)):**
+- Bind-aware API-key auth: default `127.0.0.1:8080` needs no key; network binds
+  require `Authorization: Bearer` (HTTP) or a short-lived single-use `?ticket=`
+  (WebSocket), constant-time compared. Key from env / `0600` file / auto-generated
+  256-bit, never in source or VCS.
+- Dashboard WS authenticates via backend-minted tickets (long-lived key stays
+  server-side). `CatchPanicLayer` added (panic → 500).
+
+**Verified by runtime smoke test** (loopback open; network 401/200; WS upgrade
+101 with valid ticket/`api_key`, 401 without / reused / bogus; auto-gen key
+256-bit `0600`) plus clippy clean, both `tsc` clean, 10/10 tests.
+
+**Re-analysis verdict:** the agent-auth grade moves **D → A−**; the earlier
+"argument injection" and "panic" findings were, on inspection, already mitigated
+by the existing hardening (the net addition was `CatchPanicLayer`).
+
+---
+
 **Deliberately deferred (future work, higher risk / not "clean-code" scope):**
 - ~65 remaining frontend `any` and server data-shape `any`s (proper API response typing — a feature-typing effort best done with tests).
 - Large modules worth splitting for readability: `agent/src/beacon/parser.rs` (~2.1k LOC), `agent/src/rogue.rs` (~1.7k), `agent/src/web/mana/mod.rs` (~1.2k), dashboard `pages/defense/config.tsx` (~1.3k).
