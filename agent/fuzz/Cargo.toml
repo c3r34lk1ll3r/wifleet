@@ -1,0 +1,29 @@
+# cargo-fuzz harness for the agent's packet-parsing boundary.
+#
+# This is a standalone crate (its own [workspace]) so the parent `agent` crate's
+# normal `cargo build`/`cargo test` never pull in `libfuzzer-sys` or require a
+# nightly toolchain. See fuzz/README.md for how to run it.
+
+[package]
+name = "agent-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.agent]
+path = ".."
+
+[[bin]]
+name = "parse_capture_frame"
+path = "fuzz_targets/parse_capture_frame.rs"
+test = false
+doc = false
+bench = false

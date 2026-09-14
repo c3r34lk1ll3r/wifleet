@@ -564,7 +564,9 @@ pub fn parsing_beacon(beacon: Beacon, header_radio: Radiotap, full_packet: &[u8]
         .map(|rsn| (rsn.mfp_required, rsn.mfp_capable))
         .unwrap_or((false, false));
 
-    let signal_strength = header_radio.antenna_signal.map_or(0, |s| s.value);
+    // Missing antenna-signal must not read as 0 dBm (max strength); use the same
+    // "unknown/weak" sentinel (-100) the rest of the parser uses via radiotap_signal.
+    let signal_strength = radiotap_signal(&header_radio);
     let now = Utc::now().to_rfc3339();
 
     let mut dict = lock_or_recover(&STATIONS);
@@ -2218,6 +2220,112 @@ mod tests {
         assert_eq!(
             extract_pmkid(&payload).as_deref(),
             Some(&*hex::encode(pmkid))
+        );
+    }
+
+    // ---- Frequency <-> channel mapping ----
+
+    /// The 2.4/5 GHz channels the agent claims to support. Kept in sync with the
+    /// match arms in `frequency_to_channel` / `channel_to_frequency`.
+    const SUPPORTED_CHANNELS: &[u8] = &[
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, // 2.4 GHz
+        36, 40, 44, 48, 52, 56, 60, 64, // 5 GHz UNII-1/2A
+        100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, // UNII-2C (DFS)
+        149, 153, 157, 161, 165, // UNII-3
+    ];
+
+    #[test]
+    fn channel_frequency_round_trips_for_every_supported_channel() {
+        for &ch in SUPPORTED_CHANNELS {
+            let freq = channel_to_frequency(ch);
+            assert_ne!(freq, 0, "channel {ch} should map to a frequency");
+            assert_eq!(
+                frequency_to_channel(freq),
+                ch,
+                "channel {ch} -> {freq} MHz did not round-trip"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_frequency_and_channel_map_to_zero_sentinel() {
+        assert_eq!(frequency_to_channel(0), 0);
+        assert_eq!(frequency_to_channel(1234), 0);
+        assert_eq!(channel_to_frequency(0), 0);
+        assert_eq!(channel_to_frequency(200), 0);
+    }
+
+    #[test]
+    fn six_ghz_frequencies_are_not_yet_supported() {
+        // Documents a known gap (WiFi 6E). If 6 GHz support is added, update the
+        // supported-channel table above and change this expectation.
+        assert_eq!(frequency_to_channel(5955), 0, "6 GHz channel 1");
+        assert_eq!(frequency_to_channel(6175), 0, "6 GHz channel 45");
+    }
+
+    // ---- End-to-end beacon parsing via the real capture path ----
+
+    use crate::sniffer::parse_capture_frame;
+    use crate::test_frames::{beacon_frame, captured_packet, radiotap_header};
+    use libwifi::frame::Frame;
+
+    /// Drive a built capture through the exact parse path the sniffer uses and
+    /// return the parsed beacon + radiotap so tests can call `parsing_beacon`.
+    fn parse_beacon_capture(packet: &[u8]) -> (Beacon, Radiotap) {
+        match parse_capture_frame(packet).expect("capture parses") {
+            (rt, Frame::Beacon(b), _) => (b, rt),
+            (_, other, _) => panic!("expected a beacon, got {other:?}"),
+        }
+    }
+
+    /// Look up the `Station` a beacon produced, using the same store key
+    /// `parsing_beacon` builds: `"{ssid}:{address_2}"` (MacAddress `Display`).
+    fn stored_station(store_key: &str) -> Station {
+        lock_or_recover(&STATIONS)
+            .get(store_key)
+            .cloned()
+            .unwrap_or_else(|| panic!("station {store_key} not found in store"))
+    }
+
+    #[test]
+    fn beacon_with_signal_stores_reported_rssi() {
+        let ssid = "harness-rssi-present";
+        let bssid = [0x02, 0x00, 0x00, 0x00, 0x00, 0x01];
+        let pkt = captured_packet(
+            &radiotap_header(Some(2437), Some(-63)),
+            &beacon_frame(bssid, ssid, Some(6)),
+        );
+        let (beacon, rt) = parse_beacon_capture(&pkt);
+        let store_key = format!("{ssid}:{}", beacon.header.address_2);
+
+        assert!(parsing_beacon(beacon, rt, &pkt));
+
+        let station = stored_station(&store_key);
+        assert_eq!(station.signal_strength, -63);
+        assert_eq!(station.channel, 6);
+    }
+
+    #[test]
+    fn beacon_without_signal_is_not_recorded_as_max_strength() {
+        // A beacon whose radiotap header carries no antenna-signal field must not
+        // be stored as 0 dBm — that reads as an extremely strong signal and
+        // corrupts signal-strength analytics. Missing signal should use the same
+        // "unknown/weak" sentinel the rest of the parser uses (`radiotap_signal`).
+        let ssid = "harness-rssi-missing";
+        let bssid = [0x02, 0x00, 0x00, 0x00, 0x00, 0x02];
+        let pkt = captured_packet(
+            &radiotap_header(Some(2437), None),
+            &beacon_frame(bssid, ssid, Some(6)),
+        );
+        let (beacon, rt) = parse_beacon_capture(&pkt);
+        let store_key = format!("{ssid}:{}", beacon.header.address_2);
+
+        assert!(parsing_beacon(beacon, rt, &pkt));
+
+        let station = stored_station(&store_key);
+        assert_ne!(
+            station.signal_strength, 0,
+            "missing RSSI must not be stored as 0 dBm (max strength)"
         );
     }
 }

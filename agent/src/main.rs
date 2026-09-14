@@ -7,15 +7,7 @@ use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 extern crate libc;
-mod auth;
-mod beacon;
-mod config;
-mod db;
-mod notifications;
-mod oui;
-mod rogue;
-mod sniffer;
-mod web;
+use agent::{auth, beacon, config, db, rogue, web};
 
 /// Wait for SIGTERM or SIGINT (Ctrl+C), then clean up child processes.
 async fn shutdown_signal() {

@@ -45,3 +45,9 @@ Thumbs.db
 claude_resume
 copilot_resume
 .playwright-mcp/
+
+# ---- Fuzzing (cargo-fuzz) ----
+/agent/fuzz/target/
+/agent/fuzz/corpus/
+/agent/fuzz/artifacts/
+/agent/fuzz/coverage/
