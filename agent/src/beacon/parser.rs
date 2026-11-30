@@ -781,7 +781,7 @@ pub fn parsing_beacon(beacon: Beacon, header_radio: Radiotap, full_packet: &[u8]
 
     // Add to existing handshakes
     let mut handshakes = lock_or_recover(&HANDSHAKES);
-    for (_key, handshake) in handshakes.iter_mut() {
+    for handshake in handshakes.values_mut() {
         if handshake.ap_mac == ap_mac && handshake.beacon_packets.len() < 3 {
             handshake.beacon_packets.push(CapturedPacket {
                 timestamp: now.clone(),
@@ -1038,7 +1038,7 @@ pub fn parsing_data(
 
         let clients_enabled = lock_or_recover(&super::store::CAPTURE_CONFIG).clients;
         let mut dict = lock_or_recover(&STATIONS);
-        for (_, station) in dict.iter_mut() {
+        for station in dict.values_mut() {
             if station.bssid == bssid {
                 station.data_packets = station.data_packets.saturating_add(1);
                 station.packets = station.packets.saturating_add(1);
@@ -1182,7 +1182,7 @@ pub fn parsing_qos_data(
 
         let clients_enabled = lock_or_recover(&super::store::CAPTURE_CONFIG).clients;
         let mut dict = lock_or_recover(&STATIONS);
-        for (_, station) in dict.iter_mut() {
+        for station in dict.values_mut() {
             if station.bssid == bssid {
                 station.data_packets = station.data_packets.saturating_add(1);
                 station.packets = station.packets.saturating_add(1);
@@ -1836,7 +1836,7 @@ pub fn parsing_assoc_response(
     let signal_strength = radiotap_signal(&_radiotap);
     {
         let mut dict = lock_or_recover(&STATIONS);
-        for (_, station) in dict.iter_mut() {
+        for station in dict.values_mut() {
             if station.bssid.to_uppercase() == ap_mac.to_uppercase()
                 && !station
                     .connected_clients
@@ -1962,7 +1962,7 @@ pub fn parsing_reassoc_response(
     let signal_strength = radiotap_signal(&_radiotap);
     {
         let mut dict = lock_or_recover(&STATIONS);
-        for (_, station) in dict.iter_mut() {
+        for station in dict.values_mut() {
             if station.bssid.to_uppercase() == ap_mac.to_uppercase()
                 && !station
                     .connected_clients
@@ -1997,7 +1997,7 @@ pub fn increment_control_counters(bssid: &str) {
     }
     let bssid_upper = bssid.to_uppercase();
     let mut dict = lock_or_recover(&STATIONS);
-    for (_, station) in dict.iter_mut() {
+    for station in dict.values_mut() {
         if station.bssid.to_uppercase() == bssid_upper {
             station.control_packets = station.control_packets.saturating_add(1);
             station.packets = station.packets.saturating_add(1);
@@ -2013,7 +2013,7 @@ pub fn increment_management_counters(bssid: &str) {
     }
     let bssid_upper = bssid.to_uppercase();
     let mut dict = lock_or_recover(&STATIONS);
-    for (_, station) in dict.iter_mut() {
+    for station in dict.values_mut() {
         if station.bssid.to_uppercase() == bssid_upper {
             station.management_packets = station.management_packets.saturating_add(1);
             station.packets = station.packets.saturating_add(1);
@@ -2029,7 +2029,7 @@ pub fn increment_data_counters(bssid: &str) {
     }
     let bssid_upper = bssid.to_uppercase();
     let mut dict = lock_or_recover(&STATIONS);
-    for (_, station) in dict.iter_mut() {
+    for station in dict.values_mut() {
         if station.bssid.to_uppercase() == bssid_upper {
             station.data_packets = station.data_packets.saturating_add(1);
             station.packets = station.packets.saturating_add(1);
@@ -2054,7 +2054,7 @@ fn update_client_last_seen(bssid: &str, client_mac: &str, signal: i8, power_mgmt
     let client_upper = client_mac.to_uppercase();
     let now = Utc::now().to_rfc3339();
     let mut dict = lock_or_recover(&STATIONS);
-    for (_, station) in dict.iter_mut() {
+    for station in dict.values_mut() {
         if station.bssid.to_uppercase() == bssid_upper
             && let Some(client) = station
                 .connected_clients
@@ -2078,7 +2078,7 @@ pub fn remove_connected_client(bssid: &str, client_mac: &str) {
     let bssid_upper = bssid.to_uppercase();
     let client_upper = client_mac.to_uppercase();
     let mut dict = lock_or_recover(&STATIONS);
-    for (_, station) in dict.iter_mut() {
+    for station in dict.values_mut() {
         if station.bssid.to_uppercase() == bssid_upper {
             station
                 .connected_clients

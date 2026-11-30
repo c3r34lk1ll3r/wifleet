@@ -11,7 +11,7 @@
     "build": "tsc -p tsconfig.json && vite build",
     "build:server": "tsc -p server/tsconfig.json",
     "preview": "vite preview",
-    "test": "tsx --test server/**/*.test.ts"
+    "test": "tsx --test server/*.test.ts"
   },
   "keywords": [],
   "author": "",

@@ -178,7 +178,7 @@ pub async fn get_beacon() -> Json<AccessPointResponse> {
     let dict = lock_or_recover(&beacon::STATIONS);
     let mut vector: Vec<SimplifiedAccessPoint> = Vec::new();
 
-    for (_, station) in dict.iter() {
+    for station in dict.values() {
         // Determine bandwidth based on capabilities
         let bandwidth = if station.vht_supported {
             "80 MHz".to_string()
@@ -210,7 +210,7 @@ pub async fn get_beacon() -> Json<AccessPointResponse> {
 pub async fn get_proberes() -> Json<Vec<beacon::Packet>> {
     let dict = lock_or_recover(&beacon::PROBE_RESS);
     let mut vector: Vec<beacon::Packet> = Vec::new();
-    for (_, beacons) in dict.iter() {
+    for beacons in dict.values() {
         vector.push(beacons.clone());
     }
     Json(vector)
@@ -220,7 +220,7 @@ pub async fn get_probes() -> Json<ProbesResponse> {
     let dict = lock_or_recover(&beacon::PROBE_REQUESTS);
     let mut vector: Vec<SimplifiedProbe> = Vec::new();
 
-    for (_, probe) in dict.iter() {
+    for probe in dict.values() {
         vector.push(SimplifiedProbe {
             client_mac: probe.client_mac.clone(),
             ssid: probe.ssid.clone(),
@@ -250,7 +250,7 @@ pub async fn get_access_point_by_mac(
 ) -> Result<Json<DetailedAccessPointResponse>, StatusCode> {
     let dict = lock_or_recover(&beacon::STATIONS);
     // Find the station by BSSID
-    for (_, station) in dict.iter() {
+    for station in dict.values() {
         if station.bssid.to_uppercase() == mac.to_uppercase()
             || station.bssid.replace(":", "").to_uppercase() == mac.to_uppercase()
         {
@@ -346,7 +346,7 @@ pub async fn get_handshakes() -> Json<HandshakesResponse> {
     let dict = lock_or_recover(&beacon::HANDSHAKES);
     let mut handshakes = Vec::new();
 
-    for (_, hs) in dict.iter() {
+    for hs in dict.values() {
         handshakes.push(HandshakeInfo {
             id: hs.id.clone(),
             client_mac: hs.client_mac.clone(),
