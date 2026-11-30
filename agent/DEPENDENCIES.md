@@ -61,15 +61,22 @@ custom directives (`karma`, `karma_loud`, `karma_loud_interval`,
 `karma_mac_acl_policy`, `karma_mac_file`) and custom control-socket commands
 (`KARMA_STATUS`, `KARMA_RELOAD_SSIDS`) plus `KARMA-*` events.
 
-That patched `hostapd` and the rogue-AP integration are maintained and released
-as a **separate project**, not in this repository:
+That patched `hostapd` is maintained as its **own repository** and included in
+this one as a **pinned git submodule** at `third_party/hostapd-karma`:
 
-> **➡️ Rogue-AP / Karma hostapd fork: `TBD — link to be added`**
+> **➡️ Rogue-AP / Karma hostapd fork: https://github.com/c3r34lk1ll3r/hostapd-karma**
 
-Follow the build/install instructions there. The agent invokes it as plain
-`hostapd` on `PATH` (e.g. installed to `/usr/local/bin/hostapd`). Everything
-else in this repo works with the stock packages listed above; install the
-patched build only if you need the Karma rogue-AP capability.
+Fetch and build it (needs a C toolchain + `libnl`, `openssl` dev headers):
+
+```bash
+git submodule update --init third_party/hostapd-karma
+./scripts/build-hostapd.sh          # configures CONFIG_KARMA and runs make
+sudo cp third_party/hostapd-karma/hostapd/hostapd /usr/local/bin/hostapd
+```
+
+The agent invokes it as plain `hostapd` on `PATH` (e.g. `/usr/local/bin/hostapd`).
+Everything else in this repo works with the stock packages listed above; build
+the patched `hostapd` only if you need the Karma rogue-AP capability.
 
 ## Feature Availability by Tools
 

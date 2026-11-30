@@ -40,18 +40,28 @@ The dashboard is **multi-device**: register several agents (e.g. a Raspberry Pi 
 - Handshake cracking handoff (`hashcat` / `aircrack-ng`)
 - Rogue AP / evil-twin with Karma + EAP credential capture — **shipped as a separate project** (see below)
 
-> ### 📡 Rogue AP / Karma feature lives in a separate repository
+> ### 📡 Rogue AP / Karma feature uses a separate patched `hostapd`
 > The evil-twin / Karma rogue-AP feature (SSID Karma, loud mode, EAP credential
 > capture, handshake capture, the client-control socket, and its dashboard tabs)
 > depends on a **patched `hostapd`** build with custom `karma_*` directives and
-> control commands. That patched `hostapd` and the rogue-AP integration are
-> maintained and released on their own, **not** in this repository:
+> control commands. That patched `hostapd` is maintained as its **own
+> repository** (so it can keep tracking upstream hostapd security fixes) and is
+> included here as a **pinned git submodule**:
 >
-> **➡️ Rogue-AP / Karma hostapd fork: `TBD — link to be added`**
+> **➡️ Rogue-AP / Karma hostapd fork: https://github.com/c3r34lk1ll3r/hostapd-karma**
+> (vendored at [`third_party/hostapd-karma`](third_party/hostapd-karma) — pinned to a known-good commit)
 >
-> This core repo covers monitoring, analysis, the detection/defensive side, and
-> the non-Karma attacks, all of which work with stock distro packages. Install
-> the separate project only if you need the Karma rogue-AP capability.
+> It is **opt-in**: the submodule and the C toolchain are only needed if you want
+> the Karma rogue-AP capability. To fetch and build it:
+>
+> ```bash
+> git submodule update --init third_party/hostapd-karma
+> ./scripts/build-hostapd.sh          # configures CONFIG_KARMA and builds
+> ```
+>
+> The core repo — monitoring, analysis, the detection/defensive side, and the
+> non-Karma attacks — works with stock distro packages and does **not** need the
+> submodule.
 
 **Defensive**
 - Rogue-AP and evil-twin detection with a configurable whitelist
