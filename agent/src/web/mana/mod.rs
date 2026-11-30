@@ -174,6 +174,70 @@ impl Drop for FileCleanupGuard {
     }
 }
 
+/// [compat] Verify the `hostapd` on `PATH` is actually the Karma-patched build
+/// before we reconfigure the interface and launch it.
+///
+/// Unknown configuration directives are fatal in hostapd, so a stock build
+/// rejects `karma` at config-parse time with the message
+/// `unknown configuration item 'karma'` (and never touches the radio); the
+/// patched build accepts it and then fails later for an unrelated reason (no
+/// interface), which we ignore — we only look for that one signature. Returns
+/// `Err(message)` if `hostapd` is missing or is not the patched build.
+/// The exact message a *stock* hostapd prints when it reaches the `karma`
+/// directive (unknown directives are fatal). Its presence in the probe output
+/// means Karma is not supported.
+const KARMA_UNSUPPORTED_MARKER: &str = "unknown configuration item 'karma'";
+
+/// Decide, from a hostapd probe's combined stdout+stderr, whether it rejected
+/// the `karma` directive (i.e. it is not the patched build).
+fn probe_rejects_karma(output: &str) -> bool {
+    output.contains(KARMA_UNSUPPORTED_MARKER)
+}
+
+fn check_hostapd_karma_support() -> Result<(), String> {
+    use std::io::Write;
+    use std::process::Command;
+
+    let mut probe = std::env::temp_dir();
+    probe.push(format!("wifleet_karma_probe_{}.conf", std::process::id()));
+    {
+        let mut f = std::fs::File::create(&probe)
+            .map_err(|e| format!("could not create hostapd probe config: {e}"))?;
+        f.write_all(b"karma=1\n")
+            .map_err(|e| format!("could not write hostapd probe config: {e}"))?;
+    }
+    // Delete the probe config whatever happens below.
+    let _probe_guard = FileCleanupGuard::new(probe.to_string_lossy().into_owned());
+
+    match Command::new("hostapd").arg(&probe).output() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(
+            "`hostapd` was not found on PATH. The Karma rogue AP needs the patched \
+             hostapd — build it with ./scripts/build-hostapd.sh --install (see \
+             agent/DEPENDENCIES.md)."
+                .to_string(),
+        ),
+        Err(e) => Err(format!("could not run hostapd to check Karma support: {e}")),
+        Ok(out) => {
+            let combined = format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            if probe_rejects_karma(&combined) {
+                Err(
+                    "The installed `hostapd` does not support Karma (it rejects the \
+                     `karma` directive). Build and install the patched hostapd from the \
+                     third_party/hostapd-karma submodule: ./scripts/build-hostapd.sh \
+                     --install (see agent/DEPENDENCIES.md)."
+                        .to_string(),
+                )
+            } else {
+                Ok(())
+            }
+        }
+    }
+}
+
 // ==================== Request / Response Types ====================
 
 #[derive(Deserialize)]
@@ -330,6 +394,20 @@ pub async fn mana_attack(
                 ssid_log_path: None,
             }));
         }
+    }
+
+    // [compat] Fail fast — and before we touch the interface — if the hostapd
+    // on PATH isn't the Karma-patched build. Otherwise it would abort at config
+    // parse with a fatal "unknown configuration item" after we'd already flipped
+    // the interface into AP mode.
+    if let Err(msg) = check_hostapd_karma_support() {
+        return Ok(Json(ManaResponse {
+            success: false,
+            message: msg,
+            pid: None,
+            config_path: None,
+            ssid_log_path: None,
+        }));
     }
 
     // Create config directory
@@ -1321,5 +1399,31 @@ pub async fn wps_get_status(Path(interface): Path<String>) -> Json<ActionRespons
             success: false,
             message: format!("Cannot connect to hostapd: {}", e),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{KARMA_UNSUPPORTED_MARKER, probe_rejects_karma};
+
+    #[test]
+    fn detects_stock_hostapd_rejecting_karma() {
+        // What a stock hostapd prints when it hits the `karma` directive.
+        let stock = format!(
+            "Line 1: {}\nErrors found in configuration file 'probe.conf'\n",
+            KARMA_UNSUPPORTED_MARKER
+        );
+        assert!(probe_rejects_karma(&stock));
+    }
+
+    #[test]
+    fn accepts_patched_hostapd_output() {
+        // Patched build accepts `karma`, then fails later for an unrelated
+        // reason (no/invalid interface) — no "unknown ... 'karma'" line.
+        let patched = "nl80211: Could not read interface '' flags: No such device\n\
+                       Could not read interface information.\n";
+        assert!(!probe_rejects_karma(patched));
+        // Clean run with no complaint about karma at all.
+        assert!(!probe_rejects_karma(""));
     }
 }

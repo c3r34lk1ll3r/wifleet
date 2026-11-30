@@ -75,6 +75,9 @@ sudo cp third_party/hostapd-karma/hostapd/hostapd /usr/local/bin/hostapd
 ```
 
 The agent invokes it as plain `hostapd` on `PATH` (e.g. `/usr/local/bin/hostapd`).
+When you start a rogue AP, the agent first probes `hostapd` for Karma support and
+refuses with a clear message (pointing here) if the binary is missing or is a
+stock build — so a wrong `hostapd` fails fast instead of crashing mid-launch.
 Everything else in this repo works with the stock packages listed above; build
 the patched `hostapd` only if you need the Karma rogue-AP capability.
 
