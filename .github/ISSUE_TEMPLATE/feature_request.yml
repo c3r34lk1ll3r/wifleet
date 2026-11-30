@@ -1,0 +1,55 @@
+name: Feature request
+description: Suggest an enhancement or new capability
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Please keep requests aligned with the
+        project's purpose: **authorized** wireless security testing, analysis,
+        and defense.
+
+        The **Rogue AP / Karma** feature is developed in a separate repository —
+        request Karma/rogue-AP changes there, not here.
+  - type: checkboxes
+    id: preconditions
+    attributes:
+      label: Preconditions
+      options:
+        - label: This request is for authorized security testing, research, or defensive use.
+          required: true
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Area
+      options:
+        - Monitoring / analysis
+        - Detection / defensive
+        - Offensive (authorized testing)
+        - Dashboard UX
+        - Agent API
+        - Multi-device / proxy
+        - Build / CI / tooling
+        - Docs
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What are you trying to do, and why can't you today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What would you like to see? Include UI/API sketches if helpful.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
