@@ -61,6 +61,8 @@ pub use mana::get_mana_status;
 pub use mana::mana_attack;
 pub use mana::manage_acl;
 pub use mana::ping_hostapd;
+pub use mana::poll_client;
+pub use mana::stop_ap;
 pub use mana::stop_mana_attack;
 pub use mana::wps_cancel;
 pub use mana::wps_check_pin;

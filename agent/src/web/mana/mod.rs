@@ -185,7 +185,6 @@ pub struct ManaRequest {
     pub loud_mode: Option<bool>,
     pub karma_loud_interval: Option<u32>,
     pub karma_ssid_list: Option<Vec<String>>,
-    pub wpa_sycophant: Option<bool>,
     pub bssid: Option<String>,
     pub security: Option<String>, // "open", "wpa", "wpa2", "wpa3", "wpa-eap"
     pub password: Option<String>,
@@ -478,7 +477,6 @@ pub async fn mana_attack(
     // could leave the interface with a stale MAC if hostapd crashed.
 
     tracing::debug!("Executing: hostapd {}", config_path);
-    //match Command::new("/path/to/hostap/hostapd/hostapd")
     match Command::new("hostapd")
         .args([&config_path])
         .stderr(std::process::Stdio::piped())
@@ -852,6 +850,10 @@ pub struct ManaStatusResponse {
     pub loud_mode: bool,
     pub karma_loud_interval: Option<u32>,
     pub karma_ssid_list: Vec<String>,
+    /// SSIDs currently loaded in hostapd for loud-mode broadcast (from
+    /// `KARMA_STATUS karma_ssid_count`). May differ from `karma_ssid_list.len()`
+    /// if the file changed but `KARMA_RELOAD_SSIDS` hasn't run yet.
+    pub karma_ssid_count: u32,
     pub eap_enabled: bool,
     pub num_sta_associated: u32,
     pub num_sta_authenticated: u32,
@@ -903,11 +905,17 @@ pub struct ActionResponse {
 }
 
 pub async fn deauth_client(Json(payload): Json<ClientActionRequest>) -> Json<ActionResponse> {
-    // [A2] Validate interface name
+    // [A2] Validate interface name and MAC before they reach the control socket
     if !super::common::is_valid_interface_name(&payload.interface) {
         return Json(ActionResponse {
             success: false,
             message: "Invalid interface name".to_string(),
+        });
+    }
+    if !super::common::is_valid_mac(&payload.mac) {
+        return Json(ActionResponse {
+            success: false,
+            message: "Invalid MAC address".to_string(),
         });
     }
     match HostapdCtrl::connect(&payload.interface).await {
@@ -929,11 +937,17 @@ pub async fn deauth_client(Json(payload): Json<ClientActionRequest>) -> Json<Act
 }
 
 pub async fn disassociate_client(Json(payload): Json<ClientActionRequest>) -> Json<ActionResponse> {
-    // [A2] Validate interface name
+    // [A2] Validate interface name and MAC before they reach the control socket
     if !super::common::is_valid_interface_name(&payload.interface) {
         return Json(ActionResponse {
             success: false,
             message: "Invalid interface name".to_string(),
+        });
+    }
+    if !super::common::is_valid_mac(&payload.mac) {
+        return Json(ActionResponse {
+            success: false,
+            message: "Invalid MAC address".to_string(),
         });
     }
     match HostapdCtrl::connect(&payload.interface).await {
@@ -945,6 +959,69 @@ pub async fn disassociate_client(Json(payload): Json<ClientActionRequest>) -> Js
             _ => Json(ActionResponse {
                 success: false,
                 message: format!("Failed to disassociate {}", payload.mac),
+            }),
+        },
+        Err(e) => Json(ActionResponse {
+            success: false,
+            message: format!("Cannot connect to hostapd: {}", e),
+        }),
+    }
+}
+
+/// Send a QoS-null frame to a client to check whether it is still responsive
+/// (hostapd `POLL_STA`). Useful to prune stale associations from the UI.
+pub async fn poll_client(Json(payload): Json<ClientActionRequest>) -> Json<ActionResponse> {
+    // [A2] Validate interface name
+    if !super::common::is_valid_interface_name(&payload.interface) {
+        return Json(ActionResponse {
+            success: false,
+            message: "Invalid interface name".to_string(),
+        });
+    }
+    if !super::common::is_valid_mac(&payload.mac) {
+        return Json(ActionResponse {
+            success: false,
+            message: "Invalid MAC address".to_string(),
+        });
+    }
+    match HostapdCtrl::connect(&payload.interface).await {
+        Ok(ctrl) => match ctrl.poll_sta(&payload.mac).await {
+            Ok(true) => Json(ActionResponse {
+                success: true,
+                message: format!("Polled {}", payload.mac),
+            }),
+            _ => Json(ActionResponse {
+                success: false,
+                message: format!("Failed to poll {}", payload.mac),
+            }),
+        },
+        Err(e) => Json(ActionResponse {
+            success: false,
+            message: format!("Cannot connect to hostapd: {}", e),
+        }),
+    }
+}
+
+/// Stop AP operation on the interface via hostapd `STOP_AP` (beacons off,
+/// clients disconnected) without terminating the daemon, so the control socket
+/// stays up and the AP can be brought back with `enable_ap` (`ENABLE`).
+pub async fn stop_ap(Json(payload): Json<InterfaceRequest>) -> Json<ActionResponse> {
+    // [A2] Validate interface name
+    if !super::common::is_valid_interface_name(&payload.interface) {
+        return Json(ActionResponse {
+            success: false,
+            message: "Invalid interface name".to_string(),
+        });
+    }
+    match HostapdCtrl::connect(&payload.interface).await {
+        Ok(ctrl) => match ctrl.stop_ap().await {
+            Ok(true) => Json(ActionResponse {
+                success: true,
+                message: "AP stopped".to_string(),
+            }),
+            _ => Json(ActionResponse {
+                success: false,
+                message: "Failed to stop AP".to_string(),
             }),
         },
         Err(e) => Json(ActionResponse {
@@ -978,6 +1055,22 @@ pub async fn manage_acl(Json(payload): Json<AclRequest>) -> Json<AclResponse> {
             entries: Vec::new(),
         });
     }
+    // [A2] ADD/DEL carry a MAC that reaches the control socket — validate it.
+    // (SHOW/CLEAR take no MAC.) Compared case-insensitively to match the
+    // action verbs the dashboard sends.
+    let action_upper = payload.action.to_uppercase();
+    if matches!(action_upper.as_str(), "ADD" | "DEL" | "ADD_MAC" | "DEL_MAC")
+        && !payload
+            .mac
+            .as_deref()
+            .is_some_and(super::common::is_valid_mac)
+    {
+        return Json(AclResponse {
+            success: false,
+            message: "Invalid or missing MAC address".to_string(),
+            entries: Vec::new(),
+        });
+    }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => {
             let result = match payload.list_type.as_str() {
@@ -991,7 +1084,8 @@ pub async fn manage_acl(Json(payload): Json<AclRequest>) -> Json<AclResponse> {
 
             match result {
                 Ok(resp) => {
-                    let entries: Vec<String> = if payload.action == "SHOW" {
+                    let is_show = action_upper == "SHOW";
+                    let entries: Vec<String> = if is_show {
                         resp.lines()
                             .map(|l| l.trim().to_string())
                             .filter(|l| !l.is_empty() && l != "OK")
@@ -1001,7 +1095,7 @@ pub async fn manage_acl(Json(payload): Json<AclRequest>) -> Json<AclResponse> {
                     };
                     Json(AclResponse {
                         // [A9] Use exact match instead of contains() to avoid false positives
-                        success: resp.trim() == "OK" || payload.action == "SHOW",
+                        success: resp.trim() == "OK" || is_show,
                         message: resp.trim().to_string(),
                         entries,
                     })

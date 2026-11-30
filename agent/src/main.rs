@@ -219,9 +219,11 @@ async fn main() {
             "/api/attack/mana/disassociate",
             post(web::disassociate_client),
         )
+        .route("/api/attack/mana/poll", post(web::poll_client))
         .route("/api/attack/mana/acl", post(web::manage_acl))
         .route("/api/attack/mana/enable", post(web::enable_ap))
         .route("/api/attack/mana/disable", post(web::disable_ap))
+        .route("/api/attack/mana/stop-ap", post(web::stop_ap))
         .route("/api/attack/mana/wps/pin", post(web::wps_pin))
         .route("/api/attack/mana/wps/check", post(web::wps_check_pin))
         .route("/api/attack/mana/wps/pbc", post(web::wps_pbc))

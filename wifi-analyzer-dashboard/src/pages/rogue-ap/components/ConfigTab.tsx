@@ -12,7 +12,7 @@ import type { ConfigTabProps } from "./types";
 import { NatCaptureSection } from "./NatCaptureSection";
 import {
   MAX_SSID_LENGTH, DEFAULT_KARMA_LOUD_INTERVAL_MS,
-  TOOLTIP_KARMA, TOOLTIP_LOUD_MODE, TOOLTIP_LOUD_INTERVAL, TOOLTIP_WPA_SYCOPHANT,
+  TOOLTIP_KARMA, TOOLTIP_LOUD_MODE, TOOLTIP_LOUD_INTERVAL,
   OFFLINE_TOOLTIP,
   DEFAULT_DHCP_RANGE_START, DEFAULT_DHCP_RANGE_END, DEFAULT_DHCP_GATEWAY,
   DEFAULT_DHCP_NETMASK, DEFAULT_DHCP_DNS, DEFAULT_DHCP_LEASE_SECONDS,
@@ -149,7 +149,7 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
     </Paragraph>
     <Form form={rogueApForm} layout="vertical"
       initialValues={{ channel: 6, ssid: 'Free WiFi', security: 'open', karma_enabled: false,
-        loud_mode: false, capture_credentials: true, wpa_sycophant: false,
+        loud_mode: false, capture_credentials: true,
         karma_loud_interval: DEFAULT_KARMA_LOUD_INTERVAL_MS }}>
 
       <Row gutter={16}>
@@ -256,17 +256,6 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
           } style={{ marginBottom: 8 }}>
             <InputNumber min={100} max={10000} style={{ width: '100%' }} disabled={!karmaEnabled}
               aria-label="Loud mode broadcast interval in milliseconds" />
-          </Form.Item>
-        </Col>
-        <Col xs={12} md={6}>
-          <Form.Item name="wpa_sycophant" valuePropName="checked" style={{ marginBottom: 8 }}>
-            <Space>
-              <Switch aria-label="Enable WPA Sycophant" />
-              <Text>WPA Sycophant</Text>
-              <Tooltip title={TOOLTIP_WPA_SYCOPHANT}>
-                <InfoCircleOutlined style={{ color: '#999' }} />
-              </Tooltip>
-            </Space>
           </Form.Item>
         </Col>
       </Row>

@@ -123,6 +123,9 @@ export const deauthManaClient = (iface: string, mac: string, deviceId?: number):
 export const disassociateManaClient = (iface: string, mac: string, deviceId?: number): Promise<AttackResponse> =>
   post(`${API_BASE}/proxy/attacks/mana/disassociate`, { interface: iface, mac, device_id: deviceId });
 
+export const pollManaClient = (iface: string, mac: string, deviceId?: number): Promise<AttackResponse> =>
+  post(`${API_BASE}/proxy/attacks/mana/poll`, { interface: iface, mac, device_id: deviceId });
+
 export const manageManaAcl = (params: AclManageRequest & { device_id?: number }): Promise<AttackResponse> =>
   post(`${API_BASE}/proxy/attacks/mana/acl`, params);
 
@@ -131,6 +134,9 @@ export const enableManaAp = (iface: string, deviceId?: number): Promise<AttackRe
 
 export const disableManaAp = (iface: string, deviceId?: number): Promise<AttackResponse> =>
   post(`${API_BASE}/proxy/attacks/mana/disable`, { interface: iface, device_id: deviceId });
+
+export const stopManaAp = (iface: string, deviceId?: number): Promise<AttackResponse> =>
+  post(`${API_BASE}/proxy/attacks/mana/stop-ap`, { interface: iface, device_id: deviceId });
 
 // ============ MANA WPS Control ============
 export const manaWpsPin = (iface: string, uuid: string, pin: string, deviceId?: number): Promise<AttackResponse> =>

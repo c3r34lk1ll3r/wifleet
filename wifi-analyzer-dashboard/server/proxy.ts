@@ -1651,6 +1651,14 @@ router.post('/attacks/mana/disassociate', async (req: AuthenticatedRequest, res:
   res.status(r.status).json(r.data);
 });
 
+router.post('/attacks/mana/poll', async (req: AuthenticatedRequest, res: Response) => {
+  const device = resolveDevice(req, res);
+  if (!device) return;
+  const body = stripDeviceId(req.body);
+  const r = await forwardAction(device, '/attack/mana/poll', 'POST', body);
+  res.status(r.status).json(r.data);
+});
+
 router.post('/attacks/mana/acl', async (req: AuthenticatedRequest, res: Response) => {
   const device = resolveDevice(req, res);
   if (!device) return;
@@ -1672,6 +1680,14 @@ router.post('/attacks/mana/disable', async (req: AuthenticatedRequest, res: Resp
   if (!device) return;
   const body = stripDeviceId(req.body);
   const r = await forwardAction(device, '/attack/mana/disable', 'POST', body);
+  res.status(r.status).json(r.data);
+});
+
+router.post('/attacks/mana/stop-ap', async (req: AuthenticatedRequest, res: Response) => {
+  const device = resolveDevice(req, res);
+  if (!device) return;
+  const body = stripDeviceId(req.body);
+  const r = await forwardAction(device, '/attack/mana/stop-ap', 'POST', body);
   res.status(r.status).json(r.data);
 });
 

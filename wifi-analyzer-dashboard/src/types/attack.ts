@@ -96,7 +96,6 @@ export interface ManaAttackParams {
   ssid: string;
   loud_mode: boolean;
   capture_credentials: boolean;
-  wpa_sycophant: boolean;
   bssid?: string;
   security?: string;
   password?: string;
@@ -207,6 +206,7 @@ export interface ManaStatus {
   loud_mode?: boolean;
   karma_loud_interval?: number;
   karma_ssid_list?: string[];
+  karma_ssid_count?: number;
   eap_enabled?: boolean;
   eap_credentials?: EapCredential[];
   num_sta_associated?: number;

@@ -72,16 +72,12 @@ impl HostapdCtrl {
             .map_err(|e| format!("Failed to receive response to '{}': {}", cmd, e))?;
 
         let resp = String::from_utf8_lossy(&buf[..n]).to_string();
-        tracing::debug!(
-            "[DIAG] hostapd cmd={} → {} bytes, buf_full={}, first_100={:?}",
-            cmd,
-            n,
-            n == RECV_BUF_SIZE,
-            &resp[..resp.len().min(100)]
-        );
+        // Do NOT log the response body: STATUS/GET_CONFIG/KARMA-EAP replies can
+        // carry captured credentials. Log only the command and byte count.
+        tracing::trace!("hostapd cmd={} → {} bytes", cmd, n);
         if n == RECV_BUF_SIZE {
             tracing::warn!(
-                "[DIAG] Response to '{}' filled entire buffer ({} bytes) — likely TRUNCATED!",
+                "Response to '{}' filled the {}-byte buffer — likely truncated",
                 cmd,
                 RECV_BUF_SIZE
             );
@@ -179,22 +175,27 @@ impl HostapdCtrl {
         Ok(resp.trim() == "OK")
     }
 
-    /// Manage accept ACL. action: "ADD", "DEL", "SHOW", "CLEAR"
+    /// Manage accept ACL. action: "ADD", "DEL", "SHOW", "CLEAR".
     pub async fn accept_acl(&self, action: &str, mac: Option<&str>) -> Result<String, String> {
-        let cmd = match mac {
-            Some(m) => format!("ACCEPT_ACL {} {}", action, m),
-            None => format!("ACCEPT_ACL {}", action),
-        };
-        self.request(&cmd).await
+        self.request(&build_acl_cmd("ACCEPT_ACL", action, mac)?)
+            .await
     }
 
-    /// Manage deny ACL. action: "ADD", "DEL", "SHOW", "CLEAR"
+    /// Manage deny ACL. action: "ADD", "DEL", "SHOW", "CLEAR".
     pub async fn deny_acl(&self, action: &str, mac: Option<&str>) -> Result<String, String> {
-        let cmd = match mac {
-            Some(m) => format!("DENY_ACL {} {}", action, m),
-            None => format!("DENY_ACL {}", action),
-        };
-        self.request(&cmd).await
+        self.request(&build_acl_cmd("DENY_ACL", action, mac)?).await
+    }
+
+    /// Send a QoS-null frame to a station to check whether it is still responsive.
+    pub async fn poll_sta(&self, mac: &str) -> Result<bool, String> {
+        let resp = self.request(&format!("POLL_STA {}", mac)).await?;
+        Ok(resp.trim() == "OK")
+    }
+
+    /// Stop AP operation on the interface (without terminating the daemon).
+    pub async fn stop_ap(&self) -> Result<bool, String> {
+        let resp = self.request("STOP_AP").await?;
+        Ok(resp.trim() == "OK")
     }
 
     /// Add a WPS PIN enrollee.
@@ -397,6 +398,9 @@ pub struct KarmaStatus {
     pub karma_enabled: bool,
     pub karma_loud: bool,
     pub karma_loud_interval: u32,
+    /// Number of SSIDs currently loaded for loud-mode broadcast
+    /// (from the fork's `karma_ssid_count` field).
+    pub karma_ssid_count: u32,
     pub num_sta: u32,
     pub raw: std::collections::HashMap<String, String>,
 }
@@ -411,6 +415,10 @@ impl KarmaStatus {
                 .get("karma_loud_interval")
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(500),
+            karma_ssid_count: raw
+                .get("karma_ssid_count")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0),
             num_sta: raw.get("num_sta").and_then(|v| v.parse().ok()).unwrap_or(0),
             raw,
         }
@@ -522,6 +530,29 @@ impl HostapdEvent {
 }
 
 // ==================== Helpers ====================
+
+/// Build an `ACCEPT_ACL` / `DENY_ACL` control command, translating the generic
+/// dashboard action verbs to the subcommands the hostapd fork expects.
+///
+/// The fork's `ctrl_iface.c` uses `ADD_MAC <mac>` / `DEL_MAC <mac>` (not the
+/// bare `ADD` / `DEL` the dashboard sends), and `SHOW` / `CLEAR` take no MAC.
+/// Returns an `Err` for an unrecognized action or a missing MAC on ADD/DEL so
+/// the caller can report a clear failure instead of sending a malformed command.
+fn build_acl_cmd(list: &str, action: &str, mac: Option<&str>) -> Result<String, String> {
+    match action.to_uppercase().as_str() {
+        "ADD" | "ADD_MAC" => {
+            let m = mac.ok_or("ADD requires a MAC address")?;
+            Ok(format!("{list} ADD_MAC {m}"))
+        }
+        "DEL" | "DEL_MAC" => {
+            let m = mac.ok_or("DEL requires a MAC address")?;
+            Ok(format!("{list} DEL_MAC {m}"))
+        }
+        "SHOW" => Ok(format!("{list} SHOW")),
+        "CLEAR" => Ok(format!("{list} CLEAR")),
+        other => Err(format!("Invalid ACL action '{other}'")),
+    }
+}
 
 /// Parse key=value response lines into a HashMap.
 fn parse_key_value_response(response: &str) -> std::collections::HashMap<String, String> {
@@ -725,4 +756,89 @@ pub fn spawn_event_listener(
     });
 
     (handle, stop_tx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // RB2 regression: the fork's ctrl_iface expects ADD_MAC/DEL_MAC, not the
+    // bare ADD/DEL the dashboard sends. A regression here silently no-ops the
+    // ACL (hostapd returns FAIL / UNKNOWN COMMAND).
+    #[test]
+    fn acl_cmd_translates_add_del_to_mac_variants() {
+        assert_eq!(
+            build_acl_cmd("ACCEPT_ACL", "ADD", Some("00:11:22:33:44:55")).unwrap(),
+            "ACCEPT_ACL ADD_MAC 00:11:22:33:44:55"
+        );
+        assert_eq!(
+            build_acl_cmd("DENY_ACL", "del", Some("aa:bb:cc:dd:ee:ff")).unwrap(),
+            "DENY_ACL DEL_MAC aa:bb:cc:dd:ee:ff"
+        );
+        // Already-correct verbs pass through.
+        assert_eq!(
+            build_acl_cmd("ACCEPT_ACL", "ADD_MAC", Some("00:11:22:33:44:55")).unwrap(),
+            "ACCEPT_ACL ADD_MAC 00:11:22:33:44:55"
+        );
+    }
+
+    #[test]
+    fn acl_cmd_show_and_clear_take_no_mac() {
+        assert_eq!(
+            build_acl_cmd("ACCEPT_ACL", "SHOW", None).unwrap(),
+            "ACCEPT_ACL SHOW"
+        );
+        assert_eq!(
+            build_acl_cmd("DENY_ACL", "CLEAR", None).unwrap(),
+            "DENY_ACL CLEAR"
+        );
+    }
+
+    #[test]
+    fn acl_cmd_rejects_bad_action_and_missing_mac() {
+        assert!(build_acl_cmd("ACCEPT_ACL", "ADD", None).is_err());
+        assert!(build_acl_cmd("ACCEPT_ACL", "bogus", Some("00:11:22:33:44:55")).is_err());
+    }
+
+    #[test]
+    fn karma_status_parses_fork_fields() {
+        let resp = "karma_enabled=1\nkarma_loud=1\nkarma_loud_interval=750\n\
+                    karma_ssid_count=4\nnum_sta=2\n";
+        let ks = KarmaStatus::parse(resp);
+        assert!(ks.karma_enabled);
+        assert!(ks.karma_loud);
+        assert_eq!(ks.karma_loud_interval, 750);
+        assert_eq!(ks.karma_ssid_count, 4);
+        assert_eq!(ks.num_sta, 2);
+    }
+
+    #[test]
+    fn status_reads_indexed_ssid_and_bssid() {
+        let resp = "state=ENABLED\nssid[0]=FreeWiFi\nbssid[0]=00:11:22:33:44:55\n\
+                    freq=2437\nchannel=6\nnum_sta_associated=3\n";
+        let st = HostapdStatus::parse(resp);
+        assert_eq!(st.state, "ENABLED");
+        assert_eq!(st.ssid, "FreeWiFi");
+        assert_eq!(st.bssid, "00:11:22:33:44:55");
+        assert_eq!(st.channel, 6);
+        assert_eq!(st.num_sta_associated, 3);
+    }
+
+    #[test]
+    fn event_parses_karma_assoc_and_eap_cred() {
+        match HostapdEvent::parse("<3>KARMA-ASSOC sa=aa:bb:cc:dd:ee:ff ssid=Starbucks") {
+            HostapdEvent::KarmaAssoc { mac, ssid } => {
+                assert_eq!(mac, "AA:BB:CC:DD:EE:FF");
+                assert_eq!(ssid, "Starbucks");
+            }
+            other => panic!("expected KarmaAssoc, got {:?}", other),
+        }
+        match HostapdEvent::parse("KARMA-EAP-CRED sa=aa:bb:cc:dd:ee:ff method=EAP-TTLS foo=bar") {
+            HostapdEvent::KarmaEapCred { mac, method, .. } => {
+                assert_eq!(mac, "AA:BB:CC:DD:EE:FF");
+                assert_eq!(method, "EAP-TTLS");
+            }
+            other => panic!("expected KarmaEapCred, got {:?}", other),
+        }
+    }
 }

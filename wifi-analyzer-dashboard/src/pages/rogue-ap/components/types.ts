@@ -72,6 +72,7 @@ export interface StatusTabProps {
   eventTypeColor: Record<string, string>;
   handleEnableAp: () => void;
   handleDisableAp: () => void;
+  handleStopAp: () => void;
   // [C5] Let empty state jump to the Config tab
   onNavigateToConfig: () => void;
 }

@@ -171,3 +171,106 @@ D8, U4, U2, D6, H2
 
 **Phase 5 — Polish** (long-term improvements):
 U1, U3, U5, U6, D9, A3, A5, H4
+
+---
+
+# Rogue AP — hostapd-fork Realignment Refactor (plan, 2026-11-30)
+
+Goal: align the existing MANA/karma rogue-AP code to the directives and
+control-socket commands the **installed** hostapd actually supports
+(`/usr/local/bin/hostapd v2.12-devel …g3f9b7ae07+`, built from
+`/path/to/hostap/`). This is a *realignment*, not a
+green-field build — karma config, EAP capture, the Unix-socket client, cert
+management, and the dashboard tabs already exist and largely work.
+
+Legend: `[ ]` pending · `[x]` done · `[~]` in progress · `[?]` blocked on decision
+
+**Decision (2026-11-30, confirmed by user):** `/path/to/hostap/`
+is the **only** hostapd fork — there is no mana-capable build anywhere. The
+`mana_eapsuccess` / `mana_eaptls` / `mana_credout` directives in `config.rs` were
+a typo/error introduced by an earlier session, never a real feature. Therefore
+`wpa_sycophant` is removed end-to-end (RB1 / RB1-ui unblocked); it cannot be made
+to work without writing new C and is out of scope.
+
+## Evidence (verified in fork source, not assumed)
+
+- Fork config parser (`hostap/hostapd/config_file.c`) knows only:
+  `karma`, `karma_loud`, `karma_loud_interval`, `karma_ssid_list_file`,
+  `karma_mac_acl_policy`, `karma_mac_file`, `karma_eap_cred_file`,
+  `karma_wpaout`. There is **no** `mana_eapsuccess` / `mana_eaptls` /
+  `mana_credout` anywhere on disk (checked `hostap/`, `hostapd.zip`, and a
+  full `$HOME` grep — the strings survive only in old `.copilot`
+  session backups).
+- Unknown directive is **fatal**: `config_file.c:5008` final `else` →
+  `return 1`; caller `:5097` → `hostapd_config_free(conf); return NULL`.
+  So emitting `mana_*` makes hostapd abort on launch (confirmed, not silent).
+- Fork control socket (`hostapd/ctrl_iface.c`): `KARMA_STATUS` emits
+  `karma_enabled / karma_loud / karma_loud_interval / karma_ssid_count /
+  num_sta` (+ optional `karma_eap_cred_file`). `KARMA_RELOAD_SSIDS` exists.
+  ACL subcommands are `ACCEPT_ACL ADD_MAC|DEL_MAC|SHOW|CLEAR` (and DENY_ACL).
+  `POLL_STA <mac>` and `STOP_AP` exist. There is **no** `ALL_STA`; only
+  `STA-FIRST`/`STA-NEXT` (current code already uses these — keep).
+- Event strings (`src/common/wpa_ctrl.h:446-450`) and the `[epoch] …`
+  cred-file format (`src/eap_server/eap_server.c:2156`) match the Rust
+  parsers in `hostapd_ctrl.rs` / `mana/eap.rs` exactly — no change needed.
+
+## Confirmed bugs against the installed binary
+
+- **RB1 — `wpa_sycophant` crashes hostapd.** `mana/config.rs` emits
+  `mana_eapsuccess/eaptls/credout` → fatal unknown-directive → AP never starts.
+- **RB2 — ACL add/del is a no-op.** `hostapd_ctrl.rs` sends `ACCEPT_ACL ADD`/`DEL`;
+  fork requires `ADD_MAC`/`DEL_MAC`. SHOW/CLEAR are fine.
+- **RB3 — missing TODO socket commands.** `POLL_STA` and `STOP_AP` are not in
+  the Rust client despite the fork supporting them.
+
+## Plan
+
+### Phase 0 — Safety net
+- [x] RP0 Snapshot test for `generate_hostapd_config()` across open / WPA2 /
+  WPA3 / WPA-EAP / karma-loud, so the directive refactor can't silently regress.
+
+### Phase 1 — Agent config generation (`mana/config.rs`)
+- [x] RB1 Remove the `wpa_sycophant` block + drop `wpa_sycophant` from
+  `ManaRequest`. *(Unblocked: installed fork is the only target; the `mana_*`
+  directives were an erroneous guess. The legacy `mana_creds.txt` readers in
+  `status.rs`/`logs.rs` are KEPT — harmless (file simply never written now,
+  counts stay 0); removing them would churn the response contract + dashboard
+  for no gain.)*
+- [x] RP1a Keep `karma_wpaout` and the EAP block; keep `private_key_passwd=`
+  empty (our certs are `openssl -nodes`).
+- [ ] RP1b (optional) bump generated DH to 3072-bit in `certs.rs` to match the
+  reference config example.
+
+### Phase 2 — Socket control layer (`web/hostapd_ctrl.rs`)
+- [x] RB2 Map ACL `ADD`→`ADD_MAC`, `DEL`→`DEL_MAC` in `accept_acl`/`deny_acl`.
+- [x] RB3a Add `poll_sta(mac)` → `POLL_STA <mac>`.
+- [x] RB3b Add `stop_ap()` → `STOP_AP`.
+- [x] RP2a Parse `karma_ssid_count` into `KarmaStatus`.
+- [x] RP2b Remove `[DIAG]` tracing noise + the stale commented dev-path line
+  (`mana/mod.rs:407`).
+
+### Phase 3 — Agent handlers + routes (`mana/mod.rs`, `main.rs`)
+- [x] RB3c Handlers `poll_client` + `stop_ap`, routes
+  `POST /api/attack/mana/poll` and `/api/attack/mana/stop-ap`.
+- [~] RP3 Surface `karma_ssid_count` in `ManaStatusResponse` (done). `wps_status`
+  left out of the status poll on purpose — it has its own on-demand endpoint
+  (`GET …/wps/status`), and fetching it every 3 s adds socket round-trips for
+  data only relevant mid-WPS. Deferred unless a UI need appears.
+
+### Phase 4 — Dashboard (`src/pages/rogue-ap/*`, `types/attack.ts`, `services/attackApi.ts`)
+- [x] RB1-ui Remove the WPA Sycophant toggle (`ConfigTab.tsx:262`), its constant
+  (`TOOLTIP_WPA_SYCOPHANT`), and the `wpa_sycophant` type field. *(Unblocked.)*
+- [x] RB3-ui Add Poll (per-client, `ClientsTab`) + Stop AP (`StatusTab`) buttons
+  and the `attackApi` calls.
+- [x] RP4 Show `karma_ssid_count` / broadcast count in `StatusTab`.
+
+### Phase 5 — Verify + document
+- [x] RP5a `cargo fmt` / `clippy -D warnings` / `cargo test`; dashboard
+  `tsc --noEmit` (front + server) / `npm test`.
+- [ ] RP5b Live smoke test on the real binary: karma-loud + EAP starts without a
+  config-parse exit; ACL add works; poll; stop-ap.
+- [~] RP5c Update this roadmap + per-dir `CLAUDE.md`.
+
+### Deferred (per "previous specification" scope steer)
+- Karma per-MAC allow/deny via `karma_mac_acl_policy` + `karma_mac_file`
+  (supported by the fork, not requested) — future pass.

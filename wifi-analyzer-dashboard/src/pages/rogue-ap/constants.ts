@@ -48,5 +48,3 @@ export const TOOLTIP_LOUD_MODE =
   'Broadcasts directed probe responses for every seen SSID, making the AP react to all nearby probe requests. Aggressive and easily detected.';
 export const TOOLTIP_LOUD_INTERVAL =
   'Milliseconds between loud-mode broadcast bursts. Lower = more aggressive, higher = stealthier.';
-export const TOOLTIP_WPA_SYCOPHANT =
-  'Relays EAP authentication to an upstream AP so clients see a valid session. Requires a reachable real AP nearby.';

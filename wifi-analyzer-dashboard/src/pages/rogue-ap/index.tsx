@@ -46,8 +46,10 @@ import {
   startDhcpServer,
   deauthManaClient,
   disassociateManaClient,
+  pollManaClient,
   enableManaAp,
   disableManaAp,
+  stopManaAp,
   pingHostapd,
   listHostapdCerts,
   generateHostapdCerts,
@@ -400,7 +402,6 @@ export const RogueAPPage: React.FC = () => {
         ssid: values.ssid,
         loud_mode: values.loud_mode || false,
         capture_credentials: values.capture_credentials !== false,
-        wpa_sycophant: values.wpa_sycophant || false,
         bssid: values.bssid,
         security: eapEnabled ? 'wpa-enterprise' : values.security,
         password: values.password,
@@ -523,6 +524,16 @@ export const RogueAPPage: React.FC = () => {
     } catch (error: unknown) { message.error(`Disassociate failed: ${getErrorMessage(error)}`); }
   };
 
+  const handlePollClient = async (mac: string) => {
+    if (!selectedInterface) return;
+    try {
+      const r = await pollManaClient(selectedInterface, mac, selectedDeviceId);
+      if (r?.success) message.success(`${mac} is responsive`);
+      else message.warning(`${mac} did not respond`);
+      loadManaStatus();
+    } catch (error: unknown) { message.error(`Poll failed: ${getErrorMessage(error)}`); }
+  };
+
   const handleEnableAp = async () => {
     if (!selectedInterface) return;
     try { await enableManaAp(selectedInterface, selectedDeviceId); message.success('AP enabled'); loadManaStatus(); }
@@ -533,6 +544,12 @@ export const RogueAPPage: React.FC = () => {
     if (!selectedInterface) return;
     try { await disableManaAp(selectedInterface, selectedDeviceId); message.success('AP disabled'); loadManaStatus(); }
     catch (error: unknown) { message.error(`Disable failed: ${getErrorMessage(error)}`); }
+  };
+
+  const handleStopAp = async () => {
+    if (!selectedInterface) return;
+    try { await stopManaAp(selectedInterface, selectedDeviceId); message.success('AP stopped'); loadManaStatus(); }
+    catch (error: unknown) { message.error(`Stop AP failed: ${getErrorMessage(error)}`); }
   };
 
   const handleGenerateCerts = async () => {
@@ -683,9 +700,13 @@ export const RogueAPPage: React.FC = () => {
     {
       title: 'Actions',
       key: 'actions',
-      width: 100,
+      width: 140,
       render: (_: any, record: any) => record.is_connected ? (
         <Space size="small">
+          <Tooltip title="Poll (check if still responsive)">
+            <Button size="small" icon={<ReloadOutlined />}
+              onClick={() => handlePollClient(record.mac_address)} />
+          </Tooltip>
           <Tooltip title="Deauthenticate">
             <Button size="small" danger icon={<DisconnectOutlined />}
               onClick={() => handleDeauthClient(record.mac_address)} />
@@ -834,6 +855,7 @@ export const RogueAPPage: React.FC = () => {
               manaStatusLoading={manaStatusLoading} manaStatus={manaStatus}
               eventLog={eventLog} eventTypeColor={eventTypeColor}
               handleEnableAp={handleEnableAp} handleDisableAp={handleDisableAp}
+              handleStopAp={handleStopAp}
               onNavigateToConfig={onNavigateToConfig} />
           )},
           { key: "captured", label: <span><UserOutlined />{isMobile ? '' : ' Captured Data'}{(manaStatus?.client_count ?? 0) > 0 ? <Badge count={manaStatus?.client_count} size="small" offset={[6, -2]} /> : null}</span>, children: (

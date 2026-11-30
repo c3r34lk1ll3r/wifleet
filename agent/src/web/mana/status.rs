@@ -284,11 +284,11 @@ pub async fn ping_hostapd(Path(interface): Path<String>) -> Json<PingResponse> {
     let alive = match HostapdCtrl::connect(&interface).await {
         Ok(ctrl) => {
             let result = ctrl.ping().await;
-            tracing::debug!("[DIAG][{}] ping_hostapd endpoint → {:?}", interface, result);
+            tracing::debug!("[{}] ping_hostapd endpoint → {:?}", interface, result);
             result.unwrap_or(false)
         }
         Err(e) => {
-            tracing::debug!("[DIAG][{}] ping_hostapd connect failed: {}", interface, e);
+            tracing::debug!("[{}] ping_hostapd connect failed: {}", interface, e);
             false
         }
     };
@@ -337,6 +337,7 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
             loud_mode: false,
             karma_loud_interval: None,
             karma_ssid_list: Vec::new(),
+            karma_ssid_count: 0,
             eap_enabled: false,
             num_sta_associated: 0,
             num_sta_authenticated: 0,
@@ -369,6 +370,7 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
     let mut karma_enabled = false;
     let mut loud_mode = false;
     let mut karma_loud_interval: Option<u32> = None;
+    let mut karma_ssid_count: u32 = 0;
     let mut eap_enabled = false;
     let mut num_sta_associated: u32 = 0;
     let mut num_sta_authenticated: u32 = 0;
@@ -376,19 +378,19 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
 
     match HostapdCtrl::connect(&interface).await {
         Ok(ctrl) => {
-            tracing::info!("[DIAG][{}] HostapdCtrl::connect OK", interface);
+            tracing::debug!("[{}] HostapdCtrl::connect OK", interface);
 
             match ctrl.ping().await {
                 Ok(true) => {
-                    tracing::info!("[DIAG][{}] PING → PONG OK", interface);
+                    tracing::debug!("[{}] PING → PONG OK", interface);
                     running = true;
                     state = "ENABLED".to_string();
 
                     // Get STATUS
                     match ctrl.status().await {
                         Ok(status) => {
-                            tracing::info!(
-                                "[DIAG][{}] STATUS → state={} ssid={} bssid={} ch={} freq={} assoc={} auth={}",
+                            tracing::debug!(
+                                "[{}] STATUS → state={} ssid={} bssid={} ch={} freq={} assoc={} auth={}",
                                 interface,
                                 status.state,
                                 status.ssid,
@@ -414,7 +416,7 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
                             num_sta_associated = status.num_sta_associated;
                             num_sta_authenticated = status.num_sta_authenticated;
                         }
-                        Err(e) => tracing::error!("[DIAG][{}] STATUS failed: {}", interface, e),
+                        Err(e) => tracing::error!("[{}] STATUS failed: {}", interface, e),
                     }
 
                     // Get GET_CONFIG for security info. hostapd's runtime reply
@@ -423,7 +425,9 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
                     // prefix). Try both for fork compatibility.
                     match ctrl.get_config().await {
                         Ok(config) => {
-                            tracing::info!("[DIAG][{}] GET_CONFIG → {:?}", interface, config);
+                            // Don't log the parsed config map — it can contain
+                            // passphrases/keys. Log only how many keys came back.
+                            tracing::debug!("[{}] GET_CONFIG → {} keys", interface, config.len());
                             let key_mgmt = config
                                 .get("key_mgmt")
                                 .or_else(|| config.get("wpa_key_mgmt"));
@@ -446,14 +450,14 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
                                 security = "open".to_string();
                             }
                         }
-                        Err(e) => tracing::error!("[DIAG][{}] GET_CONFIG failed: {}", interface, e),
+                        Err(e) => tracing::error!("[{}] GET_CONFIG failed: {}", interface, e),
                     }
 
                     // Get KARMA_STATUS
                     match ctrl.karma_status().await {
                         Ok(karma_st) => {
-                            tracing::info!(
-                                "[DIAG][{}] KARMA_STATUS → enabled={} loud={} interval={}",
+                            tracing::debug!(
+                                "[{}] KARMA_STATUS → enabled={} loud={} interval={}",
                                 interface,
                                 karma_st.karma_enabled,
                                 karma_st.karma_loud,
@@ -462,17 +466,18 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
                             karma_enabled = karma_st.karma_enabled;
                             loud_mode = karma_st.karma_loud;
                             karma_loud_interval = Some(karma_st.karma_loud_interval);
+                            karma_ssid_count = karma_st.karma_ssid_count;
                         }
                         Err(e) => {
-                            tracing::error!("[DIAG][{}] KARMA_STATUS failed: {}", interface, e)
+                            tracing::error!("[{}] KARMA_STATUS failed: {}", interface, e)
                         }
                     }
 
                     // Get connected clients via STA-FIRST/STA-NEXT
                     match ctrl.all_sta().await {
                         Ok(stations) => {
-                            tracing::info!(
-                                "[DIAG][{}] STA-FIRST/STA-NEXT returned {} stations",
+                            tracing::debug!(
+                                "[{}] STA-FIRST/STA-NEXT returned {} stations",
                                 interface,
                                 stations.len()
                             );
@@ -504,17 +509,17 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
                             }
                         }
                         Err(e) => {
-                            tracing::error!("[DIAG][{}] STA iteration failed: {}", interface, e)
+                            tracing::error!("[{}] STA iteration failed: {}", interface, e)
                         }
                     }
                 }
                 Ok(false) => {
-                    tracing::error!("[DIAG][{}] PING returned non-PONG response", interface)
+                    tracing::error!("[{}] PING returned non-PONG response", interface)
                 }
-                Err(e) => tracing::error!("[DIAG][{}] PING failed: {}", interface, e),
+                Err(e) => tracing::error!("[{}] PING failed: {}", interface, e),
             }
         }
-        Err(e) => tracing::error!("[DIAG][{}] HostapdCtrl::connect FAILED: {}", interface, e),
+        Err(e) => tracing::error!("[{}] HostapdCtrl::connect FAILED: {}", interface, e),
     }
 
     // If not running, load historical data
@@ -541,6 +546,7 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
             loud_mode: false,
             karma_loud_interval: None,
             karma_ssid_list: Vec::new(),
+            karma_ssid_count: 0,
             eap_enabled: false,
             num_sta_associated: 0,
             num_sta_authenticated: 0,
@@ -623,6 +629,7 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
         loud_mode,
         karma_loud_interval,
         karma_ssid_list,
+        karma_ssid_count,
         eap_enabled,
         num_sta_associated,
         num_sta_authenticated,

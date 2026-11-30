@@ -20,7 +20,7 @@ const { Text } = Typography;
 
 export const StatusTab: React.FC<StatusTabProps> = ({
   selectedInterface, selectedDeviceId, manaStatusLoading, manaStatus,
-  eventLog, eventTypeColor, handleEnableAp, handleDisableAp, onNavigateToConfig,
+  eventLog, eventTypeColor, handleEnableAp, handleDisableAp, handleStopAp, onNavigateToConfig,
 }) => {
   // [D10] Event log type filter — local state so filtering doesn't cause
   // parent re-renders or fight with the polling refresh cycle.
@@ -144,6 +144,13 @@ export const StatusTab: React.FC<StatusTabProps> = ({
                 {manaStatus.loud_mode ? `ON (${manaStatus.karma_loud_interval ?? 500}ms)` : 'OFF'}
               </Tag>
             </Descriptions.Item>
+            {manaStatus.karma_enabled && (
+              <Descriptions.Item label="Broadcast SSIDs">
+                <Tag color={(manaStatus.karma_ssid_count ?? 0) > 0 ? 'blue' : 'default'}>
+                  {manaStatus.karma_ssid_count ?? 0}
+                </Tag>
+              </Descriptions.Item>
+            )}
             {manaStatus.eap_enabled && (
               <Descriptions.Item label="EAP"><Tag color="purple">Enabled</Tag></Descriptions.Item>
             )}
@@ -154,6 +161,7 @@ export const StatusTab: React.FC<StatusTabProps> = ({
               {/* [B13] */}
               <Button size="small" onClick={handleEnableAp} aria-label="Enable access point beacon">Enable AP</Button>
               <Button size="small" danger onClick={handleDisableAp} aria-label="Disable access point beacon">Disable AP</Button>
+              <Button size="small" danger onClick={handleStopAp} aria-label="Stop access point operation">Stop AP</Button>
             </Space>
           )}
         </Card>

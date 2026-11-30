@@ -169,13 +169,11 @@ pub(super) fn generate_hostapd_config(
         c.push_str("karma=0\n");
     }
 
-    // WPA Sycophant (EAP relay)
-    if config.wpa_sycophant.unwrap_or(false) {
-        c.push_str("\n# WPA Sycophant (EAP relay)\n");
-        c.push_str("mana_eapsuccess=1\n");
-        c.push_str("mana_eaptls=1\n");
-        c.push_str(&format!("mana_credout={}/mana_creds.txt\n", WORK_DIR));
-    }
+    // NOTE: "WPA Sycophant" (the old mana_eapsuccess/mana_eaptls/mana_credout
+    // directives) was removed. The installed hostapd fork (hostap/) has no such
+    // directives — its config parser treats any unknown directive as fatal and
+    // aborts startup — so emitting them crashed the AP. EAP credential capture
+    // is handled entirely by `karma_eap_cred_file` above.
 
     // 4-way handshake capture in hashcat-22000 format. The hostapd-mana fork
     // appends one line per M2 received here, which `get_captured_data()` reads
@@ -194,4 +192,130 @@ pub(super) fn generate_hostapd_config(
     c.push_str("ctrl_interface_group=0\n");
 
     c
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Minimal open-network request with karma off and no EAP.
+    fn base_req() -> ManaRequest {
+        ManaRequest {
+            interface: "wlan0".to_string(),
+            channel: 6,
+            ssid: Some("Free WiFi".to_string()),
+            karma_enabled: Some(false),
+            loud_mode: Some(false),
+            karma_loud_interval: None,
+            karma_ssid_list: None,
+            bssid: None,
+            security: Some("open".to_string()),
+            password: None,
+            eap_enabled: Some(false),
+            cert_name: None,
+            eap_methods: None,
+            inner_auth_methods: None,
+            eap_users: None,
+        }
+    }
+
+    fn render(req: &ManaRequest) -> String {
+        let ssid = req.ssid.clone().unwrap_or_default();
+        let loud = req.loud_mode.unwrap_or(false);
+        generate_hostapd_config(
+            req,
+            &ssid,
+            loud,
+            "/tmp/agent_mana/karma_ssid_list_wlan0.txt",
+        )
+    }
+
+    /// RB1 regression guard: the installed hostapd fork treats an unknown
+    /// directive as fatal, so a stray `mana_*` line (an earlier typo) crashes
+    /// the AP on launch. No generated config, for any security mode, may ever
+    /// contain a `mana_` directive again.
+    #[test]
+    fn config_never_emits_mana_directives() {
+        for security in ["open", "wep", "wpa", "wpa2", "wpa3", "wpa-eap"] {
+            let mut req = base_req();
+            req.security = Some(security.to_string());
+            req.password = Some("password123".to_string());
+            req.eap_enabled = Some(security == "wpa-eap");
+            req.karma_enabled = Some(true);
+            req.loud_mode = Some(true);
+            let cfg = render(&req);
+            // Check directive KEYS (start of each line), not a bare substring:
+            // `karma_wpaout=/tmp/agent_mana/mana_wpa.hccapx` legitimately
+            // contains "mana_" inside its file path.
+            let offending: Vec<&str> = cfg
+                .lines()
+                .filter(|l| l.trim_start().starts_with("mana_"))
+                .collect();
+            assert!(
+                offending.is_empty(),
+                "security={security} emitted mana_ directive(s) {offending:?}:\n{cfg}"
+            );
+        }
+    }
+
+    #[test]
+    fn open_network_has_no_wpa() {
+        let cfg = render(&base_req());
+        assert!(cfg.contains("wpa=0"));
+        assert!(cfg.contains("karma=0"));
+        assert!(!cfg.contains("wpa_passphrase"));
+    }
+
+    #[test]
+    fn wpa2_sets_psk_and_ccmp() {
+        let mut req = base_req();
+        req.security = Some("wpa2".to_string());
+        req.password = Some("supersecret".to_string());
+        let cfg = render(&req);
+        assert!(cfg.contains("wpa=2"));
+        assert!(cfg.contains("wpa_key_mgmt=WPA-PSK"));
+        assert!(cfg.contains("rsn_pairwise=CCMP"));
+        assert!(cfg.contains("wpa_passphrase=supersecret"));
+    }
+
+    #[test]
+    fn wpa3_uses_sae() {
+        let mut req = base_req();
+        req.security = Some("wpa3".to_string());
+        req.password = Some("supersecret".to_string());
+        let cfg = render(&req);
+        assert!(cfg.contains("wpa_key_mgmt=SAE"));
+        assert!(cfg.contains("sae_password=supersecret"));
+        assert!(cfg.contains("ieee80211w=2"));
+    }
+
+    #[test]
+    fn eap_emits_server_block_with_empty_passwd() {
+        let mut req = base_req();
+        req.security = Some("wpa-eap".to_string());
+        req.eap_enabled = Some(true);
+        let cfg = render(&req);
+        assert!(cfg.contains("eap_server=1"));
+        assert!(cfg.contains("ieee8021x=1"));
+        assert!(cfg.contains("wpa_key_mgmt=WPA-EAP"));
+        assert!(cfg.contains("karma_eap_cred_file="));
+        // Our certs are generated with `openssl -nodes` (unencrypted), so the
+        // key password MUST be empty — a non-empty value would fail to load.
+        assert!(cfg.contains("private_key_passwd=\n"));
+    }
+
+    #[test]
+    fn karma_loud_emits_all_karma_directives() {
+        let mut req = base_req();
+        req.karma_enabled = Some(true);
+        req.loud_mode = Some(true);
+        req.karma_loud_interval = Some(750);
+        let cfg = render(&req);
+        assert!(cfg.contains("karma=1"));
+        assert!(cfg.contains("karma_loud=1"));
+        assert!(cfg.contains("karma_loud_interval=750"));
+        assert!(cfg.contains("karma_ssid_list_file="));
+        // handshake capture directive supported by the fork
+        assert!(cfg.contains("karma_wpaout="));
+    }
 }
