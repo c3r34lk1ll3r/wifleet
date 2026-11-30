@@ -1,7 +1,7 @@
 #!/bin/bash
-# Start script for AirGrid Security Dashboard (production mode)
+# Start script for WiFleet Dashboard (production mode)
 
-echo "🚀 Starting AirGrid Security Dashboard..."
+echo "🚀 Starting WiFleet Dashboard..."
 echo ""
 
 # Install dependencies if needed

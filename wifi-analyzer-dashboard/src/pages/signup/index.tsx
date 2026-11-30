@@ -35,7 +35,7 @@ export const SignupPage: React.FC = () => {
     }}>
       <Card style={{ width: 400, boxShadow: "0 4px 6px rgba(0,0,0,0.1)" }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
-          <Title level={2}>AirGrid Security</Title>
+          <Title level={2}>WiFleet</Title>
           <Text type="secondary">Create your account</Text>
         </div>
         

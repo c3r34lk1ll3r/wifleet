@@ -123,7 +123,7 @@ export async function testSiemConnection(connector: SiemConnector): Promise<Push
     id: 'test',
     type: 'connection_test',
     severity: 'low',
-    message: 'WiFi Analyzer SIEM connectivity test',
+    message: 'WiFleet SIEM connectivity test',
     timestamp: new Date().toISOString(),
     source: 'wifi-analyzer',
   };

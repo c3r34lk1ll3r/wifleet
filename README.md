@@ -1,4 +1,6 @@
-# WiFi Analyzer & Penetration-Testing Platform
+# WiFleet
+
+*A fleet of WiFi sensors, one dashboard.*
 
 A self-hosted platform for **802.11 monitoring, wireless threat detection, and authorized penetration testing**. It pairs a Rust capture/attack agent that runs on a device with a monitor-mode WiFi adapter with a web dashboard that can manage **multiple agents across different devices** from one place.
 

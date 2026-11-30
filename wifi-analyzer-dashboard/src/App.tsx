@@ -213,7 +213,7 @@ function App() {
                           Title={({ collapsed }) => (
                             <ThemedTitle
                               collapsed={collapsed}
-                              text="AirGrid Security"
+                              text="WiFleet"
                               icon={<WifiOutlined style={{ color: "#1890ff" }} />}
                             />
                           )}
@@ -262,7 +262,7 @@ function App() {
                         Title={({ collapsed }) => (
                           <ThemedTitle
                             collapsed={collapsed}
-                            text="AirGrid Security"
+                            text="WiFleet"
                             icon={<WifiOutlined style={{ color: "#1890ff" }} />}
                           />
                         )}
@@ -280,9 +280,9 @@ function App() {
               <UnsavedChangesNotifier />
               <DocumentTitleHandler handler={({ resource, action }) => {
                 const pageName = resource?.meta?.label ?? resource?.name;
-                if (pageName) return `${pageName} | AirGrid Security`;
-                if (action) return `${action} | AirGrid Security`;
-                return "AirGrid Security";
+                if (pageName) return `${pageName} | WiFleet`;
+                if (action) return `${action} | WiFleet`;
+                return "WiFleet";
               }} />
             </Refine>
           </RefineKbarProvider>

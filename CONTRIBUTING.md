@@ -1,8 +1,8 @@
 # Contributing
 
-Thanks for your interest in improving the WiFi Analyzer & Penetration-Testing
-Platform. This document explains how to propose changes and what the project
-expects from contributions.
+Thanks for your interest in improving **WiFleet**, the self-hosted WiFi
+monitoring and authorized penetration-testing platform. This document explains
+how to propose changes and what the project expects from contributions.
 
 > ⚠️ **This is a dual-use security tool.** By contributing you agree that your
 > contribution is intended for **authorized** security testing, research, and

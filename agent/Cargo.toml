@@ -2,6 +2,8 @@
 name = "agent"
 version = "0.1.0"
 edition = "2024"
+description = "WiFleet agent — 802.11 capture/attack agent exposing a REST/WebSocket API"
+license = "GPL-3.0-only"
 
 [dependencies]
 axiom = "0.2.1"

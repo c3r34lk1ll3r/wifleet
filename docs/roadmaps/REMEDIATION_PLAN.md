@@ -1,4 +1,4 @@
-# Remediation Plan — Finale WiFi Pentest Platform
+# Remediation Plan — WiFleet
 
 Tracking file for the audit performed on **2026-06-18**.
 Source audit lives in conversation transcript; this file is the single source of truth for status going forward.

@@ -124,7 +124,7 @@ export const DashboardPage: React.FC = () => {
   const { data: user } = useGetIdentity<AuthUser>();
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [legalDismissed, setLegalDismissed] = useState<boolean>(
-    () => localStorage.getItem("airgrid.legalNotice.dismissed") === "1"
+    () => localStorage.getItem("wifleet.legalNotice.dismissed") === "1"
   );
 
   useEffect(() => {
@@ -135,7 +135,7 @@ export const DashboardPage: React.FC = () => {
   }, [user?.id]);
 
   const dismissLegalNotice = () => {
-    localStorage.setItem("airgrid.legalNotice.dismissed", "1");
+    localStorage.setItem("wifleet.legalNotice.dismissed", "1");
     setLegalDismissed(true);
   };
 
@@ -443,7 +443,7 @@ export const DashboardPage: React.FC = () => {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
             <div style={{ minWidth: 0, flex: "1 1 240px" }}>
               <Title level={2} style={{ margin: 0 }}>
-                <SecurityScanOutlined /> AirGrid Security Dashboard
+                <SecurityScanOutlined /> WiFleet Dashboard
               </Title>
               <Paragraph style={{ marginTop: 8, marginBottom: 0 }}>
                 Welcome back, <strong>{displayName || user?.email}</strong>. Monitor your capture devices,

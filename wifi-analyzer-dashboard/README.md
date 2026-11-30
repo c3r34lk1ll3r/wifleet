@@ -1,6 +1,6 @@
-# WiFi Offensive Security Dashboard
+# WiFleet Dashboard
 
-A modern penetration testing dashboard built with Refine framework for WiFi security assessment and network auditing.
+The web dashboard for [WiFleet](../README.md) — a modern penetration-testing and monitoring UI built with the Refine framework for WiFi security assessment and network auditing.
 
 ## ⚠️ Legal and Ethical Use Disclaimer
 
@@ -368,8 +368,11 @@ aircrack-ng -w wordlist.txt handshake.pcap
 
 ## Contributing
 
-This is a project template. Feel free to customize and extend it based on your specific WiFi analyzer device requirements.
+See the root [`CONTRIBUTING.md`](../CONTRIBUTING.md) for setup, the CI checks to
+run locally, and the authorized-use expectations.
 
 ## License
 
-ISC
+Licensed under the **GNU General Public License v3.0** — see the root
+[`LICENSE`](../LICENSE). This applies to the whole WiFleet project, dashboard
+included.
