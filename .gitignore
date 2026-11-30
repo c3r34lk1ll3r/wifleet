@@ -23,6 +23,15 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Private keys — never commit, anywhere in the tree
+*.key
+
+# Dashboard TLS/EAP cert store: generated at runtime (and the Karma rogue-AP
+# certs belong to that separate project). Keep the directory, never its contents.
+/wifi-analyzer-dashboard/server/certs/*
+!/wifi-analyzer-dashboard/server/certs/.gitkeep
+!/wifi-analyzer-dashboard/server/certs/README.md
 # Generated agent API key — must never be committed
 **/api_key
 /agent/data/api_key

@@ -9,7 +9,7 @@ This tool requires the following external command-line tools to be installed on 
 | `iw` | iw | Channel control, interface info, station dump | `apt install iw` |
 | `iwconfig` | wireless-tools | Interface mode detection, TX power | `apt install wireless-tools` |
 | `ip` | iproute2 | Interface up/down, MAC address setting | `apt install iproute2` |
-| `hostapd` | hostapd | Creating fake access points (Evil Twin) | `apt install hostapd` |
+| `hostapd` | patched build (separate repo) | Karma / evil-twin rogue AP — see the "Karma rogue-AP" section below | stock `apt install hostapd` is **not** sufficient |
 | `mdk4` | mdk4 | Deauth, disassoc, beacon flood, auth flood, channel jamming | `apt install mdk4` |
 | `iptables` | iptables | Rogue-AP NAT tunnel (MASQUERADE + FORWARD rules) | `apt install iptables` |
 | `tcpdump` | tcpdump | Rogue-AP live packet capture (pcap) | `apt install tcpdump` |
@@ -19,7 +19,6 @@ This tool requires the following external command-line tools to be installed on 
 | Tool | Package | Used For | Install Command |
 |------|---------|----------|-----------------|
 | `aircrack-ng` | aircrack-ng | Handshake cracking (CPU) | `apt install aircrack-ng` |
-| `hostapd-mana` | hostapd-mana | MANA/Karma attacks | See build instructions below |
 | `reaver` | reaver | WPS PIN brute force, Pixie Dust | `apt install reaver` |
 | `bully` | bully | WPS PIN brute force (alternative) | `apt install bully` |
 | `hcxdumptool` | hcxdumptool | PMKID capture | `apt install hcxdumptool` |
@@ -42,7 +41,9 @@ This tool requires the following external command-line tools to be installed on 
 ```bash
 # Core requirements
 sudo apt update
-sudo apt install -y iw wireless-tools iproute2 hostapd
+sudo apt install -y iw wireless-tools iproute2
+# NOTE: the Karma rogue-AP feature needs a PATCHED hostapd, not the distro one —
+# see the "Karma rogue-AP" section below. Do not rely on `apt install hostapd`.
 
 # Attack tools
 sudo apt install -y aircrack-ng mdk4 reaver bully hcxdumptool hcxtools hashcat
@@ -51,23 +52,24 @@ sudo apt install -y aircrack-ng mdk4 reaver bully hcxdumptool hcxtools hashcat
 sudo apt install -y hostname usbutils pciutils procps
 ```
 
-## Building hostapd-mana
+## Karma rogue-AP: patched hostapd (separate project)
 
-hostapd-mana is not available in standard repositories. Install from source:
+The Karma / evil-twin rogue-AP feature does **not** use stock `hostapd` or the
+public `sensepost/hostapd-mana` build. It requires a **patched `hostapd`** with
+custom directives (`karma`, `karma_loud`, `karma_loud_interval`,
+`karma_ssid_list_file`, `karma_eap_cred_file`, `karma_wpaout`,
+`karma_mac_acl_policy`, `karma_mac_file`) and custom control-socket commands
+(`KARMA_STATUS`, `KARMA_RELOAD_SSIDS`) plus `KARMA-*` events.
 
-```bash
-# Install dependencies
-sudo apt install -y build-essential libssl-dev libnl-3-dev libnl-genl-3-dev
+That patched `hostapd` and the rogue-AP integration are maintained and released
+as a **separate project**, not in this repository:
 
-# Clone and build
-git clone https://github.com/sensepost/hostapd-mana.git
-cd hostapd-mana/hostapd
-make -j$(nproc)
+> **➡️ Rogue-AP / Karma hostapd fork: `TBD — link to be added`**
 
-# Install
-sudo cp hostapd /usr/local/bin/hostapd-mana
-sudo cp hostapd_cli /usr/local/bin/hostapd-mana_cli
-```
+Follow the build/install instructions there. The agent invokes it as plain
+`hostapd` on `PATH` (e.g. installed to `/usr/local/bin/hostapd`). Everything
+else in this repo works with the stock packages listed above; install the
+patched build only if you need the Karma rogue-AP capability.
 
 ## Feature Availability by Tools
 
@@ -82,7 +84,7 @@ sudo cp hostapd_cli /usr/local/bin/hostapd-mana_cli
 | Beacon flood | mdk4 | - |
 | Auth flood | mdk4 | - |
 | Channel jamming | mdk4 | - |
-| MANA attack | hostapd-mana | hostapd (limited), mdk4 (limited) |
+| Karma / MANA rogue AP | patched `hostapd` (separate repo — see above) | none (stock hostapd lacks the `karma_*` directives) |
 | WPS brute force | reaver | bully |
 | PMKID capture | hcxdumptool | - |
 | PMKID extraction | hcxpcapngtool | - |

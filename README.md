@@ -19,7 +19,7 @@ A self-hosted platform for **802.11 monitoring, wireless threat detection, and a
                                                              SQLite (auth, profiles)
 ```
 
-- **`agent/`** — Rust + [Axum](https://github.com/tokio-rs/axum) backend. Captures 802.11 frames via `pnet` on a monitor-mode interface, parses them, keeps state in memory, and exposes a REST/WebSocket API on `:8080`. Active attacks are run by shelling out to standard tools (`mdk4`, `hostapd-mana`, `reaver`, `hcxdumptool`, …). See the architecture notes in [`agent/CLAUDE.md`](agent/CLAUDE.md) and the tool list in [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md).
+- **`agent/`** — Rust + [Axum](https://github.com/tokio-rs/axum) backend. Captures 802.11 frames via `pnet` on a monitor-mode interface, parses them, keeps state in memory, and exposes a REST/WebSocket API on `:8080`. Active attacks are run by shelling out to standard tools (`mdk4`, `hostapd`, `reaver`, `hcxdumptool`, …). See the architecture notes in [`agent/CLAUDE.md`](agent/CLAUDE.md) and the tool list in [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md).
 - **`wifi-analyzer-dashboard/`** — React 19 + [Refine](https://refine.dev/) + Ant Design frontend with a thin Express backend. The frontend talks **directly** to one or more agents; the Express backend handles authentication and settings and **proxies** WiFi commands to the correct agent based on a `device_id`. See [`wifi-analyzer-dashboard/README.md`](wifi-analyzer-dashboard/README.md).
 
 The dashboard is **multi-device**: register several agents (e.g. a Raspberry Pi in one location, a laptop in another) and switch between them from the UI. The proxy layer resolves the target agent per request.
@@ -34,9 +34,22 @@ The dashboard is **multi-device**: register several agents (e.g. a Raspberry Pi 
 
 **Offensive (authorized testing)**
 - Deauthentication and beacon/probe floods
-- Evil-twin / rogue AP with captive portal (`hostapd-mana`)
 - WPS attacks (`reaver` / `bully`)
 - Handshake cracking handoff (`hashcat` / `aircrack-ng`)
+- Rogue AP / evil-twin with Karma + EAP credential capture — **shipped as a separate project** (see below)
+
+> ### 📡 Rogue AP / Karma feature lives in a separate repository
+> The evil-twin / Karma rogue-AP feature (SSID Karma, loud mode, EAP credential
+> capture, handshake capture, the client-control socket, and its dashboard tabs)
+> depends on a **patched `hostapd`** build with custom `karma_*` directives and
+> control commands. That patched `hostapd` and the rogue-AP integration are
+> maintained and released on their own, **not** in this repository:
+>
+> **➡️ Rogue-AP / Karma hostapd fork: `TBD — link to be added`**
+>
+> This core repo covers monitoring, analysis, the detection/defensive side, and
+> the non-Karma attacks, all of which work with stock distro packages. Install
+> the separate project only if you need the Karma rogue-AP capability.
 
 **Defensive**
 - Rogue-AP and evil-twin detection with a configurable whitelist
@@ -65,7 +78,7 @@ The dashboard is **multi-device**: register several agents (e.g. a Raspberry Pi 
 - **Linux** (the agent uses raw sockets and monitor mode; it will not run on macOS/Windows).
 - A **monitor-mode-capable WiFi adapter**.
 - **Rust** (stable, 2024 edition) and **Node.js 18+**.
-- System tools the agent shells out to — see [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md). Core: `iw`, `ip`, `iptables`. Attacks: `mdk4`, `hostapd`, `hostapd-mana`, `reaver`/`bully`, `hcxdumptool`, `hcxpcapngtool`, `hashcat`/`aircrack-ng`.
+- System tools the agent shells out to — see [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md). Core: `iw`, `ip`, `iptables`. Attacks: `mdk4`, `hostapd`, `reaver`/`bully`, `hcxdumptool`, `hcxpcapngtool`, `hashcat`/`aircrack-ng`. The Karma rogue-AP feature additionally needs the patched `hostapd` from its [separate repository](#-rogue-ap--karma-feature-lives-in-a-separate-repository).
 
 ## Quick start
 
