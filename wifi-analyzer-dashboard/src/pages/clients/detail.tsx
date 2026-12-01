@@ -22,6 +22,7 @@ import {
   Modal,
   Form,
   Select,
+  Tooltip as AntTooltip,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -84,6 +85,8 @@ export const ClientDetailPage: React.FC = () => {
   const [detectedBy, setDetectedBy] = useState<number[]>([]);
   const [mapViewMode, setMapViewMode] = useState<"path" | "chart">("path");
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
+  // The sensor that would run the deauth failed to answer its info request. [U2]
+  const [deviceUnreachable, setDeviceUnreachable] = useState(false);
   const [deauthModalVisible, setDeauthModalVisible] = useState(false);
   const [deauthLoading, setDeauthLoading] = useState(false);
   const [deauthForm] = Form.useForm();
@@ -104,8 +107,9 @@ export const ClientDetailPage: React.FC = () => {
       setBestDeviceId(devId);
       if (devId) {
         fetchDeviceInfoById(devId)
-          .then(info => setDeviceInfo(info))
-          .catch(() => { /* interface list not critical */ });
+          .then(info => { setDeviceInfo(info); setDeviceUnreachable(false); })
+          // Interface list isn't needed to view the client, but it is needed to deauth.
+          .catch(() => setDeviceUnreachable(true));
       }
     } catch (error) {
       const msg = (error as Error).message || "Failed to load client details";
@@ -371,16 +375,30 @@ export const ClientDetailPage: React.FC = () => {
               title="Basic Information"
               style={{ marginTop: 16 }}
               extra={
-                <Button
-                  type="primary"
-                  danger
-                  icon={<DisconnectOutlined />}
-                  onClick={handleDeauthClick}
-                  disabled={!clientDetail.associated_aps || clientDetail.associated_aps.length === 0}
-                  size="small"
+                <AntTooltip
+                  title={
+                    deviceUnreachable
+                      ? `${bestDeviceId !== undefined ? getDeviceName(bestDeviceId) : "Device"} is unreachable — check that the agent is running`
+                      : !clientDetail.associated_aps || clientDetail.associated_aps.length === 0
+                        ? "Client is not associated with any AP"
+                        : ""
+                  }
                 >
-                  Deauth Attack
-                </Button>
+                  <Button
+                    type="primary"
+                    danger
+                    icon={<DisconnectOutlined />}
+                    onClick={handleDeauthClick}
+                    disabled={
+                      deviceUnreachable ||
+                      !clientDetail.associated_aps ||
+                      clientDetail.associated_aps.length === 0
+                    }
+                    size="small"
+                  >
+                    Deauth Attack
+                  </Button>
+                </AntTooltip>
               }
             >
               <Descriptions bordered column={{ xs: 1, sm: 2, md: 3 }}>

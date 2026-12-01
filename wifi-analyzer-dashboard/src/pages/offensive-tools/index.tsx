@@ -23,6 +23,7 @@ import {
   AutoComplete,
   Popconfirm,
   Empty,
+  Tooltip,
 } from "antd";
 import {
   ThunderboltOutlined,
@@ -66,6 +67,8 @@ import { RelativeTime } from "../../components/RelativeTime";
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
 
+const DEVICE_RECHECK_MS = 15000;
+
 const VALID_ATTACK_TABS = new Set(["deauth", "beacon_flood", "auth_flood", "jam", "wps"]);
 
 // Rogue-AP infrastructure that the agent's attack registry tracks but the
@@ -81,6 +84,9 @@ export const OffensiveToolsPage: React.FC = () => {
   const [selectedDeviceId, setSelectedDeviceId] = useState<number | undefined>(undefined);
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
   const [deviceLoading, setDeviceLoading] = useState(false);
+  // True only after an info fetch for the selected device actually failed —
+  // distinct from "not fetched yet", so buttons don't flash disabled on load.
+  const [deviceUnreachable, setDeviceUnreachable] = useState(false);
   const [activeAttacksList, setActiveAttacksList] = useState<ActiveAttack[]>([]);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [accessPoints, setAccessPoints] = useState<AccessPoint[]>([]);
@@ -131,16 +137,19 @@ export const OffensiveToolsPage: React.FC = () => {
     }
   }, [user?.id]);
 
-  const refreshDeviceInfo = useCallback(async () => {
+  // `silent` skips the loading spinner — used by the background re-check.
+  const refreshDeviceInfo = useCallback(async (silent = false) => {
     if (!user || selectedDeviceId === undefined) return;
-    setDeviceLoading(true);
+    if (!silent) setDeviceLoading(true);
     try {
       const info = await fetchDeviceInfoById(selectedDeviceId);
       setDeviceInfo(info);
+      setDeviceUnreachable(false);
     } catch {
       setDeviceInfo(null);
+      setDeviceUnreachable(true);
     } finally {
-      setDeviceLoading(false);
+      if (!silent) setDeviceLoading(false);
     }
   }, [user, selectedDeviceId]);
 
@@ -203,6 +212,7 @@ export const OffensiveToolsPage: React.FC = () => {
   }, [searchParams, setSearchParams, deauthForm, authFloodForm, beaconFloodForm, wpsForm]);
 
   useEffect(() => {
+    setDeviceUnreachable(false);
     if (selectedDeviceId !== undefined) refreshDeviceInfo();
   }, [selectedDeviceId, refreshDeviceInfo]);
 
@@ -210,6 +220,41 @@ export const OffensiveToolsPage: React.FC = () => {
     const interval = setInterval(() => loadActiveAttacks(), 5000);
     return () => clearInterval(interval);
   }, [loadActiveAttacks]);
+
+  // Re-check reachability in the background so the start buttons follow the
+  // device going offline / coming back without a manual Refresh.
+  useEffect(() => {
+    if (selectedDeviceId === undefined) return;
+    const interval = setInterval(() => {
+      if (!document.hidden) refreshDeviceInfo(true);
+    }, DEVICE_RECHECK_MS);
+    return () => clearInterval(interval);
+  }, [selectedDeviceId, refreshDeviceInfo]);
+
+  const selectedDeviceName = allDevices.find(d => d.id === selectedDeviceId)?.name;
+
+  // Why attacks can't be started right now (null = they can). [U2]
+  const startBlockedReason: string | null =
+    selectedDeviceId === undefined
+      ? "No device selected — add or enable one in Settings"
+      : deviceUnreachable
+        ? `${selectedDeviceName ?? "Device"} is unreachable — check that the agent is running`
+        : null;
+
+  const renderStartButton = (attack: AttackType, label: string, onClick: () => void) => (
+    <Tooltip title={startBlockedReason ?? ""}>
+      <Button
+        type="primary"
+        danger
+        icon={<PlayCircleOutlined />}
+        loading={actionLoading === attack}
+        disabled={startBlockedReason !== null}
+        onClick={onClick}
+      >
+        {label}
+      </Button>
+    </Tooltip>
+  );
 
   const getMonitorInterfaces = () =>
     deviceInfo ? deviceInfo.interfaces.filter(i => i.mode === 'monitor').map(i => i.name) : [];
@@ -457,18 +502,10 @@ export const OffensiveToolsPage: React.FC = () => {
             </Form.Item>
           </Col>
         </Row>
-        <Button
-          type="primary"
-          danger
-          icon={<PlayCircleOutlined />}
-          loading={actionLoading === 'deauth'}
-          onClick={() => handleStartAttack('deauth', () =>
+        {renderStartButton('deauth', "Start Attack", () => handleStartAttack('deauth', () =>
             startDeauthAttack({ ...deauthForm.getFieldsValue(), device_id: selectedDeviceId }),
             deauthForm
-          )}
-        >
-          Start Attack
-        </Button>
+          ))}
       </Form>
     </Card>
   );
@@ -514,18 +551,10 @@ export const OffensiveToolsPage: React.FC = () => {
             </Form.Item>
           </Col>
         </Row>
-        <Button
-          type="primary"
-          danger
-          icon={<PlayCircleOutlined />}
-          loading={actionLoading === 'beacon_flood'}
-          onClick={() => handleStartAttack('beacon_flood', () =>
+        {renderStartButton('beacon_flood', "Start Attack", () => handleStartAttack('beacon_flood', () =>
             startBeaconFloodAttack({ ...beaconFloodForm.getFieldsValue(), device_id: selectedDeviceId }),
             beaconFloodForm
-          )}
-        >
-          Start Attack
-        </Button>
+          ))}
       </Form>
     </Card>
   );
@@ -589,18 +618,10 @@ export const OffensiveToolsPage: React.FC = () => {
             </Form.Item>
           </Col>
         </Row>
-        <Button
-          type="primary"
-          danger
-          icon={<PlayCircleOutlined />}
-          loading={actionLoading === 'auth_flood'}
-          onClick={() => handleStartAttack('auth_flood', () =>
+        {renderStartButton('auth_flood', "Start Attack", () => handleStartAttack('auth_flood', () =>
             startAuthFloodAttack({ ...authFloodForm.getFieldsValue(), device_id: selectedDeviceId }),
             authFloodForm
-          )}
-        >
-          Start Attack
-        </Button>
+          ))}
       </Form>
     </Card>
   );
@@ -661,18 +682,10 @@ export const OffensiveToolsPage: React.FC = () => {
             </Form.Item>
           </Col>
         </Row>
-        <Button
-          type="primary"
-          danger
-          icon={<PlayCircleOutlined />}
-          loading={actionLoading === 'jam'}
-          onClick={() => handleStartAttack('jam', () =>
+        {renderStartButton('jam', "Start Jamming", () => handleStartAttack('jam', () =>
             startJamAttack({ ...jamForm.getFieldsValue(), device_id: selectedDeviceId }),
             jamForm
-          )}
-        >
-          Start Jamming
-        </Button>
+          ))}
       </Form>
     </Card>
   );
@@ -723,18 +736,10 @@ export const OffensiveToolsPage: React.FC = () => {
             </Form.Item>
           </Col>
         </Row>
-        <Button
-          type="primary"
-          danger
-          icon={<PlayCircleOutlined />}
-          loading={actionLoading === 'wps'}
-          onClick={() => handleStartAttack('wps', () =>
+        {renderStartButton('wps', "Start WPS Attack", () => handleStartAttack('wps', () =>
             startWpsAttack({ ...wpsForm.getFieldsValue(), device_id: selectedDeviceId }),
             wpsForm
-          )}
-        >
-          Start WPS Attack
-        </Button>
+          ))}
       </Form>
     </Card>
   );
@@ -793,7 +798,7 @@ export const OffensiveToolsPage: React.FC = () => {
               <Card>
                 <Statistic
                   title="Monitor Interfaces"
-                  value={getMonitorInterfaces().length}
+                  value={deviceUnreachable ? "—" : getMonitorInterfaces().length}
                   prefix={<RadarChartOutlined />}
                 />
               </Card>
@@ -802,7 +807,7 @@ export const OffensiveToolsPage: React.FC = () => {
               <Card>
                 <Statistic
                   title="Managed Interfaces"
-                  value={getManagedInterfaces().length}
+                  value={deviceUnreachable ? "—" : getManagedInterfaces().length}
                   prefix={<WifiOutlined />}
                 />
               </Card>
@@ -818,6 +823,25 @@ export const OffensiveToolsPage: React.FC = () => {
               </Card>
             </Col>
           </Row>
+
+          {startBlockedReason && (
+            <Alert
+              style={{ marginTop: 16 }}
+              type="warning"
+              showIcon
+              title={startBlockedReason}
+              description="Attacks can't be started until the device responds."
+              action={
+                selectedDeviceId !== undefined ? (
+                  <Button size="small" onClick={() => refreshDeviceInfo()} loading={deviceLoading}>
+                    Retry
+                  </Button>
+                ) : (
+                  <Link to="/settings"><Button size="small">Open Settings</Button></Link>
+                )
+              }
+            />
+          )}
         </Card>
 
         {/* Authorization warning */}
