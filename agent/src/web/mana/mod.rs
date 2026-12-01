@@ -269,6 +269,20 @@ pub struct ManaResponse {
     pub ssid_log_path: Option<String>,
 }
 
+impl ManaResponse {
+    /// A failure response with no pid/config/ssid-log paths — the common
+    /// early-return shape used by `mana_attack`'s validation and setup steps.
+    fn error(message: impl Into<String>) -> Json<ManaResponse> {
+        Json(ManaResponse {
+            success: false,
+            message: message.into(),
+            pid: None,
+            config_path: None,
+            ssid_log_path: None,
+        })
+    }
+}
+
 #[derive(Deserialize)]
 pub struct StopManaRequest {
     pub interface: Option<String>,
@@ -301,15 +315,10 @@ pub async fn mana_attack(
 
     // [A2] Validate interface name — prevents path traversal and regex injection
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Ok(Json(ManaResponse {
-            success: false,
-            message:
-                "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
-                    .to_string(),
-            pid: None,
-            config_path: None,
-            ssid_log_path: None,
-        }));
+        return Ok(ManaResponse::error(
+            "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
+                .to_string(),
+        ));
     }
 
     // [A5] Acquire per-interface lock to prevent concurrent start/stop races
@@ -318,13 +327,7 @@ pub async fn mana_attack(
 
     // Validate channel
     if payload.channel == 0 || payload.channel > 165 {
-        return Ok(Json(ManaResponse {
-            success: false,
-            message: "Invalid channel (1-165)".to_string(),
-            pid: None,
-            config_path: None,
-            ssid_log_path: None,
-        }));
+        return Ok(ManaResponse::error("Invalid channel (1-165)".to_string()));
     }
 
     // Validate password if security requires it
@@ -339,43 +342,26 @@ pub async fn mana_attack(
                 let is_hex = password.chars().all(|c| c.is_ascii_hexdigit());
                 let valid = len == 5 || len == 13 || (is_hex && (len == 10 || len == 26));
                 if !valid {
-                    return Ok(Json(ManaResponse {
-                        success: false,
-                        message: "WEP key must be 5 or 13 ASCII characters, or 10 or 26 hex digits"
+                    return Ok(ManaResponse::error(
+                        "WEP key must be 5 or 13 ASCII characters, or 10 or 26 hex digits"
                             .to_string(),
-                        pid: None,
-                        config_path: None,
-                        ssid_log_path: None,
-                    }));
+                    ));
                 }
             } else if password.len() < 8 || password.len() > 63 {
-                return Ok(Json(ManaResponse {
-                    success: false,
-                    message: "Password must be 8-63 characters for WPA/WPA2/WPA3".to_string(),
-                    pid: None,
-                    config_path: None,
-                    ssid_log_path: None,
-                }));
+                return Ok(ManaResponse::error(
+                    "Password must be 8-63 characters for WPA/WPA2/WPA3".to_string(),
+                ));
             }
         } else {
-            return Ok(Json(ManaResponse {
-                success: false,
-                message: "Password/key required for WEP/WPA/WPA2/WPA3 security".to_string(),
-                pid: None,
-                config_path: None,
-                ssid_log_path: None,
-            }));
+            return Ok(ManaResponse::error(
+                "Password/key required for WEP/WPA/WPA2/WPA3 security".to_string(),
+            ));
         }
 
         if !["wep", "wpa", "wpa2", "wpa3"].contains(&security.as_str()) {
-            return Ok(Json(ManaResponse {
-                success: false,
-                message: "Invalid security type. Use: open, wep, wpa, wpa2, wpa3, or wpa-eap"
-                    .to_string(),
-                pid: None,
-                config_path: None,
-                ssid_log_path: None,
-            }));
+            return Ok(ManaResponse::error(
+                "Invalid security type. Use: open, wep, wpa, wpa2, wpa3, or wpa-eap".to_string(),
+            ));
         }
     }
 
@@ -383,16 +369,10 @@ pub async fn mana_attack(
     if eap_enabled {
         let cert_name = payload.cert_name.as_deref().unwrap_or("default");
         if super::certs::get_cert_dir(cert_name).is_none() {
-            return Ok(Json(ManaResponse {
-                success: false,
-                message: format!(
-                    "Certificate set '{}' not found. Generate certificates first in Setup tab.",
-                    cert_name
-                ),
-                pid: None,
-                config_path: None,
-                ssid_log_path: None,
-            }));
+            return Ok(ManaResponse::error(format!(
+                "Certificate set '{}' not found. Generate certificates first in Setup tab.",
+                cert_name
+            )));
         }
     }
 
@@ -401,24 +381,15 @@ pub async fn mana_attack(
     // parse with a fatal "unknown configuration item" after we'd already flipped
     // the interface into AP mode.
     if let Err(msg) = check_hostapd_karma_support() {
-        return Ok(Json(ManaResponse {
-            success: false,
-            message: msg,
-            pid: None,
-            config_path: None,
-            ssid_log_path: None,
-        }));
+        return Ok(ManaResponse::error(msg));
     }
 
     // Create config directory
     if let Err(e) = fs::create_dir_all(WORK_DIR) {
-        return Ok(Json(ManaResponse {
-            success: false,
-            message: format!("Failed to create config directory: {}", e),
-            pid: None,
-            config_path: None,
-            ssid_log_path: None,
-        }));
+        return Ok(ManaResponse::error(format!(
+            "Failed to create config directory: {}",
+            e
+        )));
     }
 
     let ssid = payload
@@ -473,24 +444,18 @@ pub async fn mana_attack(
     let mut file = match File::create(&config_path) {
         Ok(f) => f,
         Err(e) => {
-            return Ok(Json(ManaResponse {
-                success: false,
-                message: format!("Failed to create config file: {}", e),
-                pid: None,
-                config_path: None,
-                ssid_log_path: None,
-            }));
+            return Ok(ManaResponse::error(format!(
+                "Failed to create config file: {}",
+                e
+            )));
         }
     };
 
     if let Err(e) = file.write_all(config_content.as_bytes()) {
-        return Ok(Json(ManaResponse {
-            success: false,
-            message: format!("Failed to write config: {}", e),
-            pid: None,
-            config_path: None,
-            ssid_log_path: None,
-        }));
+        return Ok(ManaResponse::error(format!(
+            "Failed to write config: {}",
+            e
+        )));
     }
 
     // [A10] RAII guard: deletes config file if hostapd fails to start.
@@ -506,13 +471,10 @@ pub async fn mana_attack(
     // (`hostapd_{iface}.conf`) — that string is unique per interface and only appears in
     // our own spawned hostapd argv. Defence-in-depth: re-assert the validator here.
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Ok(Json(ManaResponse {
-            success: false,
-            message: format!("Invalid interface name: {}", payload.interface),
-            pid: None,
-            config_path: None,
-            ssid_log_path: None,
-        }));
+        return Ok(ManaResponse::error(format!(
+            "Invalid interface name: {}",
+            payload.interface
+        )));
     }
     let pkill_pattern = format!("hostapd_{}\\.conf", payload.interface);
     if let Err(e) = Command::new("pkill").args(["-f", &pkill_pattern]).output() {
