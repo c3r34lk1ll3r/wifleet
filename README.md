@@ -22,7 +22,7 @@ A self-hosted platform for **802.11 monitoring, wireless threat detection, and a
 ```
 
 - **`agent/`** — Rust + [Axum](https://github.com/tokio-rs/axum) backend. Captures 802.11 frames via `pnet` on a monitor-mode interface, parses them, keeps state in memory, and exposes a REST/WebSocket API on `:8080`. Active attacks are run by shelling out to standard tools (`mdk4`, `hostapd`, `reaver`, `hcxdumptool`, …). See the architecture notes in [`agent/CLAUDE.md`](agent/CLAUDE.md) and the tool list in [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md).
-- **`wifi-analyzer-dashboard/`** — React 19 + [Refine](https://refine.dev/) + Ant Design frontend with a thin Express backend. The frontend talks **directly** to one or more agents; the Express backend handles authentication and settings and **proxies** WiFi commands to the correct agent based on a `device_id`. See [`wifi-analyzer-dashboard/README.md`](wifi-analyzer-dashboard/README.md).
+- **`wifi-analyzer-dashboard/`** — React 19 + [Refine](https://refine.dev/) + Ant Design frontend with a thin Express backend. The Express backend handles authentication and settings and **proxies** all WiFi commands to the correct agent based on a `device_id` (only the live-notification WebSocket connects from the browser to an agent directly). See [`wifi-analyzer-dashboard/README.md`](wifi-analyzer-dashboard/README.md).
 
 The dashboard is **multi-device**: register several agents (e.g. a Raspberry Pi in one location, a laptop in another) and switch between them from the UI. The proxy layer resolves the target agent per request.
 
