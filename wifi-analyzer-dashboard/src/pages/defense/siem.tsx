@@ -236,7 +236,7 @@ export const SiemConnectorsPage: React.FC = () => {
         <Card>
           <Empty
             description={
-              <Space direction="vertical" align="center">
+              <Space orientation="vertical" align="center">
                 <Text>No SIEM connectors configured</Text>
                 <Text type="secondary">
                   Connect to Splunk ES, Elastic Defense, or IBM QRadar to forward WiFi security alerts.
@@ -308,7 +308,7 @@ export const SiemConnectorsPage: React.FC = () => {
                     </Popconfirm>,
                   ]}
                 >
-                  <Space direction="vertical" style={{ width: "100%" }}>
+                  <Space orientation="vertical" style={{ width: "100%" }}>
                     <Text type="secondary" ellipsis style={{ maxWidth: "100%" }}>
                       {c.url}
                     </Text>

@@ -278,7 +278,7 @@ const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
   if (deviceError) {
     return (
       <>
-        <Alert message="Device Connection Error" description={deviceError} type="error" showIcon style={{ marginBottom: 16 }} />
+        <Alert title="Device Connection Error" description={deviceError} type="error" showIcon style={{ marginBottom: 16 }} />
         <Button icon={<ReloadOutlined />} onClick={loadDeviceInfo} loading={deviceLoading}>Retry</Button>
       </>
     );
@@ -296,7 +296,7 @@ const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
   if (!deviceInfo) {
     return (
       <Alert
-        message="No Device Information"
+        title="No Device Information"
         description="Ensure this device is online to enable controls."
         type="info"
         showIcon
@@ -334,7 +334,7 @@ const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
               title="Scan Status"
               value={deviceInfo.scanning ? "Scanning" : "Idle"}
               prefix={<SyncOutlined spin={deviceInfo.scanning} />}
-              valueStyle={{ color: deviceInfo.scanning ? "#52c41a" : "#8c8c8c" }}
+              styles={{ content: { color: deviceInfo.scanning ? "#52c41a" : "#8c8c8c" } }}
             />
           </Card>
         </Col>
@@ -379,7 +379,7 @@ const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
         </Row>
       ) : (
         <Alert
-          message="Capture config unavailable for this device."
+          title="Capture config unavailable for this device."
           type="warning"
           showIcon
           style={{ marginBottom: 24 }}
@@ -466,7 +466,7 @@ const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
               </span>
             }
           >
-            <Space direction="vertical" style={{ width: "100%" }}>
+            <Space orientation="vertical" style={{ width: "100%" }}>
               <Radio.Group
                 value={scanBand}
                 onChange={(e) => setScanBand(e.target.value)}
@@ -488,7 +488,7 @@ const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
                   step={0.1}
                   style={{ width: 110 }}
                   disabled={!selectedInterface || hoppingStatus?.is_hopping}
-                  addonAfter="sec"
+                  suffix="sec"
                 />
               </Space>
               {hoppingStatus?.is_hopping && (
@@ -525,7 +525,7 @@ const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
 
         <Col xs={24} md={12}>
           <Card size="small" title={<span><WifiOutlined style={{ marginRight: 8 }} />Fixed Channel</span>}>
-            <Space direction="vertical" style={{ width: "100%" }}>
+            <Space orientation="vertical" style={{ width: "100%" }}>
               <Radio.Group
                 value={channelBand}
                 onChange={(e) => {
@@ -863,7 +863,7 @@ export const SettingsPage: React.FC = () => {
 
         {devices.length === 0 ? (
           <Alert
-            message="No Devices Configured"
+            title="No Devices Configured"
             description="Add a capture device above to enable device controls."
             type="info"
             showIcon

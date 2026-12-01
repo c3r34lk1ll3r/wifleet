@@ -72,7 +72,7 @@ export const StatusTab: React.FC<StatusTabProps> = ({
             showIcon
             icon={<HistoryOutlined />}
             style={{ marginBottom: 16 }}
-            message={`Last session on ${manaStatus.interface || selectedInterface}`}
+            title={`Last session on ${manaStatus.interface || selectedInterface}`}
             description={
               <Space wrap size={[12, 4]}>
                 <span><b>{manaStatus.historical_clients?.length ?? 0}</b> historical clients</span>
@@ -93,7 +93,7 @@ export const StatusTab: React.FC<StatusTabProps> = ({
             <Card size="small">
               <Statistic title="State"
                 value={manaStatus.running ? (manaStatus.state || 'ENABLED') : 'STOPPED'}
-                valueStyle={{ color: manaStatus.running ? '#3f8600' : '#cf1322', fontSize: 18 }}
+                styles={{ content: { color: manaStatus.running ? '#3f8600' : '#cf1322', fontSize: 18 } }}
                 prefix={manaStatus.running ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
               />
             </Card>
@@ -228,7 +228,7 @@ export const StatusTab: React.FC<StatusTabProps> = ({
               items={[...filteredEventLog].reverse().slice(0, EVENT_LOG_DISPLAY_LIMIT).map((ev, i) => ({
                 key: i,
                 color: eventTypeColor[ev.event_type] || 'gray',
-                children: (
+                content: (
                   <div>
                     <Text type="secondary" style={{ fontSize: 11 }}>{dayjs(ev.timestamp).format('HH:mm:ss')}</Text>
                     {' '}

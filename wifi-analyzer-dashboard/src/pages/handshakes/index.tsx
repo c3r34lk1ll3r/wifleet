@@ -164,7 +164,7 @@ export const HandshakesPage: React.FC = () => {
       dataIndex: "ssid",
       key: "ssid",
       render: (text: string, record: Handshake) => (
-        <Space direction="vertical" size="small">
+        <Space orientation="vertical" size="small">
           <Space>
             <WifiOutlined />
             <Text strong>{text}</Text>
@@ -191,7 +191,7 @@ export const HandshakesPage: React.FC = () => {
       title: "Capture Status",
       key: "status",
       render: (_: any, record: Handshake) => (
-        <Space direction="vertical" size="small">
+        <Space orientation="vertical" size="small">
           <Tag color={getCaptureTypeColor(record.capture_type)}>
             {record.capture_type === "full" ? "FULL" : "PARTIAL"}
           </Tag>
@@ -286,7 +286,7 @@ export const HandshakesPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         <Card>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div style={{ minWidth: 0, flex: "1 1 240px" }}>
@@ -332,7 +332,7 @@ export const HandshakesPage: React.FC = () => {
                   title="Valid MIC"
                   value={stats.valid_mic}
                   prefix={<CheckCircleOutlined />}
-                  valueStyle={{ color: stats.valid_mic > 0 ? '#3f8600' : '#8c8c8c' }}
+                  styles={{ content: { color: stats.valid_mic > 0 ? '#3f8600' : '#8c8c8c' } }}
                 />
               </Card>
             </Col>
@@ -341,7 +341,7 @@ export const HandshakesPage: React.FC = () => {
                 <Statistic
                   title="PMKIDs"
                   value={stats.pmkid_count}
-                  valueStyle={{ color: stats.pmkid_count > 0 ? '#13c2c2' : '#8c8c8c' }}
+                  styles={{ content: { color: stats.pmkid_count > 0 ? '#13c2c2' : '#8c8c8c' } }}
                 />
               </Card>
             </Col>

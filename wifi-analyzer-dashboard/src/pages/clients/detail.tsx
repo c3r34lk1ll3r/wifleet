@@ -187,7 +187,7 @@ export const ClientDetailPage: React.FC = () => {
       dataIndex: "ssid",
       key: "ssid",
       render: (text: string, record: AssociatedAP) => (
-        <Space direction="vertical" size="small">
+        <Space orientation="vertical" size="small">
           <Text strong><WifiOutlined /> {text}</Text>
           <Text code style={{ fontSize: 11 }}>{record.bssid}</Text>
         </Space>
@@ -217,7 +217,7 @@ export const ClientDetailPage: React.FC = () => {
       title: "TX / RX",
       key: "data",
       render: (_: any, record: AssociatedAP) => (
-        <Space direction="vertical" size="small">
+        <Space orientation="vertical" size="small">
           <Text style={{ fontSize: 11 }}>↑ {formatBytes(record.data_transmitted)}</Text>
           <Text style={{ fontSize: 11 }}>↓ {formatBytes(record.data_received)}</Text>
         </Space>
@@ -242,14 +242,14 @@ export const ClientDetailPage: React.FC = () => {
   if (loadError || !clientDetail) {
     return (
       <div style={{ padding: 24 }}>
-        <Space direction="vertical" style={{ width: "100%" }}>
+        <Space orientation="vertical" style={{ width: "100%" }}>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/clients")}>
             Back to Clients
           </Button>
           <Alert
             type="error"
             showIcon
-            message="Failed to load client details"
+            title="Failed to load client details"
             description={loadError ?? "Client not found"}
             action={
               <Button size="small" onClick={loadClientDetail}>
@@ -296,7 +296,7 @@ export const ClientDetailPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         <Card>
           <Space style={{ marginBottom: 16 }}>
             <Button
@@ -352,7 +352,7 @@ export const ClientDetailPage: React.FC = () => {
                     value={clientDetail.avg_signal_strength}
                     suffix="dBm"
                     prefix={<SignalFilled />}
-                    valueStyle={{ color: getSignalHexColor(clientDetail.avg_signal_strength) }}
+                    styles={{ content: { color: getSignalHexColor(clientDetail.avg_signal_strength) } }}
                   />
                 </Card>
               </Col>
@@ -523,7 +523,7 @@ export const ClientDetailPage: React.FC = () => {
                 {mapViewMode === "path" ? (
                   <>
                     <Alert
-                      message="Client Movement Map"
+                      title="Client Movement Map"
                       description="Shows the physical movement path of the client device based on GPS coordinates. Each capture device is shown in a different color."
                       type="info"
                       showIcon
@@ -616,7 +616,7 @@ export const ClientDetailPage: React.FC = () => {
                   </>
                 ) : (
                   <Alert
-                    message="Activity Chart Not Available"
+                    title="Activity Chart Not Available"
                     description="Activity chart data is not available for this client."
                     type="info"
                     showIcon
@@ -628,7 +628,7 @@ export const ClientDetailPage: React.FC = () => {
           { key: "aps", label: "Associated APs", children: (<>
             <Card title={`Connected Access Points (${clientDetail.associated_aps.length})`}>
               <Alert
-                message="Connection History"
+                title="Connection History"
                 description="This client has connected to the following access points. Data shows connection patterns, duration, and traffic statistics."
                 type="info"
                 showIcon
@@ -707,7 +707,7 @@ export const ClientDetailPage: React.FC = () => {
         okButtonProps={{ danger: true }}
       >
         <Alert
-          message="Attack Configuration"
+          title="Attack Configuration"
           description={
             <>
               <Text strong>Target AP:</Text> {clientDetail?.associated_aps?.[0]?.bssid || 'N/A'}<br />

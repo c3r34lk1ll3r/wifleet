@@ -221,7 +221,7 @@ export const ProbesPage: React.FC = () => {
         }
         return (
           <AntdTooltip title={
-            <Space direction="vertical" size={2}>
+            <Space orientation="vertical" size={2}>
               {ids.map(id => {
                 const dev = deviceMap.get(id);
                 return <span key={id}>{dev ? dev.name : `Device #${id}`}</span>;
@@ -248,7 +248,7 @@ export const ProbesPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         <Card>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div style={{ minWidth: 0, flex: "1 1 240px" }}>
@@ -312,7 +312,7 @@ export const ProbesPage: React.FC = () => {
                   title="Avg Signal"
                   value={avgSignal}
                   suffix="dBm"
-                  valueStyle={{ color: avgSignal >= -60 ? '#3f8600' : '#cf1322' }}
+                  styles={{ content: { color: avgSignal >= -60 ? '#3f8600' : '#cf1322' } }}
                 />
               </Card>
             </Col>

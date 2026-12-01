@@ -414,7 +414,7 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
     {dhcpInterfaceInfo && (
       <Alert type={dhcpInterfaceInfo.running ? 'success' : 'warning'} showIcon
         style={{ marginBottom: 16 }}
-        message={dhcpInterfaceInfo.running ? 'DHCP Server Running' : 'DHCP Server Stopped'}
+        title={dhcpInterfaceInfo.running ? 'DHCP Server Running' : 'DHCP Server Stopped'}
         description={dhcpInterfaceInfo.running ? (
           <Space>
             <Text>Interface: <Text code>{dhcpInterfaceInfo.interface}</Text></Text>

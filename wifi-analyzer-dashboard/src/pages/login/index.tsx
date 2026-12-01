@@ -43,11 +43,10 @@ export const LoginPage: React.FC = () => {
 
         {error && (
           <Alert
-            message={error}
+            title={error}
             type="error"
             showIcon
-            closable
-            onClose={() => setError(null)}
+            closable={{ onClose: () => setError(null) }}
             style={{ marginBottom: 24 }}
           />
         )}

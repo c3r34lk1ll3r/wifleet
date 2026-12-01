@@ -402,7 +402,7 @@ export const AlertDetailPage: React.FC = () => {
         </div>
       </div>
 
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         {/* Section 1: Attack Overview */}
         <Card title="Attack Overview" size="small">
           {typeInfo && (
@@ -647,9 +647,11 @@ function renderMetrics(
             title="Current RSSI"
             value={extra.current_rssi}
             suffix="dBm"
-            valueStyle={{
-              color:
-                Math.abs(extra.deviation_dbm) >= 15 ? "#ff4d4f" : undefined,
+            styles={{
+              content: {
+                color:
+                  Math.abs(extra.deviation_dbm) >= 15 ? "#ff4d4f" : undefined,
+              },
             }}
           />
         </Col>
@@ -665,7 +667,7 @@ function renderMetrics(
             title="Deviation"
             value={extra.deviation_dbm}
             suffix="dBm"
-            valueStyle={{ color: "#ff4d4f" }}
+            styles={{ content: { color: "#ff4d4f" } }}
           />
         </Col>
         <Col span={6}>
@@ -786,11 +788,12 @@ function renderMetrics(
                 <Statistic
                   title={labels[key] || key.replace(/_/g, " ")}
                   value={value}
-                  valueStyle={
-                    key.includes("count") || key.includes("attempt")
-                      ? { color: "#ff4d4f" }
-                      : undefined
-                  }
+                  styles={{
+                    content:
+                      key.includes("count") || key.includes("attempt")
+                        ? { color: "#ff4d4f" }
+                        : undefined,
+                  }}
                   suffix={key === "window_secs" ? "s" : undefined}
                 />
               </Col>

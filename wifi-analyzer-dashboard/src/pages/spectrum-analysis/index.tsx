@@ -250,9 +250,9 @@ export const SpectrumAnalysisPage: React.FC = () => {
           showIcon
           icon={<WarningOutlined />}
           style={{ marginBottom: 16 }}
-          message="Channel hopping is off — spectrum view may be incomplete"
+          title="Channel hopping is off — spectrum view may be incomplete"
           description={
-            <Space direction="vertical" size={4}>
+            <Space orientation="vertical" size={4}>
               <Text>
                 Your sniffer is currently camped on
                 {hoppingStatus.current_channel
@@ -280,7 +280,7 @@ export const SpectrumAnalysisPage: React.FC = () => {
           type="warning"
           showIcon
           icon={<WarningOutlined />}
-          message="Some devices could not be reached"
+          title="Some devices could not be reached"
           description={
             <ul style={{ marginBottom: 0, paddingLeft: 20 }}>
               {warnings.map((w, i) => <li key={i}>{w}</li>)}
@@ -294,7 +294,7 @@ export const SpectrumAnalysisPage: React.FC = () => {
         <Alert
           type="error"
           showIcon
-          message="Failed to load channel analysis"
+          title="Failed to load channel analysis"
           description={error}
           style={{ marginBottom: 16 }}
         />

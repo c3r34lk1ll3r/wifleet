@@ -185,7 +185,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
       {logsError && (
         <Alert
           type="warning" showIcon closable
-          message={logsError}
+          title={logsError}
           style={{ marginBottom: 16 }}
         />
       )}
@@ -473,7 +473,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
             <Alert
               type="info" showIcon
               style={{ marginBottom: 12 }}
-              message={`Showing the most recent ${rawCreds.length} of ${logs.raw_credentials_count} lines.`}
+              title={`Showing the most recent ${rawCreds.length} of ${logs.raw_credentials_count} lines.`}
             />
           )}
           <Paragraph style={{ marginBottom: 0 }}>

@@ -57,7 +57,7 @@ export const ReportsPage: React.FC = () => {
       title: "Title",
       dataIndex: "title",
       render: (title: string, r: ReportRecord) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Text strong>{title}</Text>
           {r.operator && <Text type="secondary" style={{ fontSize: 12 }}>by {r.operator}</Text>}
         </Space>
@@ -135,7 +135,7 @@ export const ReportsPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         <Card>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div style={{ minWidth: 0, flex: "1 1 240px" }}>

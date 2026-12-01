@@ -82,7 +82,7 @@ export const GenerateReportModal: React.FC<Props> = ({ open, onClose, onCreated 
       confirmLoading={submitting}
       okText="Generate"
       width={720}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form
         form={form}
@@ -101,7 +101,7 @@ export const GenerateReportModal: React.FC<Props> = ({ open, onClose, onCreated 
           <Alert
             type="warning"
             showIcon
-            message="No enabled devices"
+            title="No enabled devices"
             description="Configure at least one device in Settings before generating a report."
             style={{ marginBottom: 16 }}
           />
@@ -158,7 +158,7 @@ export const GenerateReportModal: React.FC<Props> = ({ open, onClose, onCreated 
 
         <Form.Item label="Output Format" name="format">
           <Radio.Group>
-            <Space direction="vertical">
+            <Space orientation="vertical">
               <Radio value="both">PDF + HTML (recommended)</Radio>
               <Radio value="pdf">PDF only</Radio>
               <Radio value="html">HTML only</Radio>

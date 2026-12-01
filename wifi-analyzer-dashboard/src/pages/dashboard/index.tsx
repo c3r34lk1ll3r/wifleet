@@ -436,7 +436,7 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
 
         {/* ── Header ──────────────────────────────────────────────────────── */}
         <Card>
@@ -505,7 +505,7 @@ export const DashboardPage: React.FC = () => {
                     title="Access Points"
                     value={stats.apCount}
                     prefix={<WifiOutlined />}
-                    valueStyle={{ color: "#1890ff" }}
+                    styles={{ content: { color: "#1890ff" } }}
                   />
                 </Card>
               </Col>
@@ -515,7 +515,7 @@ export const DashboardPage: React.FC = () => {
                     title="Clients"
                     value={stats.clientCount}
                     prefix={<UserOutlined />}
-                    valueStyle={{ color: "#52c41a" }}
+                    styles={{ content: { color: "#52c41a" } }}
                   />
                 </Card>
               </Col>
@@ -525,7 +525,7 @@ export const DashboardPage: React.FC = () => {
                     title="Probe Requests"
                     value={stats.probeCount}
                     prefix={<RadarChartOutlined />}
-                    valueStyle={{ color: "#13c2c2" }}
+                    styles={{ content: { color: "#13c2c2" } }}
                   />
                 </Card>
               </Col>
@@ -535,7 +535,7 @@ export const DashboardPage: React.FC = () => {
                     title="Handshakes"
                     value={stats.handshakeCount}
                     prefix={<SafetyOutlined />}
-                    valueStyle={{ color: "#722ed1" }}
+                    styles={{ content: { color: "#722ed1" } }}
                   />
                 </Card>
               </Col>
@@ -549,7 +549,7 @@ export const DashboardPage: React.FC = () => {
                     title="Detected Attacks"
                     value={stats.rogueAlertActive}
                     prefix={stats.rogueAlertActive > 0 ? <WarningOutlined /> : <CheckCircleOutlined />}
-                    valueStyle={{ color: stats.rogueAlertActive > 0 ? "#cf1322" : "#3f8600" }}
+                    styles={{ content: { color: stats.rogueAlertActive > 0 ? "#cf1322" : "#3f8600" } }}
                   />
                 </Card>
               </Col>
@@ -559,7 +559,7 @@ export const DashboardPage: React.FC = () => {
                     title="2.4 GHz / 5 GHz"
                     value={`${band24Count} / ${band5Count}`}
                     prefix={<WifiOutlined />}
-                    valueStyle={{ fontSize: 20 }}
+                    styles={{ content: { fontSize: 20 } }}
                   />
                 </Card>
               </Col>
@@ -665,7 +665,7 @@ export const DashboardPage: React.FC = () => {
             {activityFeed.length > 0 && (
               <Col xs={24} lg={12}>
                 <Card title={<Space><ClockCircleOutlined /><span>Recent Activity</span></Space>}>
-                  <Space direction="vertical" style={{ width: "100%" }} size={0}>
+                  <Space orientation="vertical" style={{ width: "100%" }} size={0}>
                     {activityFeed.map((item, idx) => (
                       <div
                         key={item.key}
@@ -861,7 +861,7 @@ export const DashboardPage: React.FC = () => {
               {enabledDevices.length === 0 ? (
                 <Text type="secondary">No enabled devices. Enable a device in Settings to use controls.</Text>
               ) : (
-                <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+                <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
                   <div>
                     <Text strong style={{ marginRight: 8 }}>Device:</Text>
                     <Select

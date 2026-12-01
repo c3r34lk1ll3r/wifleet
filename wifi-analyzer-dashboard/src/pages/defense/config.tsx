@@ -866,7 +866,7 @@ export const DefenseConfigPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         {/* Header */}
         <Card>
           <div>
@@ -893,7 +893,7 @@ export const DefenseConfigPage: React.FC = () => {
                 </span>
               ),
               children: (
-                <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+                <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
                   {/* Quick-add from detected APs */}
                   <Card
                     size="small"
@@ -1156,7 +1156,7 @@ export const DefenseConfigPage: React.FC = () => {
                     onCancel={() => { setEditModalOpen(false); setEditingEntry(null); }}
                     confirmLoading={editingLoading}
                     okText="Save"
-                    destroyOnClose
+                    destroyOnHidden
                   >
                     <Form form={editForm} layout="vertical" preserve={false}>
                       <Form.Item label="SSID">

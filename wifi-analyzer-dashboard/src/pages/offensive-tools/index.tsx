@@ -741,7 +741,7 @@ export const OffensiveToolsPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
 
         {/* Header */}
         <Card>
@@ -813,7 +813,7 @@ export const OffensiveToolsPage: React.FC = () => {
                   title="Active Attacks"
                   value={activeAttacksList.length}
                   prefix={<ThunderboltOutlined />}
-                  valueStyle={{ color: activeAttacksList.length > 0 ? "#ff4d4f" : undefined }}
+                  styles={{ content: { color: activeAttacksList.length > 0 ? "#ff4d4f" : undefined } }}
                 />
               </Card>
             </Col>
@@ -822,7 +822,7 @@ export const OffensiveToolsPage: React.FC = () => {
 
         {/* Authorization warning */}
         <Alert
-          message="⚠️ AUTHORIZED USE ONLY"
+          title="⚠️ AUTHORIZED USE ONLY"
           description="These tools are for authorized penetration testing and security research only. Unauthorized use against networks you don't own or have explicit permission to test is illegal and may result in criminal prosecution."
           type="error"
           showIcon

@@ -40,7 +40,7 @@ const ChannelTooltip: React.FC<any> = ({ active, payload }) => {
         boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
       }}
     >
-      <Space direction="vertical" size={2} style={{ width: '100%' }}>
+      <Space orientation="vertical" size={2} style={{ width: '100%' }}>
         <Text strong>Channel {c.channel} ({c.frequency} MHz)</Text>
         <Text type="secondary" style={{ fontSize: 11 }}>{c.band}</Text>
         <div>

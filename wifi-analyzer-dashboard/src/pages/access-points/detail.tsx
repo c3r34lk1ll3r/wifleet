@@ -325,7 +325,7 @@ export const AccessPointDetailPage: React.FC = () => {
 
   return (
     <div style={{ padding: 24 }}>
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
+      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         <Card>
           <Space style={{ marginBottom: 16 }}>
             <Button
@@ -386,7 +386,7 @@ export const AccessPointDetailPage: React.FC = () => {
                     value={apDetail.signal_strength}
                     suffix="dBm"
                     prefix={<SignalFilled />}
-                    valueStyle={{ color: getSignalHexColor(apDetail.signal_strength) }}
+                    styles={{ content: { color: getSignalHexColor(apDetail.signal_strength) } }}
                   />
                 </Card>
               </Col>
@@ -588,7 +588,7 @@ export const AccessPointDetailPage: React.FC = () => {
               {heatmapData.length > 0 ? (
                 <>
                   <Alert
-                    message={mapViewMode === "geo" ? "Geographic Signal Map" : "Signal Scatter Plot"}
+                    title={mapViewMode === "geo" ? "Geographic Signal Map" : "Signal Scatter Plot"}
                     description={
                       mapViewMode === "geo"
                         ? "Interactive map showing signal measurements at GPS coordinates. Circles are colored by capture device. Click markers for details."
