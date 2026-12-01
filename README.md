@@ -129,7 +129,7 @@ npm install --legacy-peer-deps   # --legacy-peer-deps is required
 npm run dev:all                  # frontend on :3000, backend on :3001
 ```
 
-Open `http://localhost:3000`, create an account, then register your agent's URL (e.g. `http://<device-ip>:8080`) under Settings.
+Open `http://localhost:3000`, create an account, then register your agent's API URL — including the `/api` prefix, e.g. `http://<device-ip>:8080/api` — under Settings. The dashboard shows a setup card until a device is added.
 
 ## Development
 

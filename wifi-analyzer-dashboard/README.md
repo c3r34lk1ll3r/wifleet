@@ -244,15 +244,12 @@ See documentation files for full API specifications:
 - `PROBES_API_DOCUMENTATION.md` - Probe Requests API
 - `HANDSHAKES_API_DOCUMENTATION.md` - Handshakes API
 
-### Development Mode
+### Without hardware
 
-When running in development mode without a configured API:
-- The app automatically loads example data
-- Access Points: loads from `ap_example.json` (15 APs)
-- Probe Requests: loads from `probes_example.json` (20 probes)
-- Handshakes: loads from `handshakes_example.json` (10 captures)
-- This allows you to test the UI before connecting to a real device
-- Simply start the dev server and navigate to the respective pages
+There is no demo-data mode: pages only show what a connected agent has captured.
+With no device registered, the dashboard shows a setup card; with an unreachable
+device, pages show offline/empty states and attack buttons are disabled. The
+`public/*_example.json` files are API response samples for reference only.
 
 ### Data Storage
 

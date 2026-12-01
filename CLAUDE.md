@@ -57,7 +57,7 @@ Tests cover the backend proxy helpers (`server/*.test.ts`); the frontend has no 
 
 - The **agent** captures 802.11 frames via `pnet` on a monitor-mode interface, parses them in the `beacon/` module, stores everything in global `Lazy<Mutex<HashMap>>` state (in-memory only), and serves it through Axum handlers in the `web/` module. Attacks shell out to external tools (`mdk4`, `hostapd-mana`, `reaver`, etc.).
 
-- The **dashboard frontend** fetches WiFi data directly from the agent (not from its own Express backend). The agent's API URL is stored per-user in the Express backend's SQLite DB and resolved client-side via `src/services/database.ts`. Pages fall back to example JSON from `public/` when no device URL is configured.
+- The **dashboard frontend** fetches WiFi data through the Express backend's proxy (`/api/proxy/*`), never straight from the agent — only the WebSocket connects directly. Each agent is a per-user *device* (name, API URL ending in `/api`, optional API key) in the Express backend's SQLite DB. There is no demo-data fallback: with no device, the dashboard shows a setup card.
 
 - The **dashboard backend** handles authentication (bcrypt + UUID session tokens) and user settings/profile storage, and hosts the **multi-device proxy** (`server/proxy.ts`, mounted at `/api/proxy`): it resolves a `device_id` from the query or body and forwards WiFi commands to the correct agent, fanning read requests out across all enabled devices.
 
