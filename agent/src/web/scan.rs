@@ -109,12 +109,12 @@ pub async fn stop_scan() -> Json<MessageResponse> {
     let mut state = match SCAN_STATE.lock() {
         Ok(s) => s,
         Err(_) => {
-            return MessageResponse::error("Failed to acquire lock".to_string());
+            return MessageResponse::error("Failed to acquire lock");
         }
     };
 
     if !state.is_scanning {
-        return MessageResponse::error("No scan is currently running".to_string());
+        return MessageResponse::error("No scan is currently running");
     }
 
     // Set stop flag
@@ -286,12 +286,12 @@ pub async fn stop_hopping() -> Json<MessageResponse> {
     let mut state = match SCAN_HOP_STATE.lock() {
         Ok(s) => s,
         Err(_) => {
-            return MessageResponse::error("Failed to acquire lock".to_string());
+            return MessageResponse::error("Failed to acquire lock");
         }
     };
 
     if !state.is_hopping {
-        return MessageResponse::error("No channel hopping is currently running".to_string());
+        return MessageResponse::error("No channel hopping is currently running");
     }
 
     // Set stop flag

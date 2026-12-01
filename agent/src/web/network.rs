@@ -39,8 +39,7 @@ pub async fn start_forwarding(
     // Validate interface names
     if !super::common::is_valid_interface_name(ap) || !super::common::is_valid_interface_name(wan) {
         return Ok(MessageResponse::error(
-            "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
-                .to_string(),
+            "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars).",
         ));
     }
 
@@ -215,7 +214,7 @@ pub async fn stop_forwarding(Json(payload): Json<ForwardStopRequest>) -> Json<Me
     let ap = &payload.ap_interface;
 
     if !super::common::is_valid_interface_name(ap) {
-        return MessageResponse::error("Invalid interface name.".to_string());
+        return MessageResponse::error("Invalid interface name.");
     }
 
     match teardown_for_interface(ap) {

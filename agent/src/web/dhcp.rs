@@ -392,8 +392,7 @@ pub async fn stop_dhcp_server(Json(payload): Json<DhcpStopRequest>) -> Json<Mess
         && !super::common::is_valid_interface_name(iface)
     {
         return MessageResponse::error(
-            "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
-                .to_string(),
+            "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars).",
         );
     }
     if let Some(ref iface) = payload.interface {
@@ -462,6 +461,6 @@ pub async fn stop_dhcp_server(Json(payload): Json<DhcpStopRequest>) -> Json<Mess
             tracing::warn!("Failed to pkill all agent dnsmasq instances: {}", e);
         }
 
-        MessageResponse::ok("Stopped all DHCP server processes".to_string())
+        MessageResponse::ok("Stopped all DHCP server processes")
     }
 }

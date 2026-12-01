@@ -162,8 +162,7 @@ pub async fn generate_certs(
     // [R1] Reject path-traversal / absolute names before they reach join().
     if !is_valid_cert_name(&name) {
         return Ok(MessageResponse::error(
-            "Invalid certificate name (use letters, digits, '.', '-', '_'; no '/' or '..')"
-                .to_string(),
+            "Invalid certificate name (use letters, digits, '.', '-', '_'; no '/' or '..')",
         ));
     }
     let cn = payload.cn.unwrap_or_else(|| "hostapd-karma".to_string());
@@ -316,9 +315,7 @@ pub async fn generate_certs(
 pub async fn delete_certs(Path(name): Path<String>) -> Result<Json<MessageResponse>, StatusCode> {
     // [R1] Reject path-traversal / absolute names before remove_dir_all().
     if !is_valid_cert_name(&name) {
-        return Ok(MessageResponse::error(
-            "Invalid certificate name".to_string(),
-        ));
+        return Ok(MessageResponse::error("Invalid certificate name"));
     }
     let cert_dir = PathBuf::from(CERTS_DIR).join(&name);
 
@@ -355,9 +352,7 @@ pub async fn upload_certs(
     let name = payload.name;
     // [R1] Shared validator (same guard as the other cert endpoints).
     if !is_valid_cert_name(&name) {
-        return Ok(MessageResponse::error(
-            "Invalid certificate name".to_string(),
-        ));
+        return Ok(MessageResponse::error("Invalid certificate name"));
     }
 
     let cert_dir = PathBuf::from(CERTS_DIR).join(&name);
