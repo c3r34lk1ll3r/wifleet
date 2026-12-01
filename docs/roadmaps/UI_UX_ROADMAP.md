@@ -1,0 +1,265 @@
+# Dashboard UI / UX Improvement Roadmap
+
+Generated 2026-12-01 from a full read of `wifi-analyzer-dashboard/src/` and a live Playwright
+walkthrough of the dev build (fresh DB, then one enabled-but-unreachable device, desktop 1920px and
+mobile 390px). Rogue-AP specific UX items stay in `ROGUE_AP_ROADMAP.md` / `IMPROVEMENT_TASKS.md`;
+this file covers the rest of the app and the shared foundations.
+
+Effort: **S** < ½ day · **M** 1–2 days · **L** 3+ days.
+Every item that touches data must keep `device_id` flowing through `buildProxyUrl()` / the proxy's
+`resolveDevice()`. Read views fan out across devices; write actions target exactly one device.
+
+---
+
+## What the audit found
+
+**Measured in code**
+- **Two Ant Design versions are bundled.** The app uses `antd@6.2.0`. `@refinedev/antd` pulls in
+  `antd@5.29.3` plus `@ant-design/pro-layout` (which expects antd ≤5). `ThemedLayout`, the menu and
+  the notification provider render with v5, and the pages render with v6. Theme tokens don't carry
+  across the two, and the console warns `[antd: compatible] antd v5 support React is 16 ~ 18` and
+  `Menu children is deprecated`.
+- **No design system:** 573 inline `style={{…}}` blocks and 214 hard-coded hex colours (`#ff4d4f` ×29,
+  `#52c41a` ×20, `#1890ff` ×14 next to `#1677ff` ×3…). `<ConfigProvider>` has no `theme`. There is
+  no dark mode, and the chrome mixes a dark header (`#001529`) with a light sider.
+- **antd v6 deprecations in the console on every page:** `Space direction`, `Statistic valueStyle`,
+  `Modal destroyOnClose`, `Alert message`.
+- **No shared data layer.** Refine is used only for layout and auth (no `dataProvider`), and
+  `@tanstack/react-query` is installed but unused. Each page fetches and polls on its own:
+  - `AppHeader` polls device info, hopping and ping for every device, plus active attacks, every 15 s.
+  - The Dashboard polls the device list and info every 10 s. It also downloads the **full** AP,
+    client, handshake and probe lists from every device every 10 s, only to count them.
+  - `KbarActions`, Offensive Tools (5 s) and Spectrum have their own intervals.
+  - The AP list refetches the whole table on every `new_access_point` WebSocket event. In a busy
+    RF environment that becomes a continuous stream of refetches.
+- **Device selection is fragmented.** `useSelectedDevice` is used by 4 list pages. The Dashboard
+  has its own "control device" selector, Offensive Tools has another, and Rogue AP another.
+- **Very large page files:** `defense/config.tsx` 1333 lines, `offensive-tools` 993,
+  `access-points/detail` 934, `settings` 928, `dashboard` 922, `defense/alertDetail` 865.
+- `src/index.css` patches mobile layout with `!important` attribute selectors
+  (`div[style*="padding: 24"]`). That's fragile.
+
+**Observed live**
+- **"Offline" looks the same as "nothing found".** With the only device unreachable, the Dashboard
+  still shows `Access Points 0 · Clients 0 · Handshakes 0 · Detected Attacks 0`, the last with a
+  green check. The AP table says "0 access points found / No data", and the header says "0 attacks".
+- **Offensive Tools lets you press "Start Attack" with the device offline.** The C3 fix only
+  covered Rogue AP. The attack form is also the last thing on the page, below the stats, a large
+  legal banner and the history table.
+- **First run is poor.** With no devices, the Dashboard shows six zero tiles and two separate "no
+  devices" cards ("Capture Devices" and "Device Status"), each with its own "Manage" button. The
+  primary button is "Generate Report", with nothing to report.
+- **Settings mixes three jobs:** user profile, device CRUD, and live device operation (capture,
+  interfaces, channel hopping). Clicking a device pill in the header opens Settings.
+- The Add Device modal has no "Test connection" step. You only learn the URL is wrong later, from
+  the dashboard.
+- **Header on mobile (390px):** the device pill is cut to "Sensor" with its own horizontal
+  scrollbar, and the full email takes the remaining space. Tables put the **Actions** column first.
+- "Logout" sits in the sidebar nav among the pages. The Cmd/Ctrl-K command palette exists but
+  nothing in the UI mentions it.
+- **Doc drift:** `wifi-analyzer-dashboard/CLAUDE.md` mentions `components/StatusBar.tsx`,
+  `services/database.ts` and seeded `admin@admin.com / admin123` credentials. None exist; a fresh
+  DB has no users. The login page also requests a missing `/favicon.ico` (404).
+
+---
+
+## Phase 0 — Foundations (unblocks everything else)
+
+- [ ] **F1 — Single antd version (M).** Replace `ThemedLayout` / `ThemedTitle` / `ErrorComponent` /
+  `useNotificationProvider` from `@refinedev/antd` with a small in-house `AppLayout` (antd 6
+  `Layout` + `Menu` fed by Refine's `useMenu()`), then remove `@refinedev/antd`. This drops
+  antd 5 and pro-layout from the bundle and fixes the Menu deprecation.
+  *Verify:* `npm ls antd` shows only 6.x, and no `[antd: compatible]` warning appears.
+- [ ] **F2 — Theme and design tokens (M).** Add `src/theme/`: a `ConfigProvider` theme (brand
+  colour, radius, font) and semantic helpers: `statusColor('online'|'offline'|'hopping')`,
+  `severityColor()`, `securityColor()`, `signalColor(dbm)`. Make the header and sider one colour
+  scheme. Replace hex literals as each file is touched (track the count; target 0).
+- [ ] **F3 — Dark mode (S, after F2).** `theme.darkAlgorithm`, toggled from the user menu and
+  stored in the profile. Useful for field and low-light work.
+- [x] **F4 — Clear antd v6 deprecations (S).** `direction`→`orientation`,
+  `valueStyle`→`styles.content`, `destroyOnClose`→`destroyOnHidden`, `Alert message`→`title`.
+  *Verify:* the console on every route shows no `[antd:` warnings.
+  **Done (2026-12-01):** 28 `Space direction`, 18 `Statistic valueStyle`, 2 `Modal destroyOnClose`,
+  21 `Alert message` (+ login `onClose`→`closable.onClose`), Timeline item `children`→`content`,
+  InputNumber `addonAfter`→`suffix`. Found by scanning every `@deprecated` prop in antd 6's
+  `.d.ts` files against `src/`. Verified by walking all 13 routes: the only `[antd:` warnings left
+  are `Menu children` and the React-19 compatibility notice, both from antd 5 inside
+  `@refinedev/antd` → fixed by **F1**.
+  *Still deprecated but no runtime warning (kept for M1):* ~120 `<Descriptions.Item>` children
+  (antd 6 wants `items`) and `List` (3 uses; deprecated, to be removed in antd 7).
+- [ ] **F5 — Shared query layer (L).** Wrap the app in `QueryClientProvider` and add hooks in
+  `src/hooks/`: `useDevices()`, `useDeviceStatus(id)`, `useAccessPoints(scope)`,
+  `useClients(scope)`, `useActiveAttacks()`, … All of them key on `device_id` (or `'all'`).
+  - Header, Dashboard, Kbar and pages then share one cache and one poll per resource.
+  - Polling pauses when the tab is hidden (`refetchIntervalInBackground: false`).
+  - `WebSocketContext` calls `queryClient.invalidateQueries(['aps', deviceId])` instead of
+    dispatching `window` events. Invalidations are coalesced, at most one per 2 s per key.
+  - *Agent follow-up:* add a `GET /api/stats` counts endpoint, with proxy fan-out and
+    `_device_id` tagging, so the Dashboard stops downloading full lists to count them.
+- [ ] **F6 — `PageContainer` / `PageHeader` components (S).** Title, subtitle, device-scope slot,
+  action slot and responsive padding. Every page uses them, which replaces the copy-pasted header
+  block and the `index.css` `!important` hacks.
+
+## Phase 1 — Device context and connection state (largest usability gain)
+
+- [ ] **U1 — One global device scope (M).** Add an "All devices / Sensor A / Sensor B" selector
+  in the header, built on the existing `useSelectedDevice` storage key, and expose it through a
+  context.
+  - Read pages default to **All**, which fans out through the proxy and adds a *Device* column
+    from `_device_name`.
+  - Write actions (attacks, deletes, channel set, Rogue AP) need a specific device. If the scope
+    is "All", the action asks which device to use.
+  - Remove the per-page selectors: Dashboard "control device", Offensive Tools, Rogue AP and the
+    4 list pages.
+- [ ] **U2 — Distinguish "offline" from "empty" (M).** *Partly done (2026-12-01): start
+  buttons are gated on the Offensive Tools page and the client-detail Deauth; see below.* Add a `DeviceHealthBanner` with
+  "*Sensor A unreachable · last seen 3 min ago* [Retry] [Edit device]".
+  - Stat tiles show "—" with a tooltip, not `0`, when a contributing device failed. The proxy's
+    `buildWarnings` already reports which devices failed.
+  - Table empty states say "Device offline" vs "No access points captured yet".
+  - [x] Every start or launch action is disabled, with a tooltip, while the target device is
+    offline. This applies Rogue AP's C3 rule everywhere.
+    **Done:** Offensive Tools tracks `deviceUnreachable` (separate from "loading") and re-checks
+    the selected device every 15 s in the background. All 5 Start buttons go through one
+    `renderStartButton()` helper (disabled + tooltip). A warning banner with **Retry** (or
+    **Open Settings** when no device is selected) appears, and the interface tiles show "—".
+    The client-detail **Deauth Attack** button is gated on its `_best_device_id` sensor.
+    Verified live: unreachable → disabled + banner; mock agent starts → re-enabled in <1 s
+    with no refresh; agent stops → disabled again in ~7.5 s.
+  - [ ] The banner and "—" tiles for the other pages (Dashboard, list tables) are still open.
+- [ ] **U3 — Header redesign (M).**
+  - Replace the scrolling device pills with one "Devices 1/2 online" dropdown that lists each
+    device with status, channel and latency, and links to the device page.
+  - The attack badge opens the **Active Operations drawer** (W3).
+  - Put the user email behind an avatar menu (Profile, Theme, Logout), and remove Logout from
+    the sidebar.
+  - Show a "⌘K" search hint.
+- [ ] **U4 — Split Settings; add `/devices` (M).**
+  - `/devices` holds the device list (CRUD) and `/devices/:id` the live controls: capture,
+    interfaces, channel and hopping, all moved from `settings/DeviceControlCard`.
+  - `/settings` keeps profile and preferences: theme, default refresh rate, table density,
+    notification mutes.
+  - Add a **Test connection** button to the Add/Edit Device modal using the existing
+    `pingDevice()`, showing latency and agent version before saving.
+- [x] **U5 — First-run onboarding (S).** With zero devices, the Dashboard shows a single setup card
+  (① run the agent ② add a device ③ test the connection) instead of zero tiles and two redundant
+  cards. "Generate Report" is disabled until there is data.
+  **Done (2026-12-01):** `pages/dashboard/SetupCard.tsx` replaces the stats, charts, device
+  cards and Device Status card when `!devicesLoading && allDevices.length === 0`. Generate Report
+  is disabled with the tooltip "Add a capture device first". Verified on a fresh DB.
+- [x] **U6 — Fix seed and docs (S).** Either seed a dev user on an empty DB (dev only) or correct
+  the CLAUDE.md credentials. Remove the `StatusBar.tsx` / `database.ts` references and add a
+  favicon.
+  **Done (2026-12-01):** chose *not* to seed a default account (no built-in credentials in a tool
+  that may be network-exposed). The dashboard CLAUDE.md now says to sign up on first run.
+  Rewrote its data-flow / services / WebSocket / routing sections to match the code, and fixed
+  the same drift in the root CLAUDE.md.
+  Also found and fixed: the docs claimed pages fall back to `public/*_example.json`. Nothing
+  loads those files, so they are now described as reference samples, in both CLAUDE.md files and
+  the dashboard README. The root README told users to register `http://<ip>:8080`, but the
+  proxy appends `/info` etc. directly and the agent serves under `/api`, so it now says
+  `http://<ip>:8080/api`.
+  Added `public/favicon.svg` and linked it in `index.html` (was a 404).
+
+## Phase 2 — Workflows and navigation
+
+- [ ] **W1 — Act from where the data is (M).** The AP detail page already deep-links to
+  `/offensive-tools?bssid=&ssid=&channel=&attack=`. Extend that pattern:
+  - A row action menu (⋯) on the AP and Client tables: *Deauth*, *Clone as Rogue AP*,
+    *Watch for handshakes*, *Copy MAC*.
+  - Rogue AP accepts the same prefill query (this is the entry point for roadmap U1/U2
+    "Quick Start").
+  - The deep link carries the row's `_device_id` so the attack targets the sensor that saw the AP.
+- [ ] **W2 — Rework the Offensive Tools layout (M).**
+  - Put the launcher first: a vertical list of attack types with a one-line description and the
+    required interface mode, and the form beside it.
+  - Pin running attacks as a compact sticky strip with Stop buttons, and collapse the history
+    below. Shrink the legal banner to a dismissible line once acknowledged, as on the Dashboard.
+  - Before starting, show a summary of target, device, interface and duration. This is an
+    outward RF action, so it needs explicit confirmation.
+- [ ] **W3 — Global Active Operations drawer (S).** Opens from the header badge. It lists running
+  attacks, Rogue AP and captures across all devices, with Stop buttons, so you don't have to
+  leave the current page.
+- [ ] **W4 — More command palette actions (S).** Add *Switch device*, *Start/stop scan*, *Jump to
+  AP by SSID/BSSID*, *Stop all attacks on device…*.
+- [ ] **W5 — Navigation and information architecture (S).**
+  - Rename "Offensive Tools" to "Attacks".
+  - Add breadcrumbs on detail pages: AP → client → alert.
+  - Use themed 404s.
+  - Link related entities, e.g. AP detail shows its handshakes and alerts.
+
+## Phase 3 — Data tables
+
+- [ ] **T1 — Shared `DataTable` (M).**
+  - Persisted page size (today it's 10, 15 or 20 depending on the page), column visibility and
+    density toggles, sticky header.
+  - Filter chips for band, security and channel next to the text search.
+  - Filters synced to the URL, so views can be shared and reloaded.
+  - CSV and JSON export (covers roadmap D20).
+- [ ] **T2 — Calm live updates (S, needs F5).** New rows go into a "+12 new · show" pill instead of
+  re-sorting the table under the cursor, and a *Pause live updates* toggle stops polling. Use this
+  on the AP, Client and Probe tables.
+- [ ] **T3 — Consistent cells (S).** Signal bars with dBm, MAC address with OUI vendor
+  (`utils/oui.ts` exists) and copy button, band tag, and relative time with an absolute-time
+  tooltip. Move the Actions column to the end, and make icon-only actions a ⋯ menu.
+- [x] **T4 — Scope-aware destructive actions (S).** "Delete All" names the device ("Delete all
+  APs on *Sensor A*"). When the scope is "All", it requires picking one device or confirming
+  each.
+  **Done (2026-12-01):** the AP and Client lists name the selected device in the
+  "Delete all" and "Delete N selected" confirmations ("Other devices are not affected"), and
+  disable the buttons when no device is selected. Those pages have no "All" scope yet; when U1
+  adds one, keep these per-device.
+  Defense → Threats "Clear All" (clears every enabled device) now lists the devices in the
+  confirmation. It used to report success even when some devices failed (`allSettled`
+  results ignored); it now warns with the names of the devices that failed.
+
+## Phase 4 — Responsive and accessibility
+
+- [ ] **R1 — Mobile header (S, comes with U3).**
+- [ ] **R2 — Mobile tables (M).** Below 576 px, render rows as compact cards (primary field,
+  signal, ⋯) instead of a horizontally scrolling table.
+- [ ] **R3 — Accessibility pass (S).** *Done except the contrast check, which waits for F2/F3.*
+  - [x] `aria-label` and a tooltip on every icon-only button (e.g. the AP list eye and delete).
+    **Done:** 19 icon-only buttons across 9 files. A scan of every self-closing or empty
+    `<Button icon=…>` in `src/` now finds none without an accessible name.
+  - [x] Clickable `div`s (DevicePill, attack badge) become `button`s so they work with the
+    keyboard. **Done:** DevicePill, the attack counter and the bell are now `<button
+    type="button">` with descriptive labels (e.g. "Sensor A: offline. Open device settings").
+    Verified they are focusable (`tabIndex 0`).
+  - [x] Status is never shown by colour alone: add text next to dots. **Already true:** the
+    device pill and dashboard device cards show "offline" / "Unreachable" text next to the dot.
+  - [x] `autocomplete` attributes on the login and signup inputs. **Done:** `email`,
+    `current-password`, `new-password`.
+  - Check contrast in both themes (run the `design:accessibility-review` skill after F2/F3).
+
+## Phase 5 — Maintainability (do these while touching each file)
+
+- [ ] **M1 — Split oversized pages** into section components, as was done for Rogue AP (B4):
+  `defense/config`, `offensive-tools`, `access-points/detail`, `settings`, `dashboard`,
+  `defense/alertDetail`.
+- [ ] **M2 — Frontend tests.** Use Vitest and React Testing Library for the new shared pieces
+  (`PageContainer`, device-scope context, `DataTable`, offline and empty states). Add a Playwright
+  smoke script that repeats this audit: sign up, add an unreachable device, visit every route,
+  and assert there are no console `[antd:` warnings and that start buttons are disabled.
+
+---
+
+## Suggested order
+
+1. **Quick wins (1–2 days):** F4, U5, U6, R3, T4, and disabling start buttons when offline (part
+   of U2).
+2. **Foundation sprint:** F1 → F2 → F6 → F5. F5 is the riskiest, so migrate one resource first:
+   the header and dashboard device status.
+3. **Device UX:** U1 → U2 → U3 → U4.
+4. **Workflows:** W1 → W2 → W3, then the Rogue AP Quick Start (roadmap U1/U2) on top of W1.
+5. **Tables and responsive:** T1 → T2 → T3 → R2.
+6. **F3 dark mode and M1/M2:** alongside the above.
+
+---
+
+## Change log
+
+- **2026-12-01 — Quick wins.** F4, U5, U6, T4 done; the start-button part of U2 done; R3 done
+  except the contrast check. `tsc --noEmit` clean, `npm run build` OK, `npm test` 15/15.
+  Checked in the browser on a fresh DB, with an unreachable device and with a mock agent on
+  `127.0.0.1:8080`. Committed one item per commit (`7bbdddd`..`3561554`).
