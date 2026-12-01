@@ -39,7 +39,7 @@ survives off-channel capture).
 | RF-5 | Remaining `antenna_signal.map_or(0, …)` sites (probe-response, data, QoS-data, auth handlers) still use the 0-dBm sentinel. | Low–Medium | **Open** — sweep to route all through `radiotap_signal`. |
 | RF-6 | Channel accepted as `1..=165` with no regulatory-domain awareness; hop list includes DFS channels unconditionally (fine for passive listen; a concern only if actively transmitting on DFS without CAC). | Medium | **Open**. |
 | RF-A1 | In-memory stores `STATIONS`, `PROBE_RESS`, `PROBE_REQUESTS` were inserted with **no cap/eviction**; their keys (`BSSID:SSID`, `client_MAC:SSID`) are attacker-controlled off the air, so a beacon/probe flood with randomised MACs/SSIDs (e.g. `mdk4`) grows them unbounded ⇒ memory-exhaustion DoS of the **root** agent. | Medium (robustness/DoS) | **Fixed** — `beacon::store::evict_oldest_if_full()` + per-store caps (`MAX_STATIONS=2048`, `MAX_PROBE_REQUESTS`/`MAX_PROBE_RESPONSES=4096`): a new key at capacity evicts the least-recently-seen entry. Unit tests added (commit `2d9992b`). Found by the 2026-12-01 RF-parsing-path audit. |
-| RF-A2 | Loud-mode karma appends every newly-probed SSID (RF-sourced) to the list file + an in-memory `known_ssids` set, **unbounded**, each triggering a full `KARMA_RELOAD_SSIDS` (O(n²)) — `web/hostapd_ctrl.rs`. | Low (only during an active loud-mode karma op; newline injection not possible — single control-socket line) | **Open** — cap `known_ssids`/list length if it bites in practice. |
+| RF-A2 | Loud-mode karma appends every newly-probed SSID (RF-sourced) to the list file + an in-memory `known_ssids` set, **unbounded**, each triggering a full `KARMA_RELOAD_SSIDS` (O(n²)) — `web/hostapd_ctrl.rs`. | Low (only during an active loud-mode karma op; newline injection not possible — single control-socket line) | **Fixed** — hard cap `MAX_KARMA_SSIDS=512`; once reached, further new SSIDs are ignored (no append/reload), warned once. |
 
 ## 3. What was built this session
 
@@ -109,7 +109,7 @@ Status: `[x]` done · `[~]` partial/in-progress · `[ ]` todo.
 - [ ] Bad-FCS frames are dropped, not counted as valid stations
 - [ ] Short-beacon DS-Parameter-Set loss (RF-4) reproduced on a real capture and addressed
 - [ ] Remaining `map_or(0, …)` RSSI sites routed through `radiotap_signal` (RF-5)
-- [ ] Loud-mode karma SSID list / `known_ssids` set bounded (RF-A2)
+- [x] Loud-mode karma SSID list / `known_ssids` set bounded (RF-A2)
 
 ### 4.3 Fuzzing
 - [x] `cargo-fuzz` target over `parse_capture_frame` (the untrusted-bytes boundary)

@@ -9,6 +9,14 @@ static SOCKET_COUNTER: AtomicU32 = AtomicU32::new(0);
 const HOSTAPD_CTRL_DIR: &str = "/var/run/hostapd";
 const RECV_TIMEOUT: Duration = Duration::from_secs(10);
 const RECV_BUF_SIZE: usize = 8192;
+/// [RF-A2] Hard cap on the dynamic loud-mode karma SSID list. Each newly-probed
+/// SSID is appended to the list file + an in-memory set and triggers a full
+/// `KARMA_RELOAD_SSIDS` (hostapd re-reads the whole file, O(n²) overall). The
+/// probed SSID is attacker-controlled off the air, so without a cap a client
+/// probing many unique SSIDs grows the file/set/CPU without bound. Once the cap
+/// is hit, further new SSIDs are ignored (a few hundred spoof targets is already
+/// far past the point of diminishing returns for an evil-twin).
+const MAX_KARMA_SSIDS: usize = 512;
 
 /// Client for communicating with hostapd via its Unix control socket.
 ///
@@ -655,6 +663,8 @@ pub fn spawn_event_listener(
                     .collect()
             })
             .unwrap_or_default();
+        // [RF-A2] Log only the first time we hit the SSID cap, not once per probe.
+        let mut karma_cap_warned = false;
 
         let mut buf = vec![0u8; RECV_BUF_SIZE];
 
@@ -698,25 +708,40 @@ pub fn spawn_event_listener(
                                     // Dynamic loud-mode: append new SSID to list file and reload
                                     if loud_mode
                                         && let (Some(path), Some(cmd)) = (&ssid_list_path, &cmd_ctrl)
-                                            && known_ssids.insert(spoofed_ssid.clone()) {
-                                                // New SSID — append to file and reload
-                                                use std::io::Write;
-                                                if let Ok(mut f) = std::fs::OpenOptions::new()
-                                                    .create(true).append(true).open(path)
-                                                {
-                                                    let _ = writeln!(f, "{}", spoofed_ssid);
-                                                }
-                                                match cmd.request("KARMA_RELOAD_SSIDS").await {
-                                                    Ok(resp) => tracing::info!(
-                                                        "[{}] Reloaded SSID list after new probe '{}': {}",
-                                                        interface, spoofed_ssid, resp.trim()
-                                                    ),
-                                                    Err(e) => tracing::warn!(
-                                                        "[{}] Failed to reload SSID list: {}",
-                                                        interface, e
-                                                    ),
-                                                }
+                                        && !known_ssids.contains(spoofed_ssid)
+                                    {
+                                        if known_ssids.len() >= MAX_KARMA_SSIDS {
+                                            // [RF-A2] Cap reached — stop growing the list/file and
+                                            // skip the reload so a flood of unique probed SSIDs
+                                            // can't exhaust memory/disk/CPU. Warn once.
+                                            if !karma_cap_warned {
+                                                tracing::warn!(
+                                                    "[{}] Karma SSID list hit cap ({}); ignoring further new SSIDs",
+                                                    interface, MAX_KARMA_SSIDS
+                                                );
+                                                karma_cap_warned = true;
                                             }
+                                        } else {
+                                            // New SSID under the cap — record, append to file, reload.
+                                            known_ssids.insert(spoofed_ssid.clone());
+                                            use std::io::Write;
+                                            if let Ok(mut f) = std::fs::OpenOptions::new()
+                                                .create(true).append(true).open(path)
+                                            {
+                                                let _ = writeln!(f, "{}", spoofed_ssid);
+                                            }
+                                            match cmd.request("KARMA_RELOAD_SSIDS").await {
+                                                Ok(resp) => tracing::info!(
+                                                    "[{}] Reloaded SSID list after new probe '{}': {}",
+                                                    interface, spoofed_ssid, resp.trim()
+                                                ),
+                                                Err(e) => tracing::warn!(
+                                                    "[{}] Failed to reload SSID list: {}",
+                                                    interface, e
+                                                ),
+                                            }
+                                        }
+                                    }
 
                                     ("karma_probe_resp", format!("Spoofed '{}' for {}", spoofed_ssid, mac), Some(format!("signal={}", signal)))
                                 }
