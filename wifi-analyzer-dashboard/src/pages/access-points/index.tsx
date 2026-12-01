@@ -13,6 +13,7 @@ import {
   Skeleton,
   Popconfirm,
   Input,
+  Tooltip,
 } from "antd";
 import {
   ReloadOutlined,
@@ -143,13 +144,18 @@ export const AccessPointsPage: React.FC = () => {
       render: (_: any, record: AccessPoint) => (
         <div onClick={(e) => e.stopPropagation()}>
           <Space>
-            <Button
-              type="link"
-              icon={<EyeOutlined />}
-              onClick={() => navigate(`/access-points/${encodeURIComponent(record.bssid)}`)}
-            />
+            <Tooltip title="View details">
+              <Button
+                type="link"
+                icon={<EyeOutlined />}
+                aria-label={`View details for ${record.ssid || record.bssid}`}
+                onClick={() => navigate(`/access-points/${encodeURIComponent(record.bssid)}`)}
+              />
+            </Tooltip>
             <Popconfirm title="Delete this access point?" onConfirm={() => handleDeleteAp(record)}>
-              <Button icon={<DeleteOutlined />} size="small" danger />
+              <Tooltip title="Delete">
+                <Button icon={<DeleteOutlined />} size="small" danger aria-label={`Delete ${record.ssid || record.bssid}`} />
+              </Tooltip>
             </Popconfirm>
           </Space>
         </div>

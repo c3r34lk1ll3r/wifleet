@@ -65,7 +65,8 @@ export const LoginPage: React.FC = () => {
               { type: "email", message: "Please enter a valid email!" }
             ]}
           >
-            <Input 
+            <Input
+              autoComplete="email"
               prefix={<UserOutlined />} 
               placeholder="Email" 
               size="large"
@@ -78,6 +79,7 @@ export const LoginPage: React.FC = () => {
             rules={[{ required: true, message: "Please input your password!" }]}
           >
             <Input.Password
+              autoComplete="current-password"
               prefix={<LockOutlined />}
               placeholder="Password"
               size="large"

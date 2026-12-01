@@ -223,6 +223,7 @@ const AlertCard: React.FC<{
               size="small"
               type="text"
               icon={<LinkOutlined />}
+              aria-label="View alert details"
               onClick={() => onViewDetail(alert)}
             />
           </Tooltip>
@@ -232,6 +233,7 @@ const AlertCard: React.FC<{
                 size="small"
                 type="text"
                 icon={<EyeInvisibleOutlined />}
+                aria-label="Dismiss alert"
                 onClick={() => alert._source_alerts.forEach(s => onDismiss(s.id, s.device_id))}
               />
             </Tooltip>
@@ -241,7 +243,7 @@ const AlertCard: React.FC<{
             onConfirm={() => alert._source_alerts.forEach(s => onDelete(s.id, s.device_id))}
           >
             <Tooltip title="Delete">
-              <Button size="small" type="text" danger icon={<DeleteOutlined />} />
+              <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label="Delete alert" />
             </Tooltip>
           </Popconfirm>
         </Space>

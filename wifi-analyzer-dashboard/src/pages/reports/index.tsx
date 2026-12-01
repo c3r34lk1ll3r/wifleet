@@ -126,7 +126,9 @@ export const ReportsPage: React.FC = () => {
             </Button>
           </Tooltip>
           <Popconfirm title="Delete this report?" onConfirm={() => handleDelete(r.id)} okText="Delete" okButtonProps={{ danger: true }}>
-            <Button size="small" danger icon={<DeleteOutlined />} />
+            <Tooltip title="Delete">
+              <Button size="small" danger icon={<DeleteOutlined />} aria-label="Delete report" />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),

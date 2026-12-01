@@ -48,6 +48,17 @@ const loadOneDeviceStatus = async (device: DevicePublic): Promise<DeviceStatus> 
   };
 };
 
+// Strip native <button> chrome so header controls look like before but are
+// focusable and keyboard-operable. [R3]
+const headerButtonReset: React.CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  font: "inherit",
+  color: "inherit",
+  cursor: "pointer",
+};
+
 const DevicePill: React.FC<{ status: DeviceStatus; onClick: () => void }> = ({ status, onClick }) => {
   const { device, info, hopping, online, latencyMs } = status;
   const chan = info?.current_channel ?? null;
@@ -73,10 +84,13 @@ const DevicePill: React.FC<{ status: DeviceStatus; onClick: () => void }> = ({ s
 
   return (
     <Tooltip title={tooltip}>
-      <div
+      <button
+        type="button"
         onClick={onClick}
+        aria-label={`${device.name}: ${online ? "online" : "offline"}${online && chan !== null ? `, channel ${chan}` : ""}. Open device settings`}
         style={{
           cursor: "pointer",
+          font: "inherit",
           display: "inline-flex",
           alignItems: "center",
           gap: 6,
@@ -103,7 +117,7 @@ const DevicePill: React.FC<{ status: DeviceStatus; onClick: () => void }> = ({ s
         {online && chan !== null && <span>ch{chan}</span>}
         {online && isHopping && <SignalFilled style={{ fontSize: 11 }} />}
         <span style={{ opacity: 0.75 }}>{latencyLabel}</span>
-      </div>
+      </button>
     </Tooltip>
   );
 };
@@ -196,9 +210,11 @@ export const AppHeader: React.FC = () => {
       {/* Right: active attacks · bell · user */}
       <Space size={16} align="center">
         <Tooltip title="Click to go to Offensive Tools">
-          <div
+          <button
+            type="button"
             onClick={() => navigate("/offensive-tools")}
-            style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
+            aria-label={`${activeAttacks.length} active attack${activeAttacks.length === 1 ? "" : "s"}. Open Offensive Tools`}
+            style={{ ...headerButtonReset, display: "flex", alignItems: "center", gap: 6 }}
           >
             <Badge count={activeAttacks.length} offset={[5, 0]}>
               <ThunderboltOutlined style={{ color: "#fff", fontSize: 16 }} />
@@ -206,7 +222,7 @@ export const AppHeader: React.FC = () => {
             <Tag color={activeAttacks.length > 0 ? "error" : "default"} style={{ margin: 0 }}>
               {activeAttacks.length} attack{activeAttacks.length === 1 ? "" : "s"}
             </Tag>
-          </div>
+          </button>
         </Tooltip>
 
         <Popover
@@ -216,11 +232,15 @@ export const AppHeader: React.FC = () => {
           onOpenChange={onBellOpenChange}
           content={<NotificationCenter onNavigate={() => setBellOpen(false)} />}
         >
-          <div style={{ cursor: "pointer" }}>
+          <button
+            type="button"
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+            style={headerButtonReset}
+          >
             <Badge count={unreadCount} offset={[5, 0]} overflowCount={99}>
               <BellOutlined style={{ color: "#fff", fontSize: 18 }} />
             </Badge>
-          </div>
+          </button>
         </Popover>
 
         {user?.email && (

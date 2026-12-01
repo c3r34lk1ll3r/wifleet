@@ -780,7 +780,9 @@ export const SettingsPage: React.FC = () => {
             okText="Remove"
             okButtonProps={{ danger: true }}
           >
-            <Button size="small" danger icon={<DeleteOutlined />} />
+            <Tooltip title="Remove device">
+              <Button size="small" danger icon={<DeleteOutlined />} aria-label={`Remove device ${record.name}`} />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),

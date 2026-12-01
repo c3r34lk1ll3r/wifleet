@@ -20,6 +20,7 @@ import {
   Collapse,
   Modal,
   Dropdown,
+  Tooltip,
 } from "antd";
 import {
   ReloadOutlined,
@@ -795,12 +796,14 @@ export const DefenseConfigPage: React.FC = () => {
       width: 110,
       render: (_: any, group: WhitelistGroup) => (
         <Space size={4}>
-          <Button
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => handleEditWhitelist(group.entries[0])}
-            title={group.entries.length > 1 ? "Edit on first device only" : "Edit"}
-          />
+          <Tooltip title={group.entries.length > 1 ? "Edit on first device only" : "Edit"}>
+            <Button
+              size="small"
+              icon={<EditOutlined />}
+              aria-label="Edit whitelist entry"
+              onClick={() => handleEditWhitelist(group.entries[0])}
+            />
+          </Tooltip>
           {group.entries.length > 1 ? (
             <Dropdown
               trigger={["click"]}
@@ -829,6 +832,7 @@ export const DefenseConfigPage: React.FC = () => {
                 danger
                 icon={<DeleteOutlined />}
                 title="Remove from…"
+                aria-label="Remove whitelist entry from…"
               />
             </Dropdown>
           ) : (
@@ -838,7 +842,9 @@ export const DefenseConfigPage: React.FC = () => {
               okText="Remove"
               okButtonProps={{ danger: true }}
             >
-              <Button size="small" danger icon={<DeleteOutlined />} />
+              <Tooltip title="Remove">
+                <Button size="small" danger icon={<DeleteOutlined />} aria-label="Remove whitelist entry" />
+              </Tooltip>
             </Popconfirm>
           )}
         </Space>
@@ -914,12 +920,15 @@ export const DefenseConfigPage: React.FC = () => {
                           allowClear
                           style={{ width: 180 }}
                         />
-                        <Button
-                          icon={<ReloadOutlined />}
-                          size="small"
-                          onClick={loadDetectedAPs}
-                          loading={apsLoading}
-                        />
+                        <Tooltip title="Reload detected APs">
+                          <Button
+                            icon={<ReloadOutlined />}
+                            size="small"
+                            aria-label="Reload detected access points"
+                            onClick={loadDetectedAPs}
+                            loading={apsLoading}
+                          />
+                        </Tooltip>
                       </Space>
                     }
                   >

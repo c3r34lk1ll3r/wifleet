@@ -704,15 +704,15 @@ export const RogueAPPage: React.FC = () => {
       render: (_: any, record: any) => record.is_connected ? (
         <Space size="small">
           <Tooltip title="Poll (check if still responsive)">
-            <Button size="small" icon={<ReloadOutlined />}
+            <Button size="small" icon={<ReloadOutlined />} aria-label={`Poll client ${record.mac_address}`}
               onClick={() => handlePollClient(record.mac_address)} />
           </Tooltip>
           <Tooltip title="Deauthenticate">
-            <Button size="small" danger icon={<DisconnectOutlined />}
+            <Button size="small" danger icon={<DisconnectOutlined />} aria-label={`Deauthenticate client ${record.mac_address}`}
               onClick={() => handleDeauthClient(record.mac_address)} />
           </Tooltip>
           <Tooltip title="Disassociate">
-            <Button size="small" icon={<StopOutlined />}
+            <Button size="small" icon={<StopOutlined />} aria-label={`Disassociate client ${record.mac_address}`}
               onClick={() => handleDisassociateClient(record.mac_address)} />
           </Tooltip>
         </Space>

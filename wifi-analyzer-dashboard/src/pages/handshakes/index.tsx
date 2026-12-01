@@ -267,7 +267,9 @@ export const HandshakesPage: React.FC = () => {
             </Button>
           </Tooltip>
           <Popconfirm title="Delete this handshake and its capture file?" onConfirm={() => handleDelete(record.id, record._device_id)}>
-            <Button icon={<DeleteOutlined />} size="small" danger />
+            <Tooltip title="Delete">
+              <Button icon={<DeleteOutlined />} size="small" danger aria-label="Delete handshake" />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),

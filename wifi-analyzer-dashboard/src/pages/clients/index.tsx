@@ -14,6 +14,7 @@ import {
   Popconfirm,
   Input,
   Checkbox,
+  Tooltip,
 } from "antd";
 import {
   ReloadOutlined,
@@ -136,14 +137,18 @@ export const ClientsPage: React.FC = () => {
       render: (_: any, record: Client) => (
         <div onClick={(e) => e.stopPropagation()}>
           <Space>
-            <Button
-              type="link"
-              icon={<EyeOutlined />}
-              onClick={() => navigate(`/clients/${encodeURIComponent(record.client_mac)}`, { state: { deviceId: record._detected_by?.[0] } })}
-            >
-            </Button>
+            <Tooltip title="View details">
+              <Button
+                type="link"
+                icon={<EyeOutlined />}
+                aria-label={`View details for ${record.client_mac}`}
+                onClick={() => navigate(`/clients/${encodeURIComponent(record.client_mac)}`, { state: { deviceId: record._detected_by?.[0] } })}
+              />
+            </Tooltip>
             <Popconfirm title="Delete this client?" onConfirm={() => handleDeleteClient(record)}>
-              <Button icon={<DeleteOutlined />} size="small" danger />
+              <Tooltip title="Delete">
+                <Button icon={<DeleteOutlined />} size="small" danger aria-label={`Delete client ${record.client_mac}`} />
+              </Tooltip>
             </Popconfirm>
           </Space>
         </div>

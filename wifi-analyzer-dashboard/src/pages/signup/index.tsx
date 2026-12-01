@@ -53,7 +53,8 @@ export const SignupPage: React.FC = () => {
               { type: "email", message: "Please enter a valid email!" }
             ]}
           >
-            <Input 
+            <Input
+              autoComplete="email"
               prefix={<UserOutlined />} 
               placeholder="Email" 
               size="large"
@@ -69,6 +70,7 @@ export const SignupPage: React.FC = () => {
             ]}
           >
             <Input.Password
+              autoComplete="new-password"
               prefix={<LockOutlined />}
               placeholder="Password"
               size="large"
@@ -83,6 +85,7 @@ export const SignupPage: React.FC = () => {
             ]}
           >
             <Input.Password
+              autoComplete="new-password"
               prefix={<LockOutlined />}
               placeholder="Confirm Password"
               size="large"
