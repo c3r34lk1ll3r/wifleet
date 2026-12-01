@@ -417,8 +417,14 @@ export const DefenseThreatsPage: React.FC = () => {
   const handleClearAll = async () => {
     try {
       const enabledDevices = allDevices.filter(d => d.enabled);
-      await Promise.allSettled(enabledDevices.map(d => clearAllAlerts(d.id)));
-      message.success("All alerts cleared");
+      const results = await Promise.allSettled(enabledDevices.map(d => clearAllAlerts(d.id)));
+      // [T4] Don't report success for devices that didn't actually clear.
+      const failed = enabledDevices.filter((_, i) => results[i].status === "rejected");
+      if (failed.length === 0) {
+        message.success("All alerts cleared");
+      } else {
+        message.warning(`Alerts not cleared on: ${failed.map(d => d.name).join(", ")}`);
+      }
       loadAlerts();
     } catch (err) {
       message.error((err as Error).message || "Failed to clear alerts");
@@ -620,7 +626,7 @@ export const DefenseThreatsPage: React.FC = () => {
                       </Tooltip>
                       <Popconfirm
                         title="Clear all alerts (active and dismissed)?"
-                        description="This action cannot be undone."
+                        description={`Clears alerts on every enabled device (${allDevices.filter(d => d.enabled).map(d => d.name).join(", ") || "none"}). This cannot be undone.`}
                         onConfirm={handleClearAll}
                         okText="Clear All"
                         okButtonProps={{ danger: true }}

@@ -45,6 +45,8 @@ export const AccessPointsPage: React.FC = () => {
   // [P2.4] Shared device-selection hook (persisted to localStorage).
   const { selectedDeviceId, setSelectedDeviceId, devices, loading: devicesLoading } =
     useSelectedDevice();
+  // [T4] Name the device in destructive confirmations — deletes are per-device.
+  const selectedDeviceName = devices.find((d) => d.id === selectedDeviceId)?.name;
 
   const loadAccessPoints = async () => {
     if (!user) return;
@@ -260,8 +262,8 @@ export const AccessPointsPage: React.FC = () => {
                 loading={devicesLoading}
               />
               <Popconfirm
-                title="Delete ALL access points?"
-                description="This action cannot be undone."
+                title={`Delete all access points on ${selectedDeviceName ?? "this device"}?`}
+                description={`Removes every access point ${selectedDeviceName ?? "the device"} has recorded. Other devices are not affected. This cannot be undone.`}
                 onConfirm={handleDeleteAll}
                 okText="Delete All"
                 okButtonProps={{ danger: true }}
@@ -269,7 +271,7 @@ export const AccessPointsPage: React.FC = () => {
                 <Button
                   icon={<ClearOutlined />}
                   danger
-                  disabled={accessPoints.length === 0}
+                  disabled={accessPoints.length === 0 || selectedDeviceId === undefined}
                 >
                   Delete All
                 </Button>
@@ -296,7 +298,7 @@ export const AccessPointsPage: React.FC = () => {
             />
             {selectedRowKeys.length > 0 && (
               <Popconfirm
-                title={`Delete ${selectedRowKeys.length} selected access points?`}
+                title={`Delete ${selectedRowKeys.length} selected access points from ${selectedDeviceName ?? "this device"}?`}
                 onConfirm={handleBulkDelete}
                 okText="Delete"
                 okButtonProps={{ danger: true }}

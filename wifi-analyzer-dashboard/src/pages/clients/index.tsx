@@ -45,6 +45,8 @@ export const ClientsPage: React.FC = () => {
   // [P2.4] Shared device-selection hook.
   const { selectedDeviceId, setSelectedDeviceId, devices, loading: devicesLoading } =
     useSelectedDevice();
+  // [T4] Name the device in destructive confirmations — deletes are per-device.
+  const selectedDeviceName = devices.find((d) => d.id === selectedDeviceId)?.name;
 
   const loadClientData = async () => {
     if (!user) return;
@@ -228,8 +230,8 @@ export const ClientsPage: React.FC = () => {
               loading={devicesLoading}
             />
             <Popconfirm
-              title="Delete ALL clients?"
-              description="This action cannot be undone."
+              title={`Delete all clients on ${selectedDeviceName ?? "this device"}?`}
+              description={`Removes every client ${selectedDeviceName ?? "the device"} has recorded. Other devices are not affected. This cannot be undone.`}
               onConfirm={handleDeleteAll}
               okText="Delete All"
               okButtonProps={{ danger: true }}
@@ -237,7 +239,7 @@ export const ClientsPage: React.FC = () => {
               <Button
                 icon={<ClearOutlined />}
                 danger
-                disabled={clients.length === 0}
+                disabled={clients.length === 0 || selectedDeviceId === undefined}
               >
                 Delete All
               </Button>
@@ -265,7 +267,7 @@ export const ClientsPage: React.FC = () => {
           </Checkbox>
           {selectedRowKeys.length > 0 && (
             <Popconfirm
-              title={`Delete ${selectedRowKeys.length} selected clients?`}
+              title={`Delete ${selectedRowKeys.length} selected clients from ${selectedDeviceName ?? "this device"}?`}
               onConfirm={handleBulkDelete}
               okText="Delete"
               okButtonProps={{ danger: true }}
