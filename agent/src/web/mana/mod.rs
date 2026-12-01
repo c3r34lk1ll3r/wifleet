@@ -944,19 +944,28 @@ pub struct ActionResponse {
     pub message: String,
 }
 
+impl ActionResponse {
+    fn ok(message: impl Into<String>) -> Json<ActionResponse> {
+        Json(ActionResponse {
+            success: true,
+            message: message.into(),
+        })
+    }
+    fn error(message: impl Into<String>) -> Json<ActionResponse> {
+        Json(ActionResponse {
+            success: false,
+            message: message.into(),
+        })
+    }
+}
+
 pub async fn deauth_client(Json(payload): Json<ClientActionRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name and MAC before they reach the control socket
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     if !super::common::is_valid_mac(&payload.mac) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid MAC address".to_string(),
-        });
+        return ActionResponse::error("Invalid MAC address".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.deauthenticate(&payload.mac).await {
@@ -979,16 +988,10 @@ pub async fn deauth_client(Json(payload): Json<ClientActionRequest>) -> Json<Act
 pub async fn disassociate_client(Json(payload): Json<ClientActionRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name and MAC before they reach the control socket
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     if !super::common::is_valid_mac(&payload.mac) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid MAC address".to_string(),
-        });
+        return ActionResponse::error("Invalid MAC address".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.disassociate(&payload.mac).await {
@@ -1013,16 +1016,10 @@ pub async fn disassociate_client(Json(payload): Json<ClientActionRequest>) -> Js
 pub async fn poll_client(Json(payload): Json<ClientActionRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     if !super::common::is_valid_mac(&payload.mac) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid MAC address".to_string(),
-        });
+        return ActionResponse::error("Invalid MAC address".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.poll_sta(&payload.mac).await {
@@ -1048,10 +1045,7 @@ pub async fn poll_client(Json(payload): Json<ClientActionRequest>) -> Json<Actio
 pub async fn stop_ap(Json(payload): Json<InterfaceRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.stop_ap().await {
@@ -1163,10 +1157,7 @@ pub struct InterfaceRequest {
 pub async fn enable_ap(Json(payload): Json<InterfaceRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.enable().await {
@@ -1189,10 +1180,7 @@ pub async fn enable_ap(Json(payload): Json<InterfaceRequest>) -> Json<ActionResp
 pub async fn disable_ap(Json(payload): Json<InterfaceRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.disable().await {
@@ -1224,10 +1212,7 @@ pub struct WpsPinRequest {
 pub async fn wps_pin(Json(payload): Json<WpsPinRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.wps_pin(&payload.uuid, &payload.pin).await {
@@ -1256,10 +1241,7 @@ pub struct WpsCheckPinRequest {
 pub async fn wps_check_pin(Json(payload): Json<WpsCheckPinRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.wps_check_pin(&payload.pin).await {
@@ -1282,10 +1264,7 @@ pub async fn wps_check_pin(Json(payload): Json<WpsCheckPinRequest>) -> Json<Acti
 pub async fn wps_pbc(Json(payload): Json<InterfaceRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.wps_pbc().await {
@@ -1308,10 +1287,7 @@ pub async fn wps_pbc(Json(payload): Json<InterfaceRequest>) -> Json<ActionRespon
 pub async fn wps_cancel(Json(payload): Json<InterfaceRequest>) -> Json<ActionResponse> {
     // [A2] Validate interface name
     if !super::common::is_valid_interface_name(&payload.interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     match HostapdCtrl::connect(&payload.interface).await {
         Ok(ctrl) => match ctrl.wps_cancel().await {
@@ -1334,10 +1310,7 @@ pub async fn wps_cancel(Json(payload): Json<InterfaceRequest>) -> Json<ActionRes
 pub async fn wps_get_status(Path(interface): Path<String>) -> Json<ActionResponse> {
     // [A2] Validate interface name from path parameter
     if !super::common::is_valid_interface_name(&interface) {
-        return Json(ActionResponse {
-            success: false,
-            message: "Invalid interface name".to_string(),
-        });
+        return ActionResponse::error("Invalid interface name".to_string());
     }
     match HostapdCtrl::connect(&interface).await {
         Ok(ctrl) => match ctrl.wps_get_status().await {
@@ -1347,10 +1320,7 @@ pub async fn wps_get_status(Path(interface): Path<String>) -> Json<ActionRespons
                     .map(|(k, v)| format!("{}={}", k, v))
                     .collect::<Vec<_>>()
                     .join(", ");
-                Json(ActionResponse {
-                    success: true,
-                    message: status_str,
-                })
+                ActionResponse::ok(status_str)
             }
             Err(e) => Json(ActionResponse {
                 success: false,
