@@ -316,11 +316,33 @@ app.get('/api/devices', authMiddleware, (req: AuthenticatedRequest, res: Respons
   }
 });
 
+// [R3] Validate a device api_url: must parse as an absolute http(s) URL. The
+// agent can legitimately run on localhost/LAN/RFC1918, so we only enforce the
+// scheme + parseability (not host ranges). Returns an error string, or null if ok.
+function validateApiUrl(url: unknown): string | null {
+  if (typeof url !== 'string' || url.trim() === '') return 'api_url is required';
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return 'api_url must be a valid URL (e.g. http://192.168.1.50:8080)';
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return 'api_url must use http:// or https://';
+  }
+  return null;
+}
+
 app.post('/api/devices', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { name, api_url, api_key } = req.body;
     if (!name || !api_url) {
       res.status(400).json({ error: 'name and api_url are required' });
+      return;
+    }
+    const urlErr = validateApiUrl(api_url);
+    if (urlErr) {
+      res.status(400).json({ error: urlErr });
       return;
     }
     const device = createDevice(req.user!.id, name, api_url, api_key || null);
@@ -348,6 +370,14 @@ app.get('/api/devices/:id', authMiddleware, (req: AuthenticatedRequest, res: Res
 app.put('/api/devices/:id', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { name, api_url, api_key, enabled } = req.body;
+    // [R3] Only validate api_url when the caller is actually changing it.
+    if (api_url !== undefined && api_url !== null) {
+      const urlErr = validateApiUrl(api_url);
+      if (urlErr) {
+        res.status(400).json({ error: urlErr });
+        return;
+      }
+    }
     const device = updateDevice(req.user!.id, parseInt(req.params.id as string), { name, api_url, api_key, enabled });
     const { api_key: _ak, user_id: _uid, ...safe } = device;
     res.json(safe);

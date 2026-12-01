@@ -461,11 +461,19 @@ pub async fn stop_attack_by_id(
     let mut child = rec.child;
 
     // Graceful: SIGTERM, wait briefly, then SIGKILL. No shell, no pkill patterns.
+    // run_command() setsid()s each child into its own process group (pgid == pid),
+    // so we signal the whole group (`-pid`) to also catch any helpers the tool
+    // forked, plus the direct pid. `kill(-pid)` on a group that doesn't exist (if
+    // setsid somehow failed) just returns ESRCH, which we ignore.
     unsafe {
+        libc::kill(-pid, libc::SIGTERM);
         libc::kill(pid, libc::SIGTERM);
     }
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-    let _ = child.kill(); // SIGKILL — no-op if already exited
+    unsafe {
+        libc::kill(-pid, libc::SIGKILL); // group SIGKILL
+    }
+    let _ = child.kill(); // direct SIGKILL — no-op if already exited
     let _ = child.try_wait(); // reap if it's a zombie; main.rs::waitpid(-1) covers otherwise
 
     // [P1.4] If this was the last ATTACK_JAM record for this interface, stop the

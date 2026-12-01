@@ -18,7 +18,7 @@ cover: command/path-injection surface in the agent, and the dashboard backend.
 |---|-----|------|---------|--------|
 | R1 | **C** | `agent/src/web/certs.rs` | Cert `name` joined onto `CERTS_DIR` with no validation → `..`/absolute escape; `delete_certs` → `remove_dir_all` (arbitrary dir delete as **root**), `generate_certs` → arbitrary file write, `get_cert_dir` → arbitrary path read. `upload_certs` was the only guarded one. | ✅ Fixed — shared `is_valid_cert_name()` applied to all four + unit tests (commit `c2ffd46`). |
 | R2 | m | `agent/src/web/common.rs` | `is_valid_interface_name()` allowed a leading `-`, so a name like `-o`/`--table` could be parsed as a *flag* by the `iw`/`ip`/`iptables` invocations (argument injection; authed only, no real iface starts with `-`). | ✅ Fixed — require first char alphanumeric + validator tests (commit `8dda450`). |
-| R3 | m | `wifi-analyzer-dashboard/server/index.ts` | `createDevice`/`updateDevice` store `api_url` with only a presence check — no scheme/parse validation. Enables authed SSRF *scope*. | ⬜ Open (mostly by-design: the feature targets internal/LAN/localhost agents, so RFC1918/loopback can't be blocked; Node `fetch` already rejects non-http(s) schemes). Recommended hardening: require a parseable `http(s)` URL at create/update for clearer early errors. |
+| R3 | m | `wifi-analyzer-dashboard/server/index.ts` | `createDevice`/`updateDevice` store `api_url` with only a presence check — no scheme/parse validation. Enables authed SSRF *scope*. | ✅ Fixed — `validateApiUrl()` requires a parseable `http(s)` URL at create/update (host ranges intentionally not restricted; agents live on LAN/localhost). |
 
 **Reviewed and found sound (no action):**
 - **Dashboard proxy / auth** (`server/proxy.ts`, `index.ts`, `database.ts`): proxy mounted behind `authMiddleware`; device lookups are user-scoped (`getDevice` = `… WHERE id=? AND user_id=?`, prepared) — no IDOR; all SQL parameterized — no SQLi; path params `encodeURIComponent`'d; downloads streamed with a 512 MB cap + timeouts; sessions are Bearer tokens with **expiry enforced** (`findSession`) + hourly cleanup; auth endpoints **rate-limited** (5/15min/IP); CORS restricted to localhost origins.
@@ -27,8 +27,8 @@ cover: command/path-injection surface in the agent, and the dashboard backend.
 - **Capture file handling**: `download_tcpdump` validates the interface before reading; `delete_handshake` deletes the *stored* `file_path` after matching `id` in the in-memory map — never a request-built path. No traversal.
 - **Frontend**: no `dangerouslySetInnerHTML` / `eval` / `innerHTML` sinks — React auto-escaping in effect.
 
-**Minor hardening noted (not yet actioned):**
-- Attack teardown (`attacks.rs`) sends `SIGTERM`→`SIGKILL` to the child **PID**, not the process **group**. Children are `setsid`'d into their own group, so a tool that forks helpers could orphan them; `kill(-pgid, …)` would be more robust. Low (the tools in use — hostapd/mdk4/reaver/hcxdumptool — don't fork persistent children).
+**Minor hardening — actioned:**
+- ✅ Attack teardown (`attacks.rs`) now signals the process **group** (`kill(-pid, …)`) as well as the direct PID, SIGTERM→SIGKILL, so any helpers a tool forks are caught (children are `setsid`'d into their own group).
 
 **Review status:** the planned security queue is covered. Remaining depth passes if desired: RF parser robustness is already tracked in `MATURITY_ASSESSMENT.md` (RF-1..RF-6); broader code-*quality* (large files, duplicated handler boilerplate) is a separate `/simplify`-style pass.
 
