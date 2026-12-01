@@ -1,3 +1,4 @@
+use super::common::MessageResponse;
 use crate::sniffer;
 use axum::Json;
 use once_cell::sync::Lazy;
@@ -104,28 +105,16 @@ pub async fn start_scan(Json(payload): Json<StartScanRequest>) -> Json<StartScan
     })
 }
 
-#[derive(Serialize)]
-pub struct StopScanResponse {
-    pub success: bool,
-    pub message: String,
-}
-
-pub async fn stop_scan() -> Json<StopScanResponse> {
+pub async fn stop_scan() -> Json<MessageResponse> {
     let mut state = match SCAN_STATE.lock() {
         Ok(s) => s,
         Err(_) => {
-            return Json(StopScanResponse {
-                success: false,
-                message: "Failed to acquire lock".to_string(),
-            });
+            return MessageResponse::error("Failed to acquire lock".to_string());
         }
     };
 
     if !state.is_scanning {
-        return Json(StopScanResponse {
-            success: false,
-            message: "No scan is currently running".to_string(),
-        });
+        return MessageResponse::error("No scan is currently running".to_string());
     }
 
     // Set stop flag
@@ -135,10 +124,7 @@ pub async fn stop_scan() -> Json<StopScanResponse> {
     state.is_scanning = false;
     state.interface = None;
 
-    Json(StopScanResponse {
-        success: true,
-        message: format!("Scan stopped on interface {}", interface),
-    })
+    MessageResponse::ok(format!("Scan stopped on interface {}", interface))
 }
 
 #[derive(Serialize)]
@@ -296,28 +282,16 @@ pub async fn start_hopping(Json(payload): Json<StartHoppingRequest>) -> Json<Sta
     })
 }
 
-#[derive(Serialize)]
-pub struct StopHoppingResponse {
-    pub success: bool,
-    pub message: String,
-}
-
-pub async fn stop_hopping() -> Json<StopHoppingResponse> {
+pub async fn stop_hopping() -> Json<MessageResponse> {
     let mut state = match SCAN_HOP_STATE.lock() {
         Ok(s) => s,
         Err(_) => {
-            return Json(StopHoppingResponse {
-                success: false,
-                message: "Failed to acquire lock".to_string(),
-            });
+            return MessageResponse::error("Failed to acquire lock".to_string());
         }
     };
 
     if !state.is_hopping {
-        return Json(StopHoppingResponse {
-            success: false,
-            message: "No channel hopping is currently running".to_string(),
-        });
+        return MessageResponse::error("No channel hopping is currently running".to_string());
     }
 
     // Set stop flag
@@ -328,10 +302,7 @@ pub async fn stop_hopping() -> Json<StopHoppingResponse> {
     state.interface = None;
     state.band = None;
 
-    Json(StopHoppingResponse {
-        success: true,
-        message: format!("Channel hopping stopped on {}", interface),
-    })
+    MessageResponse::ok(format!("Channel hopping stopped on {}", interface))
 }
 
 #[derive(Serialize)]

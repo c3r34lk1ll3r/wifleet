@@ -10,7 +10,7 @@ use super::attack_registry::{
     self, ATTACK_AUTH_FLOOD, ATTACK_BEACON_FLOOD, ATTACK_DEAUTH, ATTACK_JAM, ATTACK_WPS, ATTACKS,
 };
 use super::common::{
-    StopAttackResponse, get_interface_mode, is_valid_interface_name, is_valid_mac, run_command,
+    MessageResponse, get_interface_mode, is_valid_interface_name, is_valid_mac, run_command,
 };
 
 // [P1.4] Channel-jam hopper threads were previously `thread::spawn(loop {…})` with no
@@ -447,12 +447,9 @@ pub struct StopAttackByIdRequest {
 
 pub async fn stop_attack_by_id(
     Json(payload): Json<StopAttackByIdRequest>,
-) -> Json<StopAttackResponse> {
+) -> Json<MessageResponse> {
     let Some(rec) = attack_registry::remove(&payload.attack_id) else {
-        return Json(StopAttackResponse {
-            success: false,
-            message: format!("Unknown attack_id: {}", payload.attack_id),
-        });
+        return MessageResponse::error(format!("Unknown attack_id: {}", payload.attack_id));
     };
 
     let attack_type = rec.attack_type;
@@ -480,10 +477,7 @@ pub async fn stop_attack_by_id(
     // channel-hopping thread that was started alongside it.
     maybe_stop_jam_hopper(attack_type, interface.as_deref());
 
-    Json(StopAttackResponse {
-        success: true,
-        message: format!("Stopped {} attack", attack_type),
-    })
+    MessageResponse::ok(format!("Stopped {} attack", attack_type))
 }
 
 // ==================== Beacon Flood Attack ====================

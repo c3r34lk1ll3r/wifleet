@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use super::common::StopAttackResponse;
+use super::common::MessageResponse;
 use super::hostapd_ctrl::HostapdCtrl;
 
 // [P4.1] Concern-area submodules split out of the former monolithic mana.rs.
@@ -621,19 +621,16 @@ pub async fn mana_attack(
 
 // ==================== Stop Attack ====================
 
-pub async fn stop_mana_attack(Json(payload): Json<StopManaRequest>) -> Json<StopAttackResponse> {
+pub async fn stop_mana_attack(Json(payload): Json<StopManaRequest>) -> Json<MessageResponse> {
     use std::process::Command;
 
     // [A2] Validate interface name if provided
     if let Some(ref iface) = payload.interface
         && !super::common::is_valid_interface_name(iface)
     {
-        return Json(StopAttackResponse {
-            success: false,
-            message:
-                "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
-                    .to_string(),
-        });
+        return MessageResponse::error(
+            "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars).",
+        );
     }
 
     // [A5] Acquire per-interface lock to prevent concurrent start/stop races
@@ -764,13 +761,10 @@ pub async fn stop_mana_attack(Json(payload): Json<StopManaRequest>) -> Json<Stop
         crate::web::network::teardown_for_interface(iface);
     }
 
-    Json(StopAttackResponse {
-        success: true,
-        message: if terminated_via_socket {
-            "Stopped Rogue AP gracefully via control socket".to_string()
-        } else {
-            "Stopped Rogue AP process".to_string()
-        },
+    MessageResponse::ok(if terminated_via_socket {
+        "Stopped Rogue AP gracefully via control socket"
+    } else {
+        "Stopped Rogue AP process"
     })
 }
 

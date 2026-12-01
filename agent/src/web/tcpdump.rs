@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::process::Command;
 
 use super::attack_registry::{self, ATTACK_TCPDUMP};
-use super::common::{StopAttackResponse, is_valid_interface_name, run_command};
+use super::common::{MessageResponse, is_valid_interface_name, run_command};
 
 const CAPTURE_DIR: &str = "/tmp/agent_capture";
 
@@ -141,22 +141,16 @@ pub async fn start_tcpdump(Json(payload): Json<TcpdumpStartRequest>) -> Json<Tcp
     }
 }
 
-pub async fn stop_tcpdump(Json(payload): Json<TcpdumpStopRequest>) -> Json<StopAttackResponse> {
+pub async fn stop_tcpdump(Json(payload): Json<TcpdumpStopRequest>) -> Json<MessageResponse> {
     if !is_valid_interface_name(&payload.interface) {
-        return Json(StopAttackResponse {
-            success: false,
-            message: "Invalid interface name".into(),
-        });
+        return MessageResponse::error("Invalid interface name");
     }
     let removed = attack_registry::remove_by_interface_and_type(&payload.interface, ATTACK_TCPDUMP);
     for rec in removed {
         let mut child = rec.child;
         let _ = child.kill();
     }
-    Json(StopAttackResponse {
-        success: true,
-        message: "Capture stopped".into(),
-    })
+    MessageResponse::ok("Capture stopped")
 }
 
 pub async fn get_tcpdump_status(Path(interface): Path<String>) -> Json<TcpdumpStatusResponse> {

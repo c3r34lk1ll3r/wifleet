@@ -2,7 +2,7 @@ use axum::{Json, extract::Path, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use std::process::Command;
 
-use super::common::{StopAttackResponse, run_command};
+use super::common::{MessageResponse, run_command};
 use crate::beacon::store::lock_or_recover;
 
 // ==================== DHCP Server ====================
@@ -386,17 +386,15 @@ pub struct DhcpStopRequest {
     pub interface: Option<String>,
 }
 
-pub async fn stop_dhcp_server(Json(payload): Json<DhcpStopRequest>) -> Json<StopAttackResponse> {
+pub async fn stop_dhcp_server(Json(payload): Json<DhcpStopRequest>) -> Json<MessageResponse> {
     // [A2] Validate interface name if provided
     if let Some(ref iface) = payload.interface
         && !super::common::is_valid_interface_name(iface)
     {
-        return Json(StopAttackResponse {
-            success: false,
-            message:
-                "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
-                    .to_string(),
-        });
+        return MessageResponse::error(
+            "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
+                .to_string(),
+        );
     }
     if let Some(ref iface) = payload.interface {
         // Remove tracked registry entries for this interface first — the owned
@@ -439,10 +437,7 @@ pub async fn stop_dhcp_server(Json(payload): Json<DhcpStopRequest>) -> Json<Stop
             tracing::warn!("Failed to flush IP on {}: {}", iface, e);
         }
 
-        Json(StopAttackResponse {
-            success: true,
-            message: format!("Stopped DHCP server on {}", iface),
-        })
+        MessageResponse::ok(format!("Stopped DHCP server on {}", iface))
     } else {
         // Kill every tracked dhcp_server in the registry.
         let map_snapshot: Vec<String> = {
@@ -467,9 +462,6 @@ pub async fn stop_dhcp_server(Json(payload): Json<DhcpStopRequest>) -> Json<Stop
             tracing::warn!("Failed to pkill all agent dnsmasq instances: {}", e);
         }
 
-        Json(StopAttackResponse {
-            success: true,
-            message: "Stopped all DHCP server processes".to_string(),
-        })
+        MessageResponse::ok("Stopped all DHCP server processes".to_string())
     }
 }

@@ -1,3 +1,4 @@
+use super::common::MessageResponse;
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -53,12 +54,6 @@ pub struct GenerateCertsRequest {
     pub org: Option<String>,
     pub key_size: Option<u32>,
     pub days: Option<u32>,
-}
-
-#[derive(Serialize)]
-pub struct GenericResponse {
-    pub success: bool,
-    pub message: String,
 }
 
 /// EAP user file content for hostapd's built-in EAP server.
@@ -162,16 +157,14 @@ pub async fn list_certs_hostapd() -> Result<Json<CertsListResponse>, StatusCode>
 /// Generate a new CA + server certificate chain + DH params.
 pub async fn generate_certs(
     Json(payload): Json<GenerateCertsRequest>,
-) -> Result<Json<GenericResponse>, StatusCode> {
+) -> Result<Json<MessageResponse>, StatusCode> {
     let name = payload.name.unwrap_or_else(|| "default".to_string());
     // [R1] Reject path-traversal / absolute names before they reach join().
     if !is_valid_cert_name(&name) {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message:
-                "Invalid certificate name (use letters, digits, '.', '-', '_'; no '/' or '..')"
-                    .to_string(),
-        }));
+        return Ok(MessageResponse::error(
+            "Invalid certificate name (use letters, digits, '.', '-', '_'; no '/' or '..')"
+                .to_string(),
+        ));
     }
     let cn = payload.cn.unwrap_or_else(|| "hostapd-karma".to_string());
     let country = payload.country.unwrap_or_else(|| "US".to_string());
@@ -183,10 +176,10 @@ pub async fn generate_certs(
 
     // Create directory
     if let Err(e) = tokio::fs::create_dir_all(&cert_dir).await {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!("Failed to create cert directory: {}", e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to create cert directory: {}",
+            e
+        )));
     }
 
     let ca_key = cert_dir.join("ca.key");
@@ -216,20 +209,17 @@ pub async fn generate_certs(
         .await;
 
     if let Err(e) = output {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!("Failed to generate CA: {}", e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to generate CA: {}",
+            e
+        )));
     }
     let output = output.unwrap();
     if !output.status.success() {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!(
-                "CA generation failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "CA generation failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )));
     }
 
     // 2. Generate server key + CSR
@@ -243,20 +233,17 @@ pub async fn generate_certs(
         .await;
 
     if let Err(e) = output {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!("Failed to generate server key: {}", e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to generate server key: {}",
+            e
+        )));
     }
     let output = output.unwrap();
     if !output.status.success() {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!(
-                "Server key generation failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Server key generation failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )));
     }
 
     // 3. Sign server cert with CA
@@ -274,20 +261,17 @@ pub async fn generate_certs(
         .await;
 
     if let Err(e) = output {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!("Failed to sign server cert: {}", e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to sign server cert: {}",
+            e
+        )));
     }
     let output = output.unwrap();
     if !output.status.success() {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!(
-                "Server cert signing failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Server cert signing failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )));
     }
 
     // 4. Generate DH parameters (2048-bit)
@@ -299,20 +283,17 @@ pub async fn generate_certs(
         .await;
 
     if let Err(e) = output {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!("Failed to generate DH params: {}", e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to generate DH params: {}",
+            e
+        )));
     }
     let output = output.unwrap();
     if !output.status.success() {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!(
-                "DH param generation failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "DH param generation failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )));
     }
 
     // Clean up CSR and serial files
@@ -325,44 +306,40 @@ pub async fn generate_certs(
         tracing::warn!("Failed to write EAP users file: {}", e);
     }
 
-    Ok(Json(GenericResponse {
-        success: true,
-        message: format!(
-            "Certificate set '{}' generated successfully (CA + server + DH params + EAP users)",
-            name
-        ),
-    }))
+    Ok(MessageResponse::ok(format!(
+        "Certificate set '{}' generated successfully (CA + server + DH params + EAP users)",
+        name
+    )))
 }
 
 /// Delete a certificate set by name.
-pub async fn delete_certs(Path(name): Path<String>) -> Result<Json<GenericResponse>, StatusCode> {
+pub async fn delete_certs(Path(name): Path<String>) -> Result<Json<MessageResponse>, StatusCode> {
     // [R1] Reject path-traversal / absolute names before remove_dir_all().
     if !is_valid_cert_name(&name) {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: "Invalid certificate name".to_string(),
-        }));
+        return Ok(MessageResponse::error(
+            "Invalid certificate name".to_string(),
+        ));
     }
     let cert_dir = PathBuf::from(CERTS_DIR).join(&name);
 
     if !cert_dir.exists() {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!("Certificate set '{}' not found", name),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Certificate set '{}' not found",
+            name
+        )));
     }
 
     if let Err(e) = tokio::fs::remove_dir_all(&cert_dir).await {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!("Failed to delete certificate set '{}': {}", name, e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to delete certificate set '{}': {}",
+            name, e
+        )));
     }
 
-    Ok(Json(GenericResponse {
-        success: true,
-        message: format!("Certificate set '{}' deleted", name),
-    }))
+    Ok(MessageResponse::ok(format!(
+        "Certificate set '{}' deleted",
+        name
+    )))
 }
 
 /// Upload certificate files (base64-encoded) from the dashboard server.
@@ -374,23 +351,22 @@ pub struct UploadCertsRequest {
 
 pub async fn upload_certs(
     Json(payload): Json<UploadCertsRequest>,
-) -> Result<Json<GenericResponse>, StatusCode> {
+) -> Result<Json<MessageResponse>, StatusCode> {
     let name = payload.name;
     // [R1] Shared validator (same guard as the other cert endpoints).
     if !is_valid_cert_name(&name) {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: "Invalid certificate name".to_string(),
-        }));
+        return Ok(MessageResponse::error(
+            "Invalid certificate name".to_string(),
+        ));
     }
 
     let cert_dir = PathBuf::from(CERTS_DIR).join(&name);
 
     if let Err(e) = tokio::fs::create_dir_all(&cert_dir).await {
-        return Ok(Json(GenericResponse {
-            success: false,
-            message: format!("Failed to create cert directory: {}", e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to create cert directory: {}",
+            e
+        )));
     }
 
     use base64::Engine;
@@ -416,18 +392,18 @@ pub async fn upload_certs(
             Ok(data) => {
                 let file_path = cert_dir.join(filename);
                 if let Err(e) = tokio::fs::write(&file_path, &data).await {
-                    return Ok(Json(GenericResponse {
-                        success: false,
-                        message: format!("Failed to write {}: {}", filename, e),
-                    }));
+                    return Ok(MessageResponse::error(format!(
+                        "Failed to write {}: {}",
+                        filename, e
+                    )));
                 }
                 accepted.push(filename.clone());
             }
             Err(e) => {
-                return Ok(Json(GenericResponse {
-                    success: false,
-                    message: format!("Invalid base64 for {}: {}", filename, e),
-                }));
+                return Ok(MessageResponse::error(format!(
+                    "Invalid base64 for {}: {}",
+                    filename, e
+                )));
             }
         }
     }
@@ -445,10 +421,7 @@ pub async fn upload_certs(
         ));
     }
 
-    Ok(Json(GenericResponse {
-        success: true,
-        message: msg,
-    }))
+    Ok(MessageResponse::ok(msg))
 }
 
 /// Get the path to a certificate set's directory. Returns None if it doesn't exist.

@@ -1,3 +1,4 @@
+use axum::Json;
 use serde::Serialize;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
@@ -44,11 +45,32 @@ pub fn run_command(cmd: &str, args: &[String]) -> std::io::Result<Child> {
     }
 }
 
-// Shared response type for stop-attack endpoints
+/// Shared `{ success, message }` response used by every endpoint that returns a
+/// simple status. Use the `ok()` / `error()` constructors rather than building
+/// the struct inline. (Serde serializes the fields, not the type name, so the
+/// JSON is identical regardless of which endpoint returns it.)
 #[derive(Serialize)]
-pub struct StopAttackResponse {
+pub struct MessageResponse {
     pub success: bool,
     pub message: String,
+}
+
+impl MessageResponse {
+    /// A success response (`success: true`).
+    pub fn ok(message: impl Into<String>) -> Json<MessageResponse> {
+        Json(MessageResponse {
+            success: true,
+            message: message.into(),
+        })
+    }
+
+    /// A failure response (`success: false`).
+    pub fn error(message: impl Into<String>) -> Json<MessageResponse> {
+        Json(MessageResponse {
+            success: false,
+            message: message.into(),
+        })
+    }
 }
 
 pub fn is_valid_mac(mac: &str) -> bool {

@@ -2,6 +2,7 @@
 // Provides start/stop/status endpoints for iptables MASQUERADE rules and
 // ip_forward sysctl so rogue AP clients can reach the internet.
 
+use super::common::MessageResponse;
 use axum::{Json, http::StatusCode};
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
@@ -29,44 +30,36 @@ pub struct ForwardStartRequest {
     pub wan_interface: String,
 }
 
-#[derive(Serialize)]
-pub struct ForwardResponse {
-    pub success: bool,
-    pub message: String,
-}
-
 pub async fn start_forwarding(
     Json(payload): Json<ForwardStartRequest>,
-) -> Result<Json<ForwardResponse>, StatusCode> {
+) -> Result<Json<MessageResponse>, StatusCode> {
     let ap = &payload.ap_interface;
     let wan = &payload.wan_interface;
 
     // Validate interface names
     if !super::common::is_valid_interface_name(ap) || !super::common::is_valid_interface_name(wan) {
-        return Ok(Json(ForwardResponse {
-            success: false,
-            message:
-                "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
-                    .to_string(),
-        }));
+        return Ok(MessageResponse::error(
+            "Invalid interface name. Only alphanumeric, '-' and '_' allowed (max 15 chars)."
+                .to_string(),
+        ));
     }
 
     // Check if already forwarding for this AP interface
     if let Ok(state) = FORWARDING_STATE.lock()
         && state.contains_key(ap)
     {
-        return Ok(Json(ForwardResponse {
-            success: true,
-            message: format!("Forwarding already active for {}", ap),
-        }));
+        return Ok(MessageResponse::ok(format!(
+            "Forwarding already active for {}",
+            ap
+        )));
     }
 
     // 1. Enable ip_forward
     if let Err(e) = std::fs::write("/proc/sys/net/ipv4/ip_forward", "1") {
-        return Ok(Json(ForwardResponse {
-            success: false,
-            message: format!("Failed to enable ip_forward: {}", e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to enable ip_forward: {}",
+            e
+        )));
     }
     tracing::info!("[D13] ip_forward enabled");
 
@@ -84,18 +77,18 @@ pub async fn start_forwarding(
         ])
         .output();
     if let Err(e) = masq {
-        return Ok(Json(ForwardResponse {
-            success: false,
-            message: format!("Failed to add MASQUERADE rule: {}", e),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "Failed to add MASQUERADE rule: {}",
+            e
+        )));
     }
     let masq = masq.unwrap();
     if !masq.status.success() {
         let stderr = String::from_utf8_lossy(&masq.stderr);
-        return Ok(Json(ForwardResponse {
-            success: false,
-            message: format!("iptables MASQUERADE failed: {}", stderr.trim()),
-        }));
+        return Ok(MessageResponse::error(format!(
+            "iptables MASQUERADE failed: {}",
+            stderr.trim()
+        )));
     }
     tracing::info!("[D13] MASQUERADE on {} added", wan);
 
@@ -139,10 +132,10 @@ pub async fn start_forwarding(
         );
     }
 
-    Ok(Json(ForwardResponse {
-        success: true,
-        message: format!("NAT forwarding enabled: {} → {}", ap, wan),
-    }))
+    Ok(MessageResponse::ok(format!(
+        "NAT forwarding enabled: {} → {}",
+        ap, wan
+    )))
 }
 
 // ==================== Stop ====================
@@ -218,25 +211,16 @@ pub fn teardown_for_interface(ap_interface: &str) -> Option<String> {
     Some(wan)
 }
 
-pub async fn stop_forwarding(Json(payload): Json<ForwardStopRequest>) -> Json<ForwardResponse> {
+pub async fn stop_forwarding(Json(payload): Json<ForwardStopRequest>) -> Json<MessageResponse> {
     let ap = &payload.ap_interface;
 
     if !super::common::is_valid_interface_name(ap) {
-        return Json(ForwardResponse {
-            success: false,
-            message: "Invalid interface name.".to_string(),
-        });
+        return MessageResponse::error("Invalid interface name.".to_string());
     }
 
     match teardown_for_interface(ap) {
-        Some(_) => Json(ForwardResponse {
-            success: true,
-            message: format!("NAT forwarding stopped for {}", ap),
-        }),
-        None => Json(ForwardResponse {
-            success: false,
-            message: format!("No active forwarding for {}", ap),
-        }),
+        Some(_) => MessageResponse::ok(format!("NAT forwarding stopped for {}", ap)),
+        None => MessageResponse::error(format!("No active forwarding for {}", ap)),
     }
 }
 
