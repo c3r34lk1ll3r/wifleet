@@ -1,6 +1,6 @@
+use super::RadiotapHeader;
 use chrono::Utc;
 use libwifi::frame::{Beacon, Data, ProbeRequest, ProbeResponse, QosData, components};
-use radiotap::Radiotap;
 use std::collections::VecDeque;
 use std::fs::{File, create_dir_all};
 use uuid::Uuid;
@@ -515,7 +515,7 @@ fn channel_to_frequency(channel: u8) -> u16 {
     }
 }
 
-pub fn parsing_beacon(beacon: Beacon, header_radio: Radiotap, full_packet: &[u8]) -> bool {
+pub fn parsing_beacon(beacon: Beacon, header_radio: RadiotapHeader, full_packet: &[u8]) -> bool {
     if !lock_or_recover(&super::store::CAPTURE_CONFIG).access_points {
         return false;
     }
@@ -529,7 +529,7 @@ pub fn parsing_beacon(beacon: Beacon, header_radio: Radiotap, full_packet: &[u8]
         let freq = channel_to_frequency(ds_channel);
         (freq, ds_channel)
     } else {
-        let freq = header_radio.channel.map_or(0, |c| c.freq);
+        let freq = header_radio.channel_freq.unwrap_or(0);
         (freq, frequency_to_channel(freq))
     };
 
@@ -836,7 +836,7 @@ pub fn parsing_beacon(beacon: Beacon, header_radio: Radiotap, full_packet: &[u8]
     true
 }
 
-pub fn parsing_probe_response(probe: ProbeResponse, header_radio: Radiotap) -> bool {
+pub fn parsing_probe_response(probe: ProbeResponse, header_radio: RadiotapHeader) -> bool {
     if !lock_or_recover(&super::store::CAPTURE_CONFIG).access_points {
         return false;
     }
@@ -853,8 +853,8 @@ pub fn parsing_probe_response(probe: ProbeResponse, header_radio: Radiotap) -> b
     // Store in probe response dictionary
     let mut dict = lock_or_recover(&PROBE_RESS);
     let key = format!("{}:{}", ssid, msrc);
-    let signal_strength = header_radio.antenna_signal.map_or(0, |s| s.value);
-    let frequency = header_radio.channel.map_or(0, |c| c.freq);
+    let signal_strength = header_radio.antenna_signal.unwrap_or(0);
+    let frequency = header_radio.channel_freq.unwrap_or(0);
 
     if let Some(existing) = dict.get_mut(&key) {
         existing.packets += 1;
@@ -920,7 +920,7 @@ pub fn parsing_probe_response(probe: ProbeResponse, header_radio: Radiotap) -> b
     true
 }
 
-pub fn parsing_probe_request(probe: ProbeRequest, header_radio: Radiotap) -> bool {
+pub fn parsing_probe_request(probe: ProbeRequest, header_radio: RadiotapHeader) -> bool {
     if !lock_or_recover(&super::store::CAPTURE_CONFIG).clients {
         return false;
     }
@@ -928,8 +928,8 @@ pub fn parsing_probe_request(probe: ProbeRequest, header_radio: Radiotap) -> boo
     let client_mac = probe.header.address_2.to_long_string();
     let ssid = station_info.ssid.clone().unwrap_or("".to_string());
     let sequence_number = probe.header.sequence_control.sequence_number;
-    let frequency = header_radio.channel.map_or(0, |c| c.freq);
-    let signal_strength = header_radio.antenna_signal.map_or(0, |s| s.value);
+    let frequency = header_radio.channel_freq.unwrap_or(0);
+    let signal_strength = header_radio.antenna_signal.unwrap_or(0);
 
     // Extract detailed information
     let (supported_rates, extended_rates) = extract_supported_rates(&station_info);
@@ -985,7 +985,7 @@ pub fn parsing_probe_request(probe: ProbeRequest, header_radio: Radiotap) -> boo
 
 pub fn parsing_data(
     data: Data,
-    header_radio: Radiotap,
+    header_radio: RadiotapHeader,
     raw_frame: &[u8],
     full_packet: &[u8],
 ) -> bool {
@@ -1031,8 +1031,8 @@ pub fn parsing_data(
             return true;
         }
 
-        let signal_strength = header_radio.antenna_signal.map_or(0, |s| s.value);
-        let frequency = header_radio.channel.map_or(0, |c| c.freq);
+        let signal_strength = header_radio.antenna_signal.unwrap_or(0);
+        let frequency = header_radio.channel_freq.unwrap_or(0);
         let packet_bytes = full_packet.len() as u64;
         let now = Utc::now().to_rfc3339();
 
@@ -1135,7 +1135,7 @@ pub fn parsing_data(
 
 pub fn parsing_qos_data(
     data: QosData,
-    header_radio: Radiotap,
+    header_radio: RadiotapHeader,
     raw_frame: &[u8],
     full_packet: &[u8],
 ) -> bool {
@@ -1176,8 +1176,8 @@ pub fn parsing_qos_data(
             return true;
         }
 
-        let signal_strength = header_radio.antenna_signal.map_or(0, |s| s.value);
-        let frequency = header_radio.channel.map_or(0, |c| c.freq);
+        let signal_strength = header_radio.antenna_signal.unwrap_or(0);
+        let frequency = header_radio.channel_freq.unwrap_or(0);
         let packet_bytes = full_packet.len() as u64;
         let now = Utc::now().to_rfc3339();
 
@@ -1496,7 +1496,7 @@ fn create_handshake_pcap(handshake: &Handshake) -> Result<(), std::io::Error> {
 // Process EAPOL/handshake data frames
 pub fn parsing_eapol(
     data: &[u8],
-    radiotap: &Radiotap,
+    radiotap: &RadiotapHeader,
     client_mac: &str,
     ap_mac: &str,
     full_packet: &[u8],
@@ -1549,8 +1549,8 @@ pub fn parsing_eapol(
                 .map(|s| s.ssid.clone())
                 .unwrap_or_else(|| "Unknown".to_string()),
             radiotap
-                .channel
-                .map(|c| crate::beacon::frequency_to_channel(c.freq))
+                .channel_freq
+                .map(crate::beacon::frequency_to_channel)
                 .unwrap_or(0),
         )
     };
@@ -1707,7 +1707,7 @@ pub fn parsing_eapol(
 // Parse Authentication frames and add to active handshakes
 pub fn parsing_authentication(
     auth: libwifi::frame::Authentication,
-    _radiotap: Radiotap,
+    _radiotap: RadiotapHeader,
     full_packet: &[u8],
 ) -> bool {
     let client_mac = auth.header.address_2.to_long_string();
@@ -1751,7 +1751,7 @@ pub fn parsing_authentication(
 // Parse Association Request frames
 pub fn parsing_assoc_request(
     assoc: libwifi::frame::AssociationRequest,
-    _radiotap: Radiotap,
+    _radiotap: RadiotapHeader,
     full_packet: &[u8],
 ) -> bool {
     if !lock_or_recover(&super::store::CAPTURE_CONFIG).clients {
@@ -1798,7 +1798,7 @@ pub fn parsing_assoc_request(
 // Parse Association Response frames
 pub fn parsing_assoc_response(
     assoc: libwifi::frame::AssociationResponse,
-    _radiotap: Radiotap,
+    _radiotap: RadiotapHeader,
     full_packet: &[u8],
 ) -> bool {
     if !lock_or_recover(&super::store::CAPTURE_CONFIG).access_points {
@@ -1866,7 +1866,7 @@ pub fn parsing_assoc_response(
 // Parse Deauthentication frames (moved from inline sniffer.rs for consistency)
 pub fn parsing_deauthentication(
     deauth: libwifi::frame::Deauthentication,
-    _radiotap: Radiotap,
+    _radiotap: RadiotapHeader,
 ) -> bool {
     let source = deauth.header.address_2.to_long_string();
     let target = deauth.header.address_1.to_long_string();
@@ -1882,7 +1882,7 @@ pub fn parsing_deauthentication(
 // Parse Reassociation Request frames (roaming tracking)
 pub fn parsing_reassoc_request(
     assoc: libwifi::frame::ReassociationRequest,
-    _radiotap: Radiotap,
+    _radiotap: RadiotapHeader,
     full_packet: &[u8],
 ) -> bool {
     let client_mac = assoc.header.address_2.to_long_string();
@@ -1928,7 +1928,7 @@ pub fn parsing_reassoc_request(
 // Parse Reassociation Response frames (roaming tracking)
 pub fn parsing_reassoc_response(
     assoc: libwifi::frame::ReassociationResponse,
-    _radiotap: Radiotap,
+    _radiotap: RadiotapHeader,
     full_packet: &[u8],
 ) -> bool {
     let ap_mac = assoc.header.address_2.to_long_string();
@@ -2044,8 +2044,8 @@ pub fn increment_data_counters(bssid: &str) {
 // Helpers for NullData/QosNull/Deauth client tracking
 // ---------------------------------------------------------------------------
 
-fn radiotap_signal(radiotap: &Radiotap) -> i8 {
-    radiotap.antenna_signal.map(|s| s.value).unwrap_or(-100)
+fn radiotap_signal(radiotap: &RadiotapHeader) -> i8 {
+    radiotap.antenna_signal.unwrap_or(-100)
 }
 
 /// Update last_seen + signal for an existing connected client. Does NOT create new entries.
@@ -2090,7 +2090,7 @@ pub fn remove_connected_client(bssid: &str, client_mac: &str) {
     }
 }
 
-pub fn parsing_null_data(null: libwifi::frame::NullData, radiotap: Radiotap) -> bool {
+pub fn parsing_null_data(null: libwifi::frame::NullData, radiotap: RadiotapHeader) -> bool {
     let flags_byte: u8 = null.header.frame_control.flags;
     let tods = (flags_byte & 0x01) != 0;
     let fromds = (flags_byte & 0x02) != 0;
@@ -2121,7 +2121,7 @@ pub fn parsing_null_data(null: libwifi::frame::NullData, radiotap: Radiotap) -> 
     true
 }
 
-pub fn parsing_qos_null(qos_null: libwifi::frame::QosNull, radiotap: Radiotap) -> bool {
+pub fn parsing_qos_null(qos_null: libwifi::frame::QosNull, radiotap: RadiotapHeader) -> bool {
     let flags_byte: u8 = qos_null.header.frame_control.flags;
     let tods = (flags_byte & 0x01) != 0;
     let fromds = (flags_byte & 0x02) != 0;
@@ -2274,7 +2274,7 @@ mod tests {
 
     /// Drive a built capture through the exact parse path the sniffer uses and
     /// return the parsed beacon + radiotap so tests can call `parsing_beacon`.
-    fn parse_beacon_capture(packet: &[u8]) -> (Beacon, Radiotap) {
+    fn parse_beacon_capture(packet: &[u8]) -> (Beacon, RadiotapHeader) {
         match parse_capture_frame(packet).expect("capture parses") {
             (rt, Frame::Beacon(b), _) => (b, rt),
             (_, other, _) => panic!("expected a beacon, got {other:?}"),

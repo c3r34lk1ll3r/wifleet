@@ -25,7 +25,7 @@ and unpinned reliance on external attack binaries.
 
 ## 2. RF capture pipeline — findings
 
-Signal path: `pnet` raw frames → `radiotap` header parse → `libwifi` 802.11
+Signal path: `pnet` raw frames → in-repo bounds-safe `beacon::radiotap` extractor → `libwifi` 802.11
 parse → per-frame-type handlers in `beacon::parser`. Channel is taken from the
 beacon **DS Parameter Set** with radiotap frequency as fallback (correct: it
 survives off-channel capture).
@@ -34,7 +34,7 @@ survives off-channel capture).
 |---|---|---|---|
 | RF-1 | No 6 GHz / WiFi 6E in `frequency_to_channel`/`channel_to_frequency` (5955–7115 MHz absent). | High (modern coverage) | **Open** — documented by test `six_ghz_frequencies_are_not_yet_supported`. |
 | RF-2 | `parsing_beacon` stored a **missing antenna-signal as 0 dBm** (reads as max strength) instead of the `-100` "unknown/weak" sentinel used elsewhere. | Medium (data quality) | **Fixed** this session; regression test added. |
-| RF-3 | `radiotap` 1.3.0 **panics (OOB slice, `lib.rs:187`)** on a malformed header (present-bitmap extension / vendor-namespace path) — reachable from the live sniffer thread ⇒ a crafted frame can stop capture (DoS). | High (robustness/DoS) | **Mitigated** — panic contained at the parse boundary via `catch_unwind`; safe only under `panic=unwind` (the shipped default). Two crashers frozen as regression tests. **Root cause still open:** the dependency should not panic (fragile under `panic=abort`; blocks deep fuzzing). |
+| RF-3 | `radiotap` 1.3.0 **panics (OOB slice, `lib.rs:187`)** on a malformed header (present-bitmap extension / vendor-namespace path) — reachable from the live sniffer thread ⇒ a crafted frame can stop capture (DoS). | High (robustness/DoS) | **Fixed (root cause)** — the crate is dropped from the hot path and replaced by an in-repo bounds-safe extractor `beacon::radiotap` that reads only the two fields the agent uses (channel freq = present bit 3, dBm signal = bit 5) and **cannot panic** on any input (checked slicing; proven by 50k-iter random + arbitrary-prefix tests). The crate is kept only as a dev-dependency for a differential oracle (`matches_radiotap_crate_on_valid_headers`). `catch_unwind` around `libwifi` is retained as defence in depth. Safe under `panic=abort`; deep fuzzing no longer aborts. Two crashers frozen as regression tests. |
 | RF-4 | `libwifi` 0.4.6 silently **drops short trailing IEs** (its IE loop stops when ≤4 body bytes remain), so a genuinely short beacon can lose its DS Parameter Set / channel. | Medium | **Open** — documented in `test_frames.rs`; needs a real-capture check + upstream/fork follow-up. |
 | RF-5 | Remaining `antenna_signal.map_or(0, …)` sites (probe-response, data, QoS-data, auth handlers) still use the 0-dBm sentinel. | Low–Medium | **Open** — sweep to route all through `radiotap_signal`. |
 | RF-6 | Channel accepted as `1..=165` with no regulatory-domain awareness; hop list includes DFS channels unconditionally (fine for passive listen; a concern only if actively transmitting on DFS without CAC). | Medium | **Open**. |
@@ -117,12 +117,12 @@ Status: `[x]` done · `[~]` partial/in-progress · `[ ]` todo.
   the radiotap panic (see RF-3 note) within ~7k executions
 - [x] Always-on, no-nightly randomized smoke test in CI (`never_panics_on_*`)
 - [x] Regression entries for both crashers found (smoke test + `cargo fuzz`), asserted contained under panic=unwind
-- [ ] **Blocker for deep fuzzing:** make `radiotap` bounds-safe so it returns
-  `Err` instead of panicking (fork/patch or a minimal safe extractor). Until
-  then `cargo fuzz` aborts on the first radiotap panic and can't explore deeper —
-  libFuzzer's panic hook aborts *before* `catch_unwind` runs, so the production
-  `catch_unwind` mitigation is invisible to (and unusable by) the fuzzer.
-- [ ] Add a time-boxed `cargo fuzz` step to CI (after the blocker is cleared)
+- [x] **Deep-fuzzing blocker cleared (RF-3):** `radiotap` replaced by the in-repo
+  bounds-safe `beacon::radiotap` extractor, which cannot panic. `parse_capture_frame`
+  is now panic-free end to end (radiotap safe by construction; `libwifi` is nom/Err-only),
+  so libFuzzer no longer aborts on the first radiotap panic and can explore the whole input space.
+- [ ] Run a deep `cargo fuzz` campaign now the blocker is cleared, and add a
+  time-boxed `cargo fuzz` step to CI
 - [ ] Second target: EAPOL extractors (`is_eapol_packet`, `extract_anonce/pmkid`, …) — expose a `pub` wrapper first
 
 ### 4.4 Channel control & regulatory

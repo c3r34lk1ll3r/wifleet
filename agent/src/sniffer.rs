@@ -1,7 +1,7 @@
 use crate::beacon;
+use crate::beacon::RadiotapHeader;
 use libwifi::frame::Frame;
 use pnet::datalink::{self, Channel::Ethernet};
-use radiotap::Radiotap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -62,23 +62,22 @@ pub fn run_sniffer(interface_name: String, stop_flag: Arc<AtomicBool>) {
 /// This is the boundary that ingests adversary-controlled bytes off the air, so
 /// it must never panic. It is intentionally free of global-state side effects,
 /// which is what makes it unit-testable and fuzzable (see `fuzz/`).
-pub fn parse_capture_frame(packet: &[u8]) -> Option<(Radiotap, Frame, usize)> {
+pub fn parse_capture_frame(packet: &[u8]) -> Option<(RadiotapHeader, Frame, usize)> {
     if packet.len() < 36 {
         return None;
     }
-    // The radiotap crate (1.3.0) can *panic* on a malformed header — e.g. an
-    // out-of-bounds slice when the present bitmap's extension bit is set but no
-    // further present word fits — instead of returning Err. Because this parser
-    // runs on the live capture thread, a single crafted frame off the air would
-    // otherwise unwind the sniffer and stop capture. libwifi is nom-based and
-    // should only return Err, but we contain it here too for defence in depth.
-    // Any panic is treated as an unparseable frame (dropped).
+    // [RF-3] Radiotap is parsed by our own bounds-safe extractor
+    // (`beacon::radiotap`), which cannot panic on any input — a crafted header
+    // off the air can no longer unwind the capture thread (and no longer aborts
+    // the fuzzer before it can explore). `libwifi` is nom-based and should only
+    // return Err, but we still contain it in `catch_unwind` for defence in depth;
+    // any panic is treated as an unparseable frame (dropped).
+    let radiotap = beacon::radiotap::parse(packet)?;
+    let radiotap_len = radiotap.length;
+    if radiotap_len >= packet.len() {
+        return None;
+    }
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let radiotap = Radiotap::from_bytes(packet).ok()?;
-        let radiotap_len = u16::from_le_bytes([packet[2], packet[3]]) as usize;
-        if radiotap_len >= packet.len() {
-            return None;
-        }
         let frame = libwifi::parse_frame(&packet[radiotap_len..], false).ok()?;
         Some((radiotap, frame, radiotap_len))
     }))
@@ -189,7 +188,7 @@ mod tests {
         let (radiotap, frame, rt_len) =
             parse_capture_frame(&pkt).expect("valid beacon capture parses");
         assert_eq!(rt_len, rt.len());
-        assert_eq!(radiotap.antenna_signal.map(|s| s.value), Some(-55));
+        assert_eq!(radiotap.antenna_signal, Some(-55));
         assert!(matches!(frame, Frame::Beacon(_)));
     }
 
@@ -219,6 +218,18 @@ mod tests {
             237, 114, 252, 147, 174, 107, 221, 208, 225, 156, 175, 80,
         ];
         assert!(parse_capture_frame(&crash).is_none());
+        // Also process it through the full ingest path — must not panic.
+        ingest_packet(&crash);
+
+        // Second crasher, found by `cargo fuzz` (present-bitmap vendor-namespace
+        // path drives radiotap's field walk out of bounds). Contained the same
+        // way under panic=unwind (the shipped binary's setting).
+        let crash2 = [
+            0, 255, 15, 0, 0, 0, 0, 95, 0, 0, 0, 0, 49, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 200, 0, 0, 95,
+        ];
+        assert!(parse_capture_frame(&crash2).is_none());
+        ingest_packet(&crash2);
     }
 
     #[test]
