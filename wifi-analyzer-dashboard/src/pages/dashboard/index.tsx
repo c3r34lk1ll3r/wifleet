@@ -15,6 +15,7 @@ import {
   Table,
   Divider,
   Select,
+  Tooltip,
 } from "antd";
 import {
   WifiOutlined,
@@ -65,6 +66,7 @@ import { Handshake } from "../../types/handshake";
 import { getSignalColor, formatDuration } from "../../utils/formatters";
 import { RelativeTime } from "../../components/RelativeTime";
 import { GenerateReportModal } from "../reports/GenerateReportModal";
+import { SetupCard } from "./SetupCard";
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -264,6 +266,8 @@ export const DashboardPage: React.FC = () => {
   // ── Derived values ────────────────────────────────────────────────────────
 
   const enabledDevices = useMemo(() => allDevices.filter(d => d.enabled), [allDevices]);
+  // Only after the first device load has finished, so the setup card doesn't flash.
+  const noDevices = !devicesLoading && allDevices.length === 0;
 
   const selectedDeviceInfo = selectedControlDeviceId != null
     ? (deviceInfos[selectedControlDeviceId] ?? null)
@@ -451,13 +455,16 @@ export const DashboardPage: React.FC = () => {
               </Paragraph>
             </div>
             <Space wrap>
-              <Button
-                type="primary"
-                icon={<FileTextOutlined />}
-                onClick={() => setReportModalOpen(true)}
-              >
-                Generate Report
-              </Button>
+              <Tooltip title={noDevices ? "Add a capture device first" : ""}>
+                <Button
+                  type="primary"
+                  icon={<FileTextOutlined />}
+                  onClick={() => setReportModalOpen(true)}
+                  disabled={noDevices}
+                >
+                  Generate Report
+                </Button>
+              </Tooltip>
               <Button
                 icon={<ReloadOutlined />}
                 onClick={() => { loadDevice(); loadStats(); }}
@@ -491,6 +498,11 @@ export const DashboardPage: React.FC = () => {
           )}
         </Card>
 
+        {/* [U5] No devices yet → one setup card instead of empty tiles/cards. */}
+        {noDevices ? (
+          <SetupCard />
+        ) : (
+        <>
         {/* ── Network Statistics ───────────────────────────────────────────── */}
         {/* Counts are aggregated across ALL enabled devices via fan-out endpoints */}
         <div>
@@ -909,6 +921,8 @@ export const DashboardPage: React.FC = () => {
             </Card>
           </Col>
         </Row>
+        </>
+        )}
 
       </Space>
 
