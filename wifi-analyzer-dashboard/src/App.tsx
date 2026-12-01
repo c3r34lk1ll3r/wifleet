@@ -1,12 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Refine, Authenticated } from "@refinedev/core";
 import { RefineKbar, RefineKbarProvider } from "@refinedev/kbar";
-import {
-  useNotificationProvider,
-  ThemedLayout,
-  ThemedTitle,
-  ErrorComponent,
-} from "@refinedev/antd";
 import routerBindings, {
   CatchAllNavigate,
   NavigateToResource,
@@ -18,12 +12,15 @@ import { App as AntdApp, ConfigProvider, Spin } from "antd";
 // [C11] Semantic icons: KeyOutlined for handshakes, CompassOutlined for rogue AP
 import { DashboardOutlined, SettingOutlined, WifiOutlined, RadarChartOutlined, ThunderboltOutlined, UserOutlined, ApiOutlined, WarningOutlined, EyeOutlined, SafetyCertificateOutlined, KeyOutlined, CompassOutlined, BarChartOutlined, FileTextOutlined } from "@ant-design/icons";
 
-import "@refinedev/antd/dist/reset.css";
+import "antd/dist/reset.css";
 
 import { authProvider } from "./services/authProvider";
 import { WebSocketProvider } from "./contexts/WebSocketContext";
 import { KbarActions } from "./components/KbarActions";
 import { AppHeader } from "./components/AppHeader";
+import { AppLayout } from "./components/layout/AppLayout";
+import { NotFound } from "./components/layout/NotFound";
+import { useNotificationProvider } from "./providers/notificationProvider";
 
 // Route-level code splitting — each page becomes its own chunk fetched on
 // navigation. Trims the main bundle from ~3 MB down to a small core.
@@ -208,20 +205,11 @@ function App() {
                     >
                       <WebSocketProvider>
                         <KbarActions />
-                        <ThemedLayout
-                          Header={AppHeader}
-                          Title={({ collapsed }) => (
-                            <ThemedTitle
-                              collapsed={collapsed}
-                              text="WiFleet"
-                              icon={<WifiOutlined style={{ color: "#1890ff" }} />}
-                            />
-                          )}
-                        >
+                        <AppLayout Header={AppHeader}>
                           <Suspense fallback={<PageFallback />}>
                             <Outlet />
                           </Suspense>
-                        </ThemedLayout>
+                        </AppLayout>
                       </WebSocketProvider>
                     </Authenticated>
                   }
@@ -242,6 +230,9 @@ function App() {
                   <Route path="/rogue-ap" element={<RogueAPPage />} />
                   <Route path="/reports" element={<ReportsPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
+                  {/* Unknown paths render inside the shell; unauthenticated users
+                      are sent to /login by the guard above. */}
+                  <Route path="*" element={<NotFound />} />
                 </Route>
 
                 <Route
@@ -253,26 +244,6 @@ function App() {
                 >
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/signup" element={<SignupPage />} />
-                </Route>
-
-                <Route
-                  element={
-                    <Authenticated key="catch-all">
-                      <ThemedLayout
-                        Title={({ collapsed }) => (
-                          <ThemedTitle
-                            collapsed={collapsed}
-                            text="WiFleet"
-                            icon={<WifiOutlined style={{ color: "#1890ff" }} />}
-                          />
-                        )}
-                      >
-                        <Outlet />
-                      </ThemedLayout>
-                    </Authenticated>
-                  }
-                >
-                  <Route path="*" element={<ErrorComponent />} />
                 </Route>
               </Routes>
               </Suspense>

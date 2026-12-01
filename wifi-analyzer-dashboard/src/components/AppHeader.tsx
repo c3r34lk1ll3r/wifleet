@@ -8,6 +8,7 @@ import {
   BellOutlined,
   SignalFilled,
   LoadingOutlined,
+  MenuOutlined,
 } from "@ant-design/icons";
 import { AuthUser } from "../services/authProvider";
 import { fetchDeviceInfoById, getHoppingStatus } from "../services/apiService";
@@ -17,6 +18,7 @@ import { DeviceInfo, HoppingStatus } from "../types/device";
 import { ActiveAttack } from "../types/attack";
 import { useWebSocket } from "../contexts/WebSocketContext";
 import { NotificationCenter } from "./NotificationCenter";
+import { useAppLayout } from "./layout/AppLayout";
 
 const { Text } = Typography;
 
@@ -127,6 +129,7 @@ export const AppHeader: React.FC = () => {
   const { data: user } = useGetIdentity<AuthUser>();
   const navigate = useNavigate();
   const { unreadCount, markAllNotificationsRead } = useWebSocket();
+  const { isMobile, setMobileSiderOpen } = useAppLayout();
   const [devices, setDevices] = useState<DevicePublic[]>([]);
   const [statusById, setStatusById] = useState<Record<number, DeviceStatus>>({});
   const [activeAttacks, setActiveAttacks] = useState<ActiveAttack[]>([]);
@@ -184,6 +187,18 @@ export const AppHeader: React.FC = () => {
         flexWrap: "wrap",
       }}
     >
+      {/* Mobile: open the navigation drawer (the sider is hidden below lg). */}
+      {isMobile && (
+        <button
+          type="button"
+          aria-label="Open navigation menu"
+          onClick={() => setMobileSiderOpen(true)}
+          style={{ ...headerButtonReset, color: "#fff", fontSize: 18, display: "flex" }}
+        >
+          <MenuOutlined />
+        </button>
+      )}
+
       {/* Left: per-device pills */}
       <div
         style={{

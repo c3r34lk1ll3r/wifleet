@@ -46,7 +46,7 @@ This is a **WiFi penetration testing dashboard** with two distinct runtime envir
 - The DB file `server/wifi_analyzer.db` is created automatically on first run.
 
 ### Frontend (`src/`)
-Built on **Refine** framework (data-intensive admin panel framework) with **Ant Design** components.
+Built on **Refine** core (auth lifecycle, router bindings, resources → `useMenu()`, kbar) with **Ant Design 6** components. The app shell is in-house: `src/components/layout/AppLayout.tsx` (sider/drawer/content, `useAppLayout()` for the header's mobile menu button), `NotFound.tsx`, and `src/providers/notificationProvider.ts`. Do **not** reintroduce `@refinedev/antd`: it pins antd 5 + `@ant-design/pro-layout`, which put a second antd version in the bundle. `@ant-design/icons` is a direct dependency (v6).
 
 **Data flow architecture**: The frontend does NOT store WiFi data itself. All WiFi calls go to the Express backend's multi-device proxy (`/api/proxy/*`), which resolves `device_id` and forwards to the right agent (read endpoints fan out across all enabled devices when no `device_id` is given). Devices (name, API URL, optional API key) are stored per-user in the backend DB.
 

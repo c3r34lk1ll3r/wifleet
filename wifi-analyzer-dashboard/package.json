@@ -18,7 +18,7 @@
   "license": "GPL-3.0-only",
   "type": "module",
   "dependencies": {
-    "@refinedev/antd": "^6.0.3",
+    "@ant-design/icons": "^6.3.4",
     "@refinedev/cli": "^2.16.50",
     "@refinedev/core": "^5.0.8",
     "@refinedev/kbar": "^2.0.1",

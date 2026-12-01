@@ -65,11 +65,38 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 
 ## Phase 0 — Foundations (unblocks everything else)
 
-- [ ] **F1 — Single antd version (M).** Replace `ThemedLayout` / `ThemedTitle` / `ErrorComponent` /
+- [x] **F1 — Single antd version (M).** Replace `ThemedLayout` / `ThemedTitle` / `ErrorComponent` /
   `useNotificationProvider` from `@refinedev/antd` with a small in-house `AppLayout` (antd 6
   `Layout` + `Menu` fed by Refine's `useMenu()`), then remove `@refinedev/antd`. This drops
   antd 5 and pro-layout from the bundle and fixes the Menu deprecation.
   *Verify:* `npm ls antd` shows only 6.x, and no `[antd: compatible]` warning appears.
+  **Done (2026-12-01):**
+  - `src/components/layout/AppLayout.tsx` provides `AppLayout`, `AppTitle` and `useAppLayout()`.
+    It has the same behaviour as ThemedLayout: a collapsible sider on ≥ lg with a drawer below,
+    and the Logout item with the unsaved-changes guard. The menu is built with antd 6 `items`
+    from Refine's `useMenu()`.
+  - New: the collapsed state persists (`wifleet.sider.collapsed`), and on mobile a menu button in
+    the header replaces Refine's floating drawer button, which used to overlap page content.
+  - `layout/NotFound.tsx`: 404s now render inside the authenticated shell. The separate
+    catch-all branch rendered without `WebSocketProvider`, so it couldn't show `AppHeader`.
+  - `providers/notificationProvider.ts` uses antd 6 `App.useApp()`. The old provider resolved
+    antd 5's App context and fell back to antd 5's static API.
+  - Reset CSS now comes from `antd/dist/reset.css`. `index.css` mobile padding rule fixed: it
+    targeted `.ant-layout-content > div`, which was the layout wrapper, so it never matched a
+    page. It now targets `.app-content > div`.
+  - Removed `@refinedev/antd`. `@ant-design/icons` turned out to be an *undeclared* transitive
+    dependency (the app was on icons **5.6.1** via antd 5, alongside a nested icons 6.1.0 under
+    antd 6). It is now a direct dependency, `^6.1.0` → 6.3.4, deduped with antd.
+  - **Results:** `npm ls antd` shows only 6.2.0, and pro-layout is gone. JS bundle 3.15 MB → 2.53
+    MB (gzip 963 → 757 KB, −21%); `vendor-refine` 687 → 265 KB. Dev mode across all 14 routes +
+    404: **zero** `[antd:` warnings. The production build served by Express works (no chunk
+    init-order errors). Checked: menu selection and open group, collapse persisting over a
+    reload, 404, Ctrl+K palette, mobile drawer open → navigate closes it, logout from the drawer,
+    `useLogin` error notification.
+  - *Seen, left unchanged:* the login error notification shows the error name ("LoginError") as
+    its body and repeats the inline Alert. The old provider did exactly the same, so it is kept
+    for parity. Suggest making `authProvider` error names human-readable, or dropping the toast
+    for auth errors.
 - [ ] **F2 — Theme and design tokens (M).** Add `src/theme/`: a `ConfigProvider` theme (brand
   colour, radius, font) and semantic helpers: `statusColor('online'|'offline'|'hopping')`,
   `severityColor()`, `securityColor()`, `signalColor(dbm)`. Make the header and sider one colour
@@ -96,7 +123,9 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     dispatching `window` events. Invalidations are coalesced, at most one per 2 s per key.
   - *Agent follow-up:* add a `GET /api/stats` counts endpoint, with proxy fan-out and
     `_device_id` tagging, so the Dashboard stops downloading full lists to count them.
-- [ ] **F6 — `PageContainer` / `PageHeader` components (S).** Title, subtitle, device-scope slot,
+- [ ] **F6 — `PageContainer` / `PageHeader` components (S).** *(Found during F1: at 390px the
+  Offensive Tools header row — device select + Refresh — doesn't wrap and overflows by ~80px.
+  A shared PageHeader with `flex-wrap` fixes it everywhere.)* Title, subtitle, device-scope slot,
   action slot and responsive padding. Every page uses them, which replaces the copy-pasted header
   block and the `index.css` `!important` hacks.
 
@@ -263,3 +292,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   except the contrast check. `tsc --noEmit` clean, `npm run build` OK, `npm test` 15/15.
   Checked in the browser on a fresh DB, with an unreachable device and with a mock agent on
   `127.0.0.1:8080`. Committed one item per commit (`7bbdddd`..`3561554`).
+- **2026-12-01 — F1.** `@refinedev/antd` replaced by an in-house antd 6 shell; a single antd
+  version; bundle −21% gzip; zero dev-mode antd warnings. `tsc` clean, build OK, `npm test` 15/15.

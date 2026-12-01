@@ -1,6 +1,18 @@
 /* Global responsive tweaks for the WiFleet dashboard.
    Imported once from main.tsx. */
 
+/* App shell content area (components/layout/AppLayout.tsx). Same spacing as
+   Refine's ThemedLayout had: 24px, 12px below the sm breakpoint. */
+.app-content {
+  min-height: 360px;
+  padding: 24px;
+}
+@media (max-width: 575.98px) {
+  .app-content {
+    padding: 12px;
+  }
+}
+
 /* ── Mobile (< 576px) ───────────────────────────────────────────────── */
 @media (max-width: 575.98px) {
   h1.ant-typography,
@@ -24,9 +36,11 @@
     line-height: 1.4 !important;
   }
 
-  /* Pages use padding:24 on their root div — reclaim horizontal space. */
-  .ant-layout-content > div[style*="padding: 24"],
-  .ant-layout-content > div[style*="padding:24"] {
+  /* Pages use padding:24 on their root div — reclaim horizontal space.
+     (Before F1 this targeted .ant-layout-content's direct child, which was the
+     layout wrapper, so it never matched a page.) */
+  .app-content > div[style*="padding: 24"],
+  .app-content > div[style*="padding:24"] {
     padding: 12px !important;
   }
 
