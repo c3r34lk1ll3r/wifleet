@@ -20,7 +20,7 @@ and unpinned reliance on external attack binaries.
 | Security posture | B+ | Bind-aware auth, constant-time compare, CSPRNG key, single-use WS tickets, injection-safe `Command` usage. |
 | Code quality / lints | B+ | `cargo fmt --check` + `clippy -D warnings` enforced in CI. |
 | Test coverage | D → **C** | RF parse path was untested; harness + fuzzer added this session. Still no HW-in-loop or dashboard frontend tests. |
-| Robustness / persistence | C | In-memory-only capture state; external-tool coupling; **live-capture panic-DoS fixed this session.** |
+| Robustness / persistence | C | In-memory-only capture state; external-tool coupling; **live-capture panic-DoS fixed (RF-3) and unbounded-store flood-DoS fixed (RF-A1) this session.** |
 | Docs | B | Security model, per-subproject CLAUDE.md, roadmaps present. |
 
 ## 2. RF capture pipeline — findings
@@ -34,10 +34,12 @@ survives off-channel capture).
 |---|---|---|---|
 | RF-1 | No 6 GHz / WiFi 6E in `frequency_to_channel`/`channel_to_frequency` (5955–7115 MHz absent). | High (modern coverage) | **Open** — documented by test `six_ghz_frequencies_are_not_yet_supported`. |
 | RF-2 | `parsing_beacon` stored a **missing antenna-signal as 0 dBm** (reads as max strength) instead of the `-100` "unknown/weak" sentinel used elsewhere. | Medium (data quality) | **Fixed** this session; regression test added. |
-| RF-3 | `radiotap` 1.3.0 **panics (OOB slice)** on a malformed header with the present-bitmap extension bit set — reachable from the live sniffer thread ⇒ a crafted frame can stop capture (DoS). | High (robustness/DoS) | **Fixed** this session (panic contained at the parse boundary); regression test + fuzzer added. |
+| RF-3 | `radiotap` 1.3.0 **panics (OOB slice, `lib.rs:187`)** on a malformed header (present-bitmap extension / vendor-namespace path) — reachable from the live sniffer thread ⇒ a crafted frame can stop capture (DoS). | High (robustness/DoS) | **Mitigated** — panic contained at the parse boundary via `catch_unwind`; safe only under `panic=unwind` (the shipped default). Two crashers frozen as regression tests. **Root cause still open:** the dependency should not panic (fragile under `panic=abort`; blocks deep fuzzing). |
 | RF-4 | `libwifi` 0.4.6 silently **drops short trailing IEs** (its IE loop stops when ≤4 body bytes remain), so a genuinely short beacon can lose its DS Parameter Set / channel. | Medium | **Open** — documented in `test_frames.rs`; needs a real-capture check + upstream/fork follow-up. |
 | RF-5 | Remaining `antenna_signal.map_or(0, …)` sites (probe-response, data, QoS-data, auth handlers) still use the 0-dBm sentinel. | Low–Medium | **Open** — sweep to route all through `radiotap_signal`. |
 | RF-6 | Channel accepted as `1..=165` with no regulatory-domain awareness; hop list includes DFS channels unconditionally (fine for passive listen; a concern only if actively transmitting on DFS without CAC). | Medium | **Open**. |
+| RF-A1 | In-memory stores `STATIONS`, `PROBE_RESS`, `PROBE_REQUESTS` were inserted with **no cap/eviction**; their keys (`BSSID:SSID`, `client_MAC:SSID`) are attacker-controlled off the air, so a beacon/probe flood with randomised MACs/SSIDs (e.g. `mdk4`) grows them unbounded ⇒ memory-exhaustion DoS of the **root** agent. | Medium (robustness/DoS) | **Fixed** — `beacon::store::evict_oldest_if_full()` + per-store caps (`MAX_STATIONS=2048`, `MAX_PROBE_REQUESTS`/`MAX_PROBE_RESPONSES=4096`): a new key at capacity evicts the least-recently-seen entry. Unit tests added (commit `2d9992b`). Found by the 2026-12-01 RF-parsing-path audit. |
+| RF-A2 | Loud-mode karma appends every newly-probed SSID (RF-sourced) to the list file + an in-memory `known_ssids` set, **unbounded**, each triggering a full `KARMA_RELOAD_SSIDS` (O(n²)) — `web/hostapd_ctrl.rs`. | Low (only during an active loud-mode karma op; newline injection not possible — single control-socket line) | **Open** — cap `known_ssids`/list length if it bites in practice. |
 
 ## 3. What was built this session
 
@@ -98,6 +100,7 @@ Status: `[x]` done · `[~]` partial/in-progress · `[ ]` todo.
 - [x] Missing RSSI is not stored as 0 dBm / max strength (RF-2)
 - [x] End-to-end beacon → store assertions (channel, signal) via built captures
 - [x] Malformed radiotap header does not panic the parser (RF-3)
+- [x] RF-driven stores are capped + evict oldest; a beacon/probe flood cannot exhaust memory (RF-A1)
 - [x] pcap-replay over the **real** ingest pipeline (`ingest_packet`): generated
   ground-truth captures asserted end-to-end, mixed junk/valid, + real-capture
   fixture drop-in (`agent/tests/fixtures/`)
@@ -106,14 +109,21 @@ Status: `[x]` done · `[~]` partial/in-progress · `[ ]` todo.
 - [ ] Bad-FCS frames are dropped, not counted as valid stations
 - [ ] Short-beacon DS-Parameter-Set loss (RF-4) reproduced on a real capture and addressed
 - [ ] Remaining `map_or(0, …)` RSSI sites routed through `radiotap_signal` (RF-5)
+- [ ] Loud-mode karma SSID list / `known_ssids` set bounded (RF-A2)
 
 ### 4.3 Fuzzing
 - [x] `cargo-fuzz` target over `parse_capture_frame` (the untrusted-bytes boundary)
+- [x] `cargo-fuzz` verified to build and run (0.13.2, ~3.4k exec/s); it reproduces
+  the radiotap panic (see RF-3 note) within ~7k executions
 - [x] Always-on, no-nightly randomized smoke test in CI (`never_panics_on_*`)
-- [x] Regression corpus entry for the radiotap OOB crash (RF-3)
-- [ ] Run `cargo fuzz` for a sustained session in CI (time-boxed) and store the corpus
+- [x] Regression entries for both crashers found (smoke test + `cargo fuzz`), asserted contained under panic=unwind
+- [ ] **Blocker for deep fuzzing:** make `radiotap` bounds-safe so it returns
+  `Err` instead of panicking (fork/patch or a minimal safe extractor). Until
+  then `cargo fuzz` aborts on the first radiotap panic and can't explore deeper —
+  libFuzzer's panic hook aborts *before* `catch_unwind` runs, so the production
+  `catch_unwind` mitigation is invisible to (and unusable by) the fuzzer.
+- [ ] Add a time-boxed `cargo fuzz` step to CI (after the blocker is cleared)
 - [ ] Second target: EAPOL extractors (`is_eapol_packet`, `extract_anonce/pmkid`, …) — expose a `pub` wrapper first
-- [ ] Consider suppressing/rate-limiting or forking `radiotap` so it returns `Err` instead of relying on `catch_unwind`
 
 ### 4.4 Channel control & regulatory
 - [ ] Fixed-channel set actually moves the radio (`iw dev … info`)
