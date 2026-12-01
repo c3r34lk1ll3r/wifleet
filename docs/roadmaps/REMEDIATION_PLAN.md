@@ -9,6 +9,24 @@ Status legend: ⬜ pending · 🟡 in progress · ✅ done · ⏭️ deferred / 
 
 ---
 
+## Security code review — 2026-12-01 (in progress)
+
+A fresh pass focused on areas the RF-centric `MATURITY_ASSESSMENT.md` doesn't
+cover: command/path-injection surface in the agent, and the dashboard backend.
+
+| # | Sev | Area | Finding | Status |
+|---|-----|------|---------|--------|
+| R1 | **C** | `agent/src/web/certs.rs` | Cert `name` joined onto `CERTS_DIR` with no validation → `..`/absolute escape; `delete_certs` → `remove_dir_all` (arbitrary dir delete as **root**), `generate_certs` → arbitrary file write, `get_cert_dir` → arbitrary path read. `upload_certs` was the only guarded one. | ✅ Fixed — shared `is_valid_cert_name()` applied to all four + unit tests (commit `c2ffd46`). |
+| R2 | m | `agent/src/web/common.rs` | `is_valid_interface_name()` allowed a leading `-`, so a name like `-o`/`--table` could be parsed as a *flag* by the `iw`/`ip`/`iptables` invocations (argument injection; authed only, no real iface starts with `-`). | ✅ Fixed — require first char alphanumeric + validator tests (commit `8dda450`). |
+
+**Reviewed and found sound (no action):**
+- **Dashboard proxy / auth** (`server/proxy.ts`, `index.ts`, `database.ts`): proxy mounted behind `authMiddleware`; device lookups are user-scoped (`getDevice` = `… WHERE id=? AND user_id=?`, prepared) — no IDOR; all SQL parameterized — no SQLi; path params `encodeURIComponent`'d; downloads streamed with a 512 MB cap + timeouts; sessions are Bearer tokens with **expiry enforced** (`findSession`) + hourly cleanup; auth endpoints **rate-limited** (5/15min/IP); CORS restricted to localhost origins.
+- **Agent command surface**: all 47 `Command::new` calls use fixed program names with arg vectors (no shell); `iptables` NAT rules validate both interface names; `is_valid_mac` is strict.
+
+**Still to review:** attack-subprocess lifecycle / orphan kill on stop (assessment flags unverified); `WORK_DIR` + ssid-list file writes under `/tmp/agent_mana`; `dhcp.rs`/`tcpdump` capture paths; device `api_url` validation at creation (SSRF scope); frontend input handling.
+
+---
+
 ## Phase 1 — Stop the bleeding
 
 | ID | Sev | Area | File:line | Finding | Fix summary | Status |
