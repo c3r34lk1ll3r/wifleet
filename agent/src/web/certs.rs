@@ -7,6 +7,25 @@ use tokio::process::Command;
 
 const CERTS_DIR: &str = "/tmp/agent_mana/certs";
 
+/// [R1] Validate a certificate-set name before it is used to build a path.
+///
+/// The name becomes a single directory component under `CERTS_DIR` via
+/// `PathBuf::join`. Without this guard a name like `..`, `../foo`, or an
+/// absolute path escapes `CERTS_DIR`, and because the agent runs as root the
+/// cert endpoints would read/create/delete arbitrary filesystem paths. Restrict
+/// to a single non-empty component of `[A-Za-z0-9._-]`, with no `..`.
+fn is_valid_cert_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name != ".."
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+        && !name.contains("..")
+        && !name.contains('/')
+        && !name.contains('\\')
+}
+
 #[derive(Serialize)]
 pub struct HostapdCertInfo {
     pub name: String,
@@ -145,6 +164,15 @@ pub async fn generate_certs(
     Json(payload): Json<GenerateCertsRequest>,
 ) -> Result<Json<GenericResponse>, StatusCode> {
     let name = payload.name.unwrap_or_else(|| "default".to_string());
+    // [R1] Reject path-traversal / absolute names before they reach join().
+    if !is_valid_cert_name(&name) {
+        return Ok(Json(GenericResponse {
+            success: false,
+            message:
+                "Invalid certificate name (use letters, digits, '.', '-', '_'; no '/' or '..')"
+                    .to_string(),
+        }));
+    }
     let cn = payload.cn.unwrap_or_else(|| "hostapd-karma".to_string());
     let country = payload.country.unwrap_or_else(|| "US".to_string());
     let org = payload.org.unwrap_or_else(|| "Karma AP".to_string());
@@ -308,6 +336,13 @@ pub async fn generate_certs(
 
 /// Delete a certificate set by name.
 pub async fn delete_certs(Path(name): Path<String>) -> Result<Json<GenericResponse>, StatusCode> {
+    // [R1] Reject path-traversal / absolute names before remove_dir_all().
+    if !is_valid_cert_name(&name) {
+        return Ok(Json(GenericResponse {
+            success: false,
+            message: "Invalid certificate name".to_string(),
+        }));
+    }
     let cert_dir = PathBuf::from(CERTS_DIR).join(&name);
 
     if !cert_dir.exists() {
@@ -341,11 +376,8 @@ pub async fn upload_certs(
     Json(payload): Json<UploadCertsRequest>,
 ) -> Result<Json<GenericResponse>, StatusCode> {
     let name = payload.name;
-    if name.is_empty()
-        || !name
-            .chars()
-            .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
-    {
+    // [R1] Shared validator (same guard as the other cert endpoints).
+    if !is_valid_cert_name(&name) {
         return Ok(Json(GenericResponse {
             success: false,
             message: "Invalid certificate name".to_string(),
@@ -421,6 +453,10 @@ pub async fn upload_certs(
 
 /// Get the path to a certificate set's directory. Returns None if it doesn't exist.
 pub fn get_cert_dir(name: &str) -> Option<PathBuf> {
+    // [R1] Never resolve a traversing/absolute name to a path.
+    if !is_valid_cert_name(name) {
+        return None;
+    }
     let dir = PathBuf::from(CERTS_DIR).join(name);
     if dir.exists() && dir.join("server.pem").exists() {
         Some(dir)
@@ -554,4 +590,42 @@ pub async fn write_eap_users_file(
     tokio::fs::write(path, content)
         .await
         .map_err(|e| format!("Failed to write EAP users file: {}", e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_valid_cert_name;
+
+    #[test]
+    fn accepts_reasonable_names() {
+        for ok in ["default", "corp-eap", "set_1", "my.certs", "AP01"] {
+            assert!(is_valid_cert_name(ok), "should accept {ok:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_traversal_and_absolute_and_empty() {
+        for bad in [
+            "",
+            "..",
+            "../foo",
+            "foo/..",
+            "a/b",
+            "/etc",
+            "/etc/passwd",
+            "..%2f..",
+            "foo\\bar",
+            "a..b",
+            "with space",
+            "tab\tname",
+        ] {
+            assert!(!is_valid_cert_name(bad), "should reject {bad:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_overlong_names() {
+        assert!(!is_valid_cert_name(&"a".repeat(65)));
+        assert!(is_valid_cert_name(&"a".repeat(64)));
+    }
 }
