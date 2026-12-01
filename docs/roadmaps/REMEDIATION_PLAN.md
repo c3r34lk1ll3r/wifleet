@@ -32,6 +32,34 @@ cover: command/path-injection surface in the agent, and the dashboard backend.
 
 **Review status:** the planned security queue is covered. Remaining depth passes if desired: RF parser robustness is already tracked in `MATURITY_ASSESSMENT.md` (RF-1..RF-6); broader code-*quality* (large files, duplicated handler boilerplate) is a separate `/simplify`-style pass.
 
+### RF parsing-path audit — 2026-12-01
+
+Focused audit of the one surface that ingests adversary-controlled bytes off the
+air: `sniffer.rs` → `beacon/parser.rs` → the in-memory stores, plus where parsed
+RF data (SSID/MAC) flows downstream. (IDs prefixed `RF-A` to avoid clashing with
+`MATURITY_ASSESSMENT.md`'s parser-robustness `RF-1..RF-6`.)
+
+**Parse boundary — reviewed sound (no action):** `parse_capture_frame` length-checks
+input, bounds-checks `radiotap_len`, and wraps both radiotap + libwifi parsing in
+`catch_unwind`; there is a `cargo fuzz` target + 2 regression crashers + a 20k
+pseudo-random smoke test. Every hand-rolled byte access in `parser.rs` is
+length-guarded (all IE helpers; EAPOL/PMKID/nonce extraction use `.get()`; the
+PMKID TLV loop is bounds-safe and terminates; `raw_frame[24..]`/`[26..]` guarded by
+`>32`/`>34`). No panic / OOB / overflow / infinite loop reachable.
+
+| # | Sev | Area | Finding | Status |
+|---|-----|------|---------|--------|
+| RF-A1 | m | `beacon/parser.rs` + `beacon/store.rs` | `STATIONS`, `PROBE_RESS`, `PROBE_REQUESTS` were `insert`ed with **no cap/eviction**. Keys (`BSSID:SSID`, `client_MAC:SSID`) are attacker-controlled off the air, so a beacon/probe flood with randomised MACs/SSIDs (e.g. `mdk4`) grows them without bound → memory-exhaustion DoS of the **root** agent. Mechanism confirmed by code; empirical OOM not run. | ✅ Fixed — `evict_oldest_if_full()` + per-store caps (`MAX_STATIONS=2048`, `MAX_PROBE_REQUESTS`/`MAX_PROBE_RESPONSES=4096`): a new key at capacity evicts the least-recently-seen entry. Unit tests added. |
+| RF-A2 | low | `web/hostapd_ctrl.rs` | Loud-mode karma appends every newly-probed SSID (RF-sourced) to the list file + an in-memory `known_ssids` set, unbounded, each triggering a full `KARMA_RELOAD_SSIDS` (O(n²)). Only during an active loud-mode karma op the operator runs. Newline injection not possible (single control-socket line). | ⏳ Logged — cap `known_ssids`/list length if this becomes a problem in practice. |
+
+**Also reviewed sound:** `ssid={}\n` in `mana/config.rs` and the beacon-flood file
+(`attacks.rs`) consume `payload.ssid` from the **authed request**, not RF-captured
+data — operator already controls that input (a cheap control-char guard on
+`payload.ssid` would be belt-and-suspenders, not an RF-path vuln). The
+`catch_unwind` covers the parse but not the store-update dispatch in
+`ingest_packet`; that path is panic-free today — wrapping the per-frame dispatch
+too would be sound defense-in-depth against future edits.
+
 ---
 
 ## Phase 1 — Stop the bleeding

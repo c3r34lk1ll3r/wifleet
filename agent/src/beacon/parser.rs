@@ -770,6 +770,7 @@ pub fn parsing_beacon(beacon: Beacon, header_radio: Radiotap, full_packet: &[u8]
             drop(notified_ssids);
 
             crate::db::upsert_station(&key, &new_data);
+            super::store::evict_oldest_if_full(&mut dict, super::store::MAX_STATIONS, &key);
             dict.insert(key, new_data);
             drop(dict);
         }
@@ -875,6 +876,7 @@ pub fn parsing_probe_response(probe: ProbeResponse, header_radio: Radiotap) -> b
             tods: (flags_byte & 0x01) != 0,
             fromds: (flags_byte & 0x02) != 0,
         };
+        super::store::evict_oldest_if_full(&mut dict, super::store::MAX_PROBE_RESPONSES, &key);
         dict.insert(key, new_data);
     }
     drop(dict); // Release lock before acquiring STATIONS lock
@@ -974,6 +976,7 @@ pub fn parsing_probe_request(probe: ProbeRequest, header_radio: Radiotap) -> boo
             vht_capabilities,
             vendor_specific,
         };
+        super::store::evict_oldest_if_full(&mut probe_list, super::store::MAX_PROBE_REQUESTS, &key);
         probe_list.insert(key, new_probe);
     }
 
