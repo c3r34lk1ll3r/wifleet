@@ -14,7 +14,6 @@ import {
   Descriptions,
   Table,
   Divider,
-  Select,
   Tooltip,
 } from "antd";
 import {
@@ -63,6 +62,8 @@ import {
   type SecurityLevel,
 } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { ChooseDevice } from "../../components/DeviceScope";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   NO_APS,
@@ -147,8 +148,11 @@ export const DashboardPage: React.FC = () => {
   const queryClient = useQueryClient();
   const { data: allDevices = NO_DEVICES, isLoading: devicesLoading } = useDevices();
 
-  // ── Device controls ───────────────────────────────────────────────────────
-  const [selectedControlDeviceId, setSelectedControlDeviceId] = useState<number | null>(null);
+  // ── Device scope ([U1]) ─────────────────────────────────────────────────
+  // Counts and charts follow the header's scope; the Device Status card shows
+  // the scoped device (in "All" it asks which one).
+  const { deviceId: scopeDeviceId, device: scopeDevice } = useDeviceScope();
+  const selectedControlDeviceId = scopeDeviceId ?? null;
 
 
   // ── Stats ─────────────────────────────────────────────────────────────────
@@ -159,10 +163,10 @@ export const DashboardPage: React.FC = () => {
   // and refreshed by live events. Everything pauses while the tab is hidden.
   const hasEnabledDevice = allDevices.some(d => d.enabled);
   const listOpts = { poll: POLL.lists, enabled: !devicesLoading && hasEnabledDevice };
-  const statsQuery = useStats(undefined, { enabled: listOpts.enabled });
-  const apsQuery = useAccessPoints(undefined, listOpts);
-  const handshakesQuery = useHandshakes(undefined, listOpts);
-  const alertsQuery = useAlerts(undefined, true, listOpts);
+  const statsQuery = useStats(scopeDeviceId, { enabled: listOpts.enabled });
+  const apsQuery = useAccessPoints(scopeDeviceId, listOpts);
+  const handshakesQuery = useHandshakes(scopeDeviceId, listOpts);
+  const alertsQuery = useAlerts(scopeDeviceId, true, listOpts);
   const statQueries = [statsQuery, apsQuery, handshakesQuery, alertsQuery];
 
   const accessPoints = apsQuery.data ?? NO_APS;
@@ -192,14 +196,6 @@ export const DashboardPage: React.FC = () => {
   const loadStats = () => {
     for (const q of statQueries) void q.refetch();
   };
-
-  // Default the control device to the first enabled one (keep an existing valid selection).
-  useEffect(() => {
-    setSelectedControlDeviceId(prev => {
-      if (prev != null && allDevices.some(d => d.id === prev && d.enabled)) return prev;
-      return allDevices.find(d => d.enabled)?.id ?? null;
-    });
-  }, [allDevices]);
 
   const { data: hoppingStatus = null } = useHoppingStatus(selectedControlDeviceId ?? undefined);
 
@@ -447,9 +443,15 @@ export const DashboardPage: React.FC = () => {
         ) : (
         <>
         {/* ── Network Statistics ───────────────────────────────────────────── */}
-        {/* Counts are aggregated across ALL enabled devices via fan-out endpoints */}
+        {/* [U1] Counts follow the header's device scope: one device, or all of them
+            de-duplicated across devices (GET /proxy/stats). */}
         <div>
-          <Title level={4} style={{ marginBottom: 12 }}>Network Statistics</Title>
+          <Title level={4} style={{ marginBottom: 12 }}>
+            Network Statistics{" "}
+            <Text type="secondary" style={{ fontSize: 14, fontWeight: 400 }}>
+              · {scopeDevice?.name ?? "all devices"}
+            </Text>
+          </Title>
           {statsLoading && !stats.apCount ? (
             <Card><Spin /></Card>
           ) : (
@@ -827,26 +829,14 @@ export const DashboardPage: React.FC = () => {
                 <Text type="secondary">No enabled devices. Enable a device in Settings to use controls.</Text>
               ) : (
                 <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-                  <div>
-                    <Text strong style={{ marginRight: 8 }}>Device:</Text>
-                    <Select
-                      value={selectedControlDeviceId}
-                      onChange={id => setSelectedControlDeviceId(id)}
-                      style={{ minWidth: 220 }}
-                      placeholder="Select device"
-                    >
-                      {enabledDevices.map(d => (
-                        <Select.Option key={d.id} value={d.id}>{d.name}</Select.Option>
-                      ))}
-                    </Select>
-                  </div>
+                  {selectedControlDeviceId != null && (
+                    <Text strong>{scopeDevice?.name}</Text>
+                  )}
 
-                  {selectedControlDeviceId == null || !selectedDeviceInfo ? (
-                    <Text type="secondary">
-                      {selectedControlDeviceId == null
-                        ? "Select a device above."
-                        : "Device unreachable."}
-                    </Text>
+                  {selectedControlDeviceId == null ? (
+                    <ChooseDevice what="Device status" bare />
+                  ) : !selectedDeviceInfo ? (
+                    <Text type="secondary">Device unreachable.</Text>
                   ) : (
                     <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered>
                       <Descriptions.Item label="Scanning">

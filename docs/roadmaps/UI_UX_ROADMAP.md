@@ -312,7 +312,7 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 
 ## Phase 1 — Device context and connection state (largest usability gain)
 
-- [ ] **U1 — One global device scope (M).** Add an "All devices / Sensor A / Sensor B" selector
+- [x] **U1 — One global device scope (M).** Add an "All devices / Sensor A / Sensor B" selector
   in the header, built on the existing `useSelectedDevice` storage key, and expose it through a
   context.
   - Read pages default to **All**, which fans out through the proxy and adds a *Device* column
@@ -321,6 +321,45 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     is "All", the action asks which device to use.
   - Remove the per-page selectors: Dashboard "control device", Offensive Tools, Rogue AP and the
     4 list pages.
+  **Done (2026-12-02):**
+  - `contexts/DeviceScopeContext.tsx`: `useDeviceScope()` gives `scope`, `deviceId` (undefined
+    for All), `device`, `setScope`, `devices`, `isMulti`, `deviceName()`.
+    - Saved under the old selector's storage key, so existing choices carry over; new users
+      start on All.
+    - The scope is resolved during render, so no query fires for a stale device.
+    - With exactly one enabled device the scope is that device: no picker, no "choose a
+      device" step.
+  - **Header:** `DeviceScopeSelect` ("All devices (n)" / each sensor; "All (n)" on phones)
+    left of the pills. Pills outside the scope are dimmed.
+  - **Read pages follow the scope:**
+    - Dashboard: counts, charts, activity; the stats title says "· Sensor A" or "· all devices".
+    - AP, Client, Probe and Handshake lists: no own picker; a Devices column only in All.
+    - Threats: alerts and "Clear All".
+  - **Device-only pages** (Offensive Tools, Rogue AP, the dashboard's Device Status card) show
+    `ChooseDevice` while the scope is All. Choosing sets the global scope; they show the
+    scoped device as a tag.
+  - **Writes ([T4] for All):** shared `useScopeTargets` / `runOnDevices` / `groupByDevice`.
+    - A device scope deletes from that device only.
+    - In All, a row is deleted from every device that saw it (`_detected_by`), "Delete
+      selected" is grouped per device, and "Delete all" covers every enabled device.
+    - Confirmations name the devices; failures are reported per device by name.
+  - **Removed:** `components/DeviceSelector.tsx` and the per-page selectors (4 list pages,
+    Offensive Tools, Rogue AP, dashboard control device).
+  - **Fixed along the way:** the proxy's probe merge didn't record which devices heard a probe,
+    so the Probes "Devices" column always said "1 device". It now tags `_detected_by`.
+  - **Verified** with two mock agents:
+    - APs in All: 15 merged rows tagged "2 devices", and Delete All names both devices.
+      Sensor B scope: column hidden, Sensor A pill dimmed, choice saved.
+    - Offensive Tools in All shows the chooser; choosing Sensor A renders the tools and
+      switches the header.
+    - Dashboard: Sensor A 15/2/2 vs All 15/3/3, with the Device Status card asking in All.
+    - Threats in All: 4 alerts (was 8 before the F5 fix).
+    - At 390px the header fits ("All (2)", no overflow).
+    - With one device: no picker or chooser; Offensive Tools and Rogue AP work directly.
+    - `tsc` clean, build OK, `npm test` 35/35.
+  - **Not covered (separate pickers on purpose):** Spectrum compares several devices, Defense
+    Config edits one device's whitelist and config, and client detail's deauth device.
+    Kbar searches every device.
 - [ ] **U2 — Distinguish "offline" from "empty" (M).** *Partly done (2026-12-01): start
   buttons are gated on the Offensive Tools page and the client-detail Deauth; see below.* Add a `DeviceHealthBanner` with
   "*Sensor A unreachable · last seen 3 min ago* [Retry] [Edit device]".
@@ -508,3 +547,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 - **2026-12-02 — F5 step 3 (F5 done).** Agent `GET /api/stats` + proxy `/stats` (cross-device
   de-duplication, fallback for older agents); dashboard stops downloading client / probe
   lists; list routes now honour `?device_id` (device picker and Threats totals fixed).
+- **2026-12-02 — U1.** Global device scope in the header; per-page device pickers removed;
+  device-only pages ask for a device in "All"; scope-aware deletes; probe merge tags devices.

@@ -50,6 +50,7 @@ import { severityTone, toneTagColor, useSemanticColors, type Severity } from "..
 import { SeverityIcon } from "../../components/SeverityIcon";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { NO_DEVICES, useAlertsPerDevice, useDevices } from "../../hooks/queries";
+import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 const { Text } = Typography;
 
 
@@ -267,7 +268,12 @@ export const DefenseThreatsPage: React.FC = () => {
   // rogue_alert_detected event from a device invalidates that device's
   // queries (WebSocketContext), so this page updates live. It used to listen
   // for a window event the WebSocket context never dispatched for alerts.
-  const enabledDevices = useMemo(() => allDevices.filter(d => d.enabled), [allDevices]);
+  // [U1] Follow the header's device scope: one device, or every enabled one.
+  const { deviceId: scopeDeviceId } = useDeviceScope();
+  const enabledDevices = useMemo(
+    () => allDevices.filter(d => d.enabled && (scopeDeviceId === undefined || d.id === scopeDeviceId)),
+    [allDevices, scopeDeviceId],
+  );
   const enabledIds = useMemo(() => enabledDevices.map(d => d.id), [enabledDevices]);
   const alertQueries = useAlertsPerDevice(enabledIds, !showAllAlerts);
   const alertsLoading = alertQueries.some(q => q.isFetching);
@@ -384,7 +390,6 @@ export const DefenseThreatsPage: React.FC = () => {
 
   const handleClearAll = async () => {
     try {
-      const enabledDevices = allDevices.filter(d => d.enabled);
       const results = await Promise.allSettled(enabledDevices.map(d => clearAllAlerts(d.id)));
       // [T4] Don't report success for devices that didn't actually clear.
       const failed = enabledDevices.filter((_, i) => results[i].status === "rejected");
@@ -586,7 +591,7 @@ export const DefenseThreatsPage: React.FC = () => {
                       </Tooltip>
                       <Popconfirm
                         title="Clear all alerts (active and dismissed)?"
-                        description={`Clears alerts on every enabled device (${allDevices.filter(d => d.enabled).map(d => d.name).join(", ") || "none"}). This cannot be undone.`}
+                        description={`Clears alerts on ${enabledDevices.length === 1 ? enabledDevices[0].name : `every device in scope (${enabledDevices.map(d => d.name).join(", ") || "none"})`}. This cannot be undone.`}
                         onConfirm={handleClearAll}
                         okText="Clear All"
                         okButtonProps={{ danger: true }}

@@ -29,7 +29,8 @@ import { AccessPoint } from "../../types/accessPoint";
 import { NO_APS, useAccessPoints, useQueryErrorToast } from "../../hooks/queries";
 import { signalColumn } from "../../utils/tableColumns";
 import { RelativeTime } from "../../components/RelativeTime";
-import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
+import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } from "../../components/DeviceScope";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
@@ -41,11 +42,10 @@ export const AccessPointsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [searchText, setSearchText] = useState("");
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
-  // [P2.4] Shared device-selection hook (persisted to localStorage).
-  const { selectedDeviceId, setSelectedDeviceId, devices, loading: devicesLoading } =
-    useSelectedDevice();
-  // [T4] Name the device in destructive confirmations — deletes are per-device.
-  const selectedDeviceName = devices.find((d) => d.id === selectedDeviceId)?.name;
+  // [U1] Global device scope (header): one device, or all of them merged.
+  const { deviceId: selectedDeviceId, loading: devicesLoading } = useDeviceScope();
+  // [T4] Deletes name their target devices; in "All" they reach every device.
+  const targets = useScopeTargets();
 
   // [F5] Shared query: refreshed by new_access_point events from this device
   // (WebSocketContext invalidates it), by Refresh, and after deletes.
@@ -66,39 +66,34 @@ export const AccessPointsPage: React.FC = () => {
     );
   }, [accessPoints, searchText]);
 
+  // Report per-device failures by name instead of a blanket success.
+  const report = (failed: number[], ok: string, fail: string) => {
+    if (failed.length === 0) message.success(ok);
+    else message.warning(`${fail} on: ${failed.map(targets.deviceName).join(", ")}`);
+  };
+
   const handleDeleteAp = async (record: AccessPoint) => {
-    try {
-      await deleteAccessPoint(record.bssid, (record as any)._best_device_id);
-      message.success("Access point deleted");
-      loadAccessPoints();
-    } catch (error) {
-      message.error((error as Error).message || "Failed to delete access point");
-    }
+    const failed = await runOnDevices(targets.rowTargets(record), (id) => deleteAccessPoint(record.bssid, id));
+    report(failed, "Access point deleted", "Access point not deleted");
+    loadAccessPoints();
   };
 
   const handleDeleteAll = async () => {
-    try {
-      // [P2.5] Route the bulk delete to the currently-selected device. Previously
-      // this was unscoped and always hit the proxy's default (devices[0]).
-      await deleteAllAccessPoints(selectedDeviceId);
-      message.success("All access points deleted");
-      setSelectedRowKeys([]);
-      loadAccessPoints();
-    } catch (error) {
-      message.error((error as Error).message || "Failed to delete all access points");
-    }
+    const failed = await runOnDevices(targets.targetIds, (id) => deleteAllAccessPoints(id));
+    report(failed, "All access points deleted", "Access points not deleted");
+    setSelectedRowKeys([]);
+    loadAccessPoints();
   };
 
   const handleBulkDelete = async () => {
-    try {
-      // [P2.5] Same device-scoping fix for the selected-rows bulk delete.
-      await bulkDeleteAccessPoints(selectedRowKeys as string[], selectedDeviceId);
-      message.success(`Deleted ${selectedRowKeys.length} access points`);
-      setSelectedRowKeys([]);
-      loadAccessPoints();
-    } catch (error) {
-      message.error((error as Error).message || "Failed to delete selected access points");
-    }
+    const selected = new Set(selectedRowKeys);
+    const byDevice = groupByDevice(accessPoints.filter((ap) => selected.has(ap.bssid)), targets.rowTargets);
+    const failed = await runOnDevices([...byDevice.keys()], (id) =>
+      bulkDeleteAccessPoints(byDevice.get(id)!.map((ap) => ap.bssid), id),
+    );
+    report(failed, `Deleted ${selectedRowKeys.length} access points`, "Selected access points not deleted");
+    setSelectedRowKeys([]);
+    loadAccessPoints();
   };
 
   const getSecurityIcon = (security: string) => {
@@ -124,7 +119,11 @@ export const AccessPointsPage: React.FC = () => {
                 onClick={() => navigate(`/access-points/${encodeURIComponent(record.bssid)}`)}
               />
             </Tooltip>
-            <Popconfirm title="Delete this access point?" onConfirm={() => handleDeleteAp(record)}>
+            <Popconfirm
+              title="Delete this access point?"
+              description={`From ${targets.rowTargets(record).map(targets.deviceName).join(", ") || "no device"}.`}
+              onConfirm={() => handleDeleteAp(record)}
+            >
               <Tooltip title="Delete">
                 <Button icon={<DeleteOutlined />} size="small" danger aria-label={`Delete ${record.ssid || record.bssid}`} />
               </Tooltip>
@@ -203,6 +202,14 @@ export const AccessPointsPage: React.FC = () => {
         return new Date(a.last_seen).getTime() - new Date(b.last_seen).getTime();
       },
     },
+    // [U1] Which sensors saw the AP — only meaningful when merging devices.
+    ...(targets.all
+      ? [{
+          title: "Devices",
+          key: "devices",
+          render: (_: unknown, record: AccessPoint) => <DevicesTag ids={rowDevices(record)} />,
+        }]
+      : []),
   ];
 
   const rowSelection = {
@@ -217,16 +224,11 @@ export const AccessPointsPage: React.FC = () => {
         title="Access Points Detected"
         subtitle={`${accessPoints.length} access point${accessPoints.length !== 1 ? "s" : ""} found`}
         extra={<>
-              {/* [P2.4] Device picker — re-fetches the AP list when changed. */}
-              <DeviceSelector
-                value={selectedDeviceId}
-                onChange={setSelectedDeviceId}
-                devices={devices}
-                loading={devicesLoading}
-              />
               <Popconfirm
-                title={`Delete all access points on ${selectedDeviceName ?? "this device"}?`}
-                description={`Removes every access point ${selectedDeviceName ?? "the device"} has recorded. Other devices are not affected. This cannot be undone.`}
+                title={`Delete all access points on ${targets.label}?`}
+                description={targets.all
+                  ? "Removes every access point each device has recorded. This cannot be undone."
+                  : `Removes every access point ${targets.label} has recorded. Other devices are not affected. This cannot be undone.`}
                 onConfirm={handleDeleteAll}
                 okText="Delete All"
                 okButtonProps={{ danger: true }}
@@ -234,7 +236,7 @@ export const AccessPointsPage: React.FC = () => {
                 <Button
                   icon={<ClearOutlined />}
                   danger
-                  disabled={accessPoints.length === 0 || selectedDeviceId === undefined}
+                  disabled={accessPoints.length === 0 || targets.targetIds.length === 0}
                 >
                   Delete All
                 </Button>
@@ -262,7 +264,7 @@ export const AccessPointsPage: React.FC = () => {
             />
             {selectedRowKeys.length > 0 && (
               <Popconfirm
-                title={`Delete ${selectedRowKeys.length} selected access points from ${selectedDeviceName ?? "this device"}?`}
+                title={`Delete ${selectedRowKeys.length} selected access points from ${targets.all ? "every device that saw them" : targets.label}?`}
                 onConfirm={handleBulkDelete}
                 okText="Delete"
                 okButtonProps={{ danger: true }}

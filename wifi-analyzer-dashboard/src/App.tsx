@@ -16,6 +16,7 @@ import "antd/dist/reset.css";
 
 import { authProvider } from "./services/authProvider";
 import { WebSocketProvider } from "./contexts/WebSocketContext";
+import { DeviceScopeProvider } from "./contexts/DeviceScopeContext";
 import { KbarActions } from "./components/KbarActions";
 import { AppHeader } from "./components/AppHeader";
 import { ThemeModeProvider, ThemeProfileSync } from "./theme/ThemeModeProvider";
@@ -215,6 +216,7 @@ function App() {
                       fallback={<CatchAllNavigate to="/login" />}
                     >
                       <WebSocketProvider>
+                        <DeviceScopeProvider>
                         <KbarActions />
                         <ThemeSyncFromProfile />
                         <AppLayout Header={AppHeader}>
@@ -222,6 +224,7 @@ function App() {
                             <Outlet />
                           </Suspense>
                         </AppLayout>
+                        </DeviceScopeProvider>
                       </WebSocketProvider>
                     </Authenticated>
                   }

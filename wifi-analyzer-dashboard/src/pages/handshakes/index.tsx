@@ -31,7 +31,8 @@ import { downloadHandshake, deleteHandshake } from "../../services/apiService";
 import { Handshake, HandshakeStats } from "../../types/handshake";
 import { NO_HANDSHAKES, useHandshakes, useQueryErrorToast } from "../../hooks/queries";
 import { RelativeTime } from "../../components/RelativeTime";
-import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
+import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { DevicesTag } from "../../components/DeviceScope";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
@@ -40,9 +41,9 @@ const { Text } = Typography;
 export const HandshakesPage: React.FC = () => {
   const sc = useSemanticColors();
   const queryClient = useQueryClient();
-  // [P2.4] Shared device-selection hook.
-  const { selectedDeviceId, setSelectedDeviceId, devices, loading: devicesLoading } =
-    useSelectedDevice();
+  // [U1] Global device scope (header). Each handshake lives on one device
+  // (`_device_id`), so download / delete always go to that device.
+  const { deviceId: selectedDeviceId, scope, loading: devicesLoading } = useDeviceScope();
 
   // [F5] Shared query: refreshed by new_handshake events from this device
   // (WebSocketContext invalidates it), by Refresh, and after deletes.
@@ -191,6 +192,15 @@ export const HandshakesPage: React.FC = () => {
       sorter: (a: Handshake, b: Handshake) =>
         new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
     },
+    ...(scope === "all"
+      ? [{
+          title: "Device",
+          key: "device",
+          render: (_: unknown, record: Handshake) => (
+            <DevicesTag ids={record._device_id !== undefined ? [record._device_id] : []} />
+          ),
+        }]
+      : []),
     {
       title: "Actions",
       key: "actions",
@@ -232,13 +242,6 @@ export const HandshakesPage: React.FC = () => {
           title="WPA/WPA2 Handshake Captures"
           subtitle="Monitor and analyze captured WiFi authentication handshakes"
           extra={<>
-              {/* [P2.4] Device picker. */}
-              <DeviceSelector
-                value={selectedDeviceId}
-                onChange={setSelectedDeviceId}
-                devices={devices}
-                loading={devicesLoading}
-              />
               <Button
                 type="primary"
                 icon={<ReloadOutlined />}

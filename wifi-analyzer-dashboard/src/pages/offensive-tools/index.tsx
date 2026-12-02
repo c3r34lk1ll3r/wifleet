@@ -37,6 +37,7 @@ import {
   ReloadOutlined,
   HistoryOutlined,
   DeleteOutlined,
+  ClusterOutlined,
 } from "@ant-design/icons";
 import { AuthUser } from "../../services/authProvider";
 import {
@@ -60,6 +61,8 @@ import {
 import { RelativeTime } from "../../components/RelativeTime";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { ChooseDevice } from "../../components/DeviceScope";
 import { NO_APS, NO_DEVICES, POLL, useAccessPoints, useActiveAttacks, useDeviceInfo, useDevices } from "../../hooks/queries";
 
 const { Text, Paragraph } = Typography;
@@ -79,7 +82,9 @@ export const OffensiveToolsPage: React.FC = () => {
   const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [selectedDeviceId, setSelectedDeviceId] = useState<number | undefined>(undefined);
+  // [U1] Attacks run on the header's scoped device; with "All" the page asks
+  // for one (ChooseDevice) instead of keeping its own selector.
+  const { deviceId: selectedDeviceId } = useDeviceScope();
   // [F5] Shared queries: device list, the selected device's info (polled every
   // 15 s — this is also the reachability re-check) and active attacks (5 s here;
   // the header shares the same query).
@@ -129,11 +134,6 @@ export const OffensiveToolsPage: React.FC = () => {
   const [authFloodForm] = Form.useForm();
   const [jamForm] = Form.useForm();
   const [wpsForm] = Form.useForm();
-
-  // Default to the first enabled device once the list is known.
-  useEffect(() => {
-    setSelectedDeviceId(prev => prev ?? allDevices.find(d => d.enabled)?.id);
-  }, [allDevices]);
 
   const loadDevices = useCallback(() => { void refetchDevices(); }, [refetchDevices]);
 
@@ -691,6 +691,19 @@ export const OffensiveToolsPage: React.FC = () => {
     </Card>
   );
 
+  if (selectedDeviceId === undefined) {
+    return (
+      <PageContainer>
+        <PageHeader
+          icon={<ThunderboltOutlined style={{ color: sc.accent("red") }} />}
+          title="Offensive Tools"
+          subtitle="WiFi attack and penetration testing toolkit"
+        />
+        <ChooseDevice what="Offensive Tools" />
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer>
         <PageHeader
@@ -703,17 +716,7 @@ export const OffensiveToolsPage: React.FC = () => {
                   {activeAttacksList.length} Active Attack{activeAttacksList.length > 1 ? "s" : ""}
                 </Tag>
               )}
-              <Select
-                style={{ width: 180 }}
-                value={selectedDeviceId}
-                onChange={setSelectedDeviceId}
-                placeholder="Select device"
-                loading={deviceLoading}
-              >
-                {allDevices.filter(d => d.enabled).map(d => (
-                  <Option key={d.id} value={d.id}>{d.name}</Option>
-                ))}
-              </Select>
+              {selectedDeviceName && <Tag icon={<ClusterOutlined />}>{selectedDeviceName}</Tag>}
               <Button
                 icon={<ReloadOutlined />}
                 onClick={() => { loadDevices(); refreshDeviceInfo(); loadActiveAttacks(); }}

@@ -324,14 +324,16 @@ function mergeProbes(results: DeviceResult<any>[]): any[] {
       const key = probeKey(probe.client_mac ?? probe.mac ?? '', probe.ssid);
       const existing = map.get(key);
       if (!existing) {
-        map.set(key, { ...probe });
+        map.set(key, { ...probe, _detected_by: [result.device.id] });
       } else {
+        // [U1] Track every device that heard it (the Devices column).
+        const detectedBy: number[] = existing._detected_by.includes(result.device.id)
+          ? existing._detected_by
+          : [...existing._detected_by, result.device.id];
         // Keep the most recent
         const existingTs = new Date(existing.timestamp ?? 0).getTime();
         const newTs = new Date(probe.timestamp ?? 0).getTime();
-        if (newTs > existingTs) {
-          map.set(key, { ...probe });
-        }
+        map.set(key, { ...(newTs > existingTs ? probe : existing), _detected_by: detectedBy });
       }
     }
   }

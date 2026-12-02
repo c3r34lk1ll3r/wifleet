@@ -8,7 +8,7 @@ const post = postJson;
 
 // [P2.3] List fetches now accept an optional deviceId. When omitted, the proxy
 // fans out across every enabled device (current behaviour); when set, it scopes
-// to a single sensor. Pages that show a DeviceSelector pass the selected id.
+// to a single sensor. Pages pass the global device scope (useDeviceScope().deviceId).
 export const fetchAccessPoints = async (deviceId?: number) =>
   get(buildProxyUrl('/proxy/access-points', deviceId));
 

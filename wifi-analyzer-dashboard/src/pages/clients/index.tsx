@@ -28,7 +28,8 @@ import { NO_CLIENTS, useClients, useQueryErrorToast } from "../../hooks/queries"
 import { signalColumn } from "../../utils/tableColumns";
 import { lookupVendor } from "../../utils/oui";
 import { RelativeTime } from "../../components/RelativeTime";
-import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
+import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } from "../../components/DeviceScope";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
 const { Text } = Typography;
@@ -39,11 +40,10 @@ export const ClientsPage: React.FC = () => {
   const [searchText, setSearchText] = useState("");
   const [onlyAssociated, setOnlyAssociated] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
-  // [P2.4] Shared device-selection hook.
-  const { selectedDeviceId, setSelectedDeviceId, devices, loading: devicesLoading } =
-    useSelectedDevice();
-  // [T4] Name the device in destructive confirmations — deletes are per-device.
-  const selectedDeviceName = devices.find((d) => d.id === selectedDeviceId)?.name;
+  // [U1] Global device scope (header): one device, or all of them merged.
+  const { deviceId: selectedDeviceId, loading: devicesLoading } = useDeviceScope();
+  // [T4] Deletes name their target devices; in "All" they reach every device.
+  const targets = useScopeTargets();
 
   // [F5] Shared query: refreshed by new_access_point events from this device
   // (WebSocketContext invalidates it), by Refresh, and after deletes.
@@ -68,38 +68,34 @@ export const ClientsPage: React.FC = () => {
     return result;
   }, [clients, searchText, onlyAssociated]);
 
+  // Report per-device failures by name instead of a blanket success.
+  const report = (failed: number[], ok: string, fail: string) => {
+    if (failed.length === 0) message.success(ok);
+    else message.warning(`${fail} on: ${failed.map(targets.deviceName).join(", ")}`);
+  };
+
   const handleDeleteClient = async (record: Client) => {
-    try {
-      await deleteClient(record.client_mac, (record as any)._best_device_id);
-      message.success("Client deleted");
-      loadClientData();
-    } catch (error) {
-      message.error((error as Error).message || "Failed to delete client");
-    }
+    const failed = await runOnDevices(targets.rowTargets(record), (id) => deleteClient(record.client_mac, id));
+    report(failed, "Client deleted", "Client not deleted");
+    loadClientData();
   };
 
   const handleDeleteAll = async () => {
-    try {
-      // [P2.5] Scope bulk delete to the selected device.
-      await deleteAllClients(selectedDeviceId);
-      message.success("All clients deleted");
-      setSelectedRowKeys([]);
-      loadClientData();
-    } catch (error) {
-      message.error((error as Error).message || "Failed to delete all clients");
-    }
+    const failed = await runOnDevices(targets.targetIds, (id) => deleteAllClients(id));
+    report(failed, "All clients deleted", "Clients not deleted");
+    setSelectedRowKeys([]);
+    loadClientData();
   };
 
   const handleBulkDelete = async () => {
-    try {
-      // [P2.5] Scope selected-rows bulk delete to the selected device.
-      await bulkDeleteClients(selectedRowKeys as string[], selectedDeviceId);
-      message.success(`Deleted ${selectedRowKeys.length} clients`);
-      setSelectedRowKeys([]);
-      loadClientData();
-    } catch (error) {
-      message.error((error as Error).message || "Failed to delete selected clients");
-    }
+    const selected = new Set(selectedRowKeys);
+    const byDevice = groupByDevice(clients.filter((c) => selected.has(c.client_mac)), targets.rowTargets);
+    const failed = await runOnDevices([...byDevice.keys()], (id) =>
+      bulkDeleteClients(byDevice.get(id)!.map((c) => c.client_mac), id),
+    );
+    report(failed, `Deleted ${selectedRowKeys.length} clients`, "Selected clients not deleted");
+    setSelectedRowKeys([]);
+    loadClientData();
   };
 
   const rowSelection = {
@@ -122,7 +118,11 @@ export const ClientsPage: React.FC = () => {
                 onClick={() => navigate(`/clients/${encodeURIComponent(record.client_mac)}`, { state: { deviceId: record._detected_by?.[0] } })}
               />
             </Tooltip>
-            <Popconfirm title="Delete this client?" onConfirm={() => handleDeleteClient(record)}>
+            <Popconfirm
+              title="Delete this client?"
+              description={`From ${targets.rowTargets(record).map(targets.deviceName).join(", ") || "no device"}.`}
+              onConfirm={() => handleDeleteClient(record)}
+            >
               <Tooltip title="Delete">
                 <Button icon={<DeleteOutlined />} size="small" danger aria-label={`Delete client ${record.client_mac}`} />
               </Tooltip>
@@ -183,6 +183,14 @@ export const ClientsPage: React.FC = () => {
       key: "last_seen",
       render: (timestamp: string) => <RelativeTime value={timestamp} />,
     },
+    // [U1] Which sensors saw the client — only meaningful when merging devices.
+    ...(targets.all
+      ? [{
+          title: "Devices",
+          key: "devices",
+          render: (_: unknown, record: Client) => <DevicesTag ids={rowDevices(record)} />,
+        }]
+      : []),
   ];
 
   return (
@@ -192,16 +200,11 @@ export const ClientsPage: React.FC = () => {
         title="Client Activity"
         subtitle="Active WiFi clients detected"
         extra={<>
-            {/* [P2.4] Device picker. */}
-            <DeviceSelector
-              value={selectedDeviceId}
-              onChange={setSelectedDeviceId}
-              devices={devices}
-              loading={devicesLoading}
-            />
             <Popconfirm
-              title={`Delete all clients on ${selectedDeviceName ?? "this device"}?`}
-              description={`Removes every client ${selectedDeviceName ?? "the device"} has recorded. Other devices are not affected. This cannot be undone.`}
+              title={`Delete all clients on ${targets.label}?`}
+              description={targets.all
+                ? "Removes every client each device has recorded. This cannot be undone."
+                : `Removes every client ${targets.label} has recorded. Other devices are not affected. This cannot be undone.`}
               onConfirm={handleDeleteAll}
               okText="Delete All"
               okButtonProps={{ danger: true }}
@@ -209,7 +212,7 @@ export const ClientsPage: React.FC = () => {
               <Button
                 icon={<ClearOutlined />}
                 danger
-                disabled={clients.length === 0 || selectedDeviceId === undefined}
+                disabled={clients.length === 0 || targets.targetIds.length === 0}
               >
                 Delete All
               </Button>
@@ -236,7 +239,7 @@ export const ClientsPage: React.FC = () => {
           </Checkbox>
           {selectedRowKeys.length > 0 && (
             <Popconfirm
-              title={`Delete ${selectedRowKeys.length} selected clients from ${selectedDeviceName ?? "this device"}?`}
+              title={`Delete ${selectedRowKeys.length} selected clients from ${targets.all ? "every device that saw them" : targets.label}?`}
               onConfirm={handleBulkDelete}
               okText="Delete"
               okButtonProps={{ danger: true }}

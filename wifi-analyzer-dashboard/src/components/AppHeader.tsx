@@ -22,6 +22,8 @@ import { NotificationCenter } from "./NotificationCenter";
 import { useAppLayout } from "./layout/AppLayout";
 import { useSemanticColors } from "../theme/semantic";
 import { useThemeMode, type ThemeMode } from "../theme/ThemeModeProvider";
+import { DeviceScopeSelect } from "./DeviceScope";
+import { useDeviceScope } from "../contexts/DeviceScopeContext";
 
 const { Text } = Typography;
 
@@ -38,7 +40,8 @@ const headerButtonReset: React.CSSProperties = {
 
 // [F5] Each pill reads the shared device queries (info / hopping / ping), so
 // the header, dashboard and Offensive Tools share one poll per device.
-const DevicePill: React.FC<{ device: DevicePublic; onClick: () => void }> = ({ device, onClick }) => {
+// [U1] `inScope` false = the page scope is another device: the pill is dimmed.
+const DevicePill: React.FC<{ device: DevicePublic; onClick: () => void; inScope: boolean }> = ({ device, onClick, inScope }) => {
   const { token } = theme.useToken();
   const sc = useSemanticColors();
   const { data: info = null } = useDeviceInfo(device.id);
@@ -88,6 +91,7 @@ const DevicePill: React.FC<{ device: DevicePublic; onClick: () => void }> = ({ d
           fontSize: 12,
           lineHeight: 1.6,
           whiteSpace: "nowrap",
+          opacity: inScope ? 1 : 0.5,
         }}
       >
         <span
@@ -147,6 +151,7 @@ export const AppHeader: React.FC = () => {
   const [bellOpen, setBellOpen] = useState(false);
   // [F5] Shared queries (polling pauses while the tab is hidden).
   const { enabled: devices, isLoading: devicesLoading } = useEnabledDevices();
+  const { scope } = useDeviceScope();
   const { data: activeAttacks = [] } = useActiveAttacks();
 
   const onBellOpenChange = (open: boolean) => {
@@ -183,7 +188,8 @@ export const AppHeader: React.FC = () => {
         </button>
       )}
 
-      {/* Left: per-device pills */}
+      {/* Left: device scope (2+ devices) and per-device pills */}
+      <DeviceScopeSelect compact={isMobile} />
       <div
         style={{
           display: "flex",
@@ -198,7 +204,12 @@ export const AppHeader: React.FC = () => {
           <Tag color="default">No devices configured</Tag>
         ) : (
           devices.map((d) => (
-            <DevicePill key={d.id} device={d} onClick={() => navigate("/settings")} />
+            <DevicePill
+              key={d.id}
+              device={d}
+              inScope={scope === "all" || scope === d.id}
+              onClick={() => navigate("/settings")}
+            />
           ))
         )}
         {devicesLoading && <LoadingOutlined />}

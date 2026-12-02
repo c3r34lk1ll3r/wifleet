@@ -10,7 +10,6 @@ import {
   Space,
   Tag,
   Form,
-  Select,
   Tabs,
   Tooltip,
   Badge,
@@ -23,6 +22,7 @@ import {
   DisconnectOutlined,
   StopOutlined,
   SettingOutlined,
+  ClusterOutlined,
 } from "@ant-design/icons";
 import { ConfigTab, StatusTab, ClientsTab, SetupTab } from "./components";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
@@ -61,17 +61,20 @@ import { ManaStatus, ManaAttackParams, ActiveAttack, HostapdCertInfo, EapCredent
 import type { DHCPInterfaceInfo } from "./components/types";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
-import { NO_DEVICES, useDevices } from "../../hooks/queries";
+import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { ChooseDevice } from "../../components/DeviceScope";
+import { useDevices } from "../../hooks/queries";
 
 const { Text } = Typography;
-const { Option } = Select;
 
 export const RogueAPPage: React.FC = () => {
   const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   // [F5] Shared device list.
-  const { data: allDevices = NO_DEVICES, refetch: refetchDevices, isError: devicesError } = useDevices();
-  const [selectedDeviceId, setSelectedDeviceId] = useState<number | undefined>(undefined);
+  const { refetch: refetchDevices, isError: devicesError } = useDevices();
+  // [U1] The rogue AP runs on the header's scoped device; with "All" the page
+  // asks for one (ChooseDevice) instead of keeping its own selector.
+  const { deviceId: selectedDeviceId, device: selectedDevice } = useDeviceScope();
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
   const [deviceLoading, setDeviceLoading] = useState(false);
   // [F5] Shared fan-out AP list (target picker); live events keep it fresh.
@@ -151,11 +154,6 @@ export const RogueAPPage: React.FC = () => {
   const loadDevices = useCallback(async () => {
     await refetchDevices();
   }, [refetchDevices]);
-
-  // Default to the first enabled device once the list is known.
-  useEffect(() => {
-    setSelectedDeviceId(prev => prev ?? allDevices.find(d => d.enabled)?.id);
-  }, [allDevices]);
 
   // [B3] Show warning instead of silently swallowing errors
   useEffect(() => {
@@ -783,6 +781,18 @@ export const RogueAPPage: React.FC = () => {
   // [B14] Entire page wrapped in ErrorBoundary so a render-time exception
   // (e.g. malformed status JSON, null pointer in table render) falls back
   // to a recovery UI instead of a white screen.
+  if (selectedDeviceId === undefined) {
+    return (
+      <PageContainer>
+        <PageHeader
+          icon={<WifiOutlined style={{ color: sc.accent("volcano") }} />}
+          title="Rogue Access Point"
+        />
+        <ChooseDevice what="The rogue access point" />
+      </PageContainer>
+    );
+  }
+
   return (
     <ErrorBoundary title="Rogue AP page crashed">
     <PageContainer>
@@ -800,13 +810,7 @@ export const RogueAPPage: React.FC = () => {
             </Space>
         }
         extra={<>
-            {/* [B13] a11y label for screen readers */}
-            <Select style={{ width: 180 }} value={selectedDeviceId} onChange={setSelectedDeviceId}
-              placeholder="Select device" loading={deviceLoading} aria-label="Select agent device">
-              {allDevices.filter(d => d.enabled).map(d => (
-                <Option key={d.id} value={d.id}>{d.name}</Option>
-              ))}
-            </Select>
+            {selectedDevice && <Tag icon={<ClusterOutlined />}>{selectedDevice.name}</Tag>}
             {/* [C1] Refresh also resumes polling if the state machine stopped after repeated failures */}
             <Button icon={<ReloadOutlined />} aria-label="Refresh rogue AP state" onClick={() => {
               loadDevices(); refreshDeviceInfo(); loadActiveAttacks(); loadCerts();

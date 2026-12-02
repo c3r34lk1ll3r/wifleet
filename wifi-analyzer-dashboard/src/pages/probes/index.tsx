@@ -9,7 +9,6 @@ import {
   Statistic,
   Row,
   Col,
-  Tooltip as AntdTooltip,
   Input,
 } from "antd";
 import {
@@ -31,7 +30,8 @@ import { Probe } from "../../types/probe";
 import { NO_PROBES, useProbes, useQueryErrorToast } from "../../hooks/queries";
 import dayjs from "dayjs";
 import { getSignalColor } from "../../utils/formatters";
-import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
+import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { DevicesTag, rowDevices } from "../../components/DeviceScope";
 
 const { Text } = Typography;
 
@@ -42,10 +42,8 @@ import { PageContainer, PageHeader } from "../../components/layout/PageContainer
 export const ProbesPage: React.FC = () => {
   const sc = useSemanticColors();
   const [searchText, setSearchText] = useState("");
-  // [P2.4] Shared hook supersedes the local listDevices() call; deviceMap below
-  // now sources from `devices` instead of a separate state slice.
-  const { selectedDeviceId, setSelectedDeviceId, devices, loading: devicesLoading } =
-    useSelectedDevice();
+  // [U1] Global device scope (header).
+  const { deviceId: selectedDeviceId, scope, loading: devicesLoading } = useDeviceScope();
   // [F5] Shared query. The agent sends no event for probes, so this page
   // refreshes on Refresh (and on focus / remount once the data is stale).
   const probesQuery = useProbes(selectedDeviceId, { enabled: !devicesLoading });
@@ -64,11 +62,6 @@ export const ProbesPage: React.FC = () => {
       .sort((a, b) => b.value - a.value)
       .slice(0, 8);
   }, [probes]);
-
-  const deviceMap = useMemo(
-    () => new Map(devices.map(d => [d.id, d])),
-    [devices]
-  );
 
   const filteredProbes = useMemo(() => {
     if (!searchText) return probes;
@@ -177,35 +170,14 @@ export const ProbesPage: React.FC = () => {
       sorter: (a: Probe, b: Probe) =>
         new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
     },
-    {
-      title: "Devices",
-      key: "devices",
-      render: (_: any, record: Probe) => {
-        const ids = record._detected_by ?? [];
-        if (ids.length === 0) return <Tag color="blue">1 device</Tag>;
-        if (ids.length === 1) {
-          const dev = deviceMap.get(ids[0]);
-          return <Tag color="blue">{dev ? dev.name : `Device #${ids[0]}`}</Tag>;
-        }
-        return (
-          <AntdTooltip title={
-            <Space orientation="vertical" size={2}>
-              {ids.map(id => {
-                const dev = deviceMap.get(id);
-                return <span key={id}>{dev ? dev.name : `Device #${id}`}</span>;
-              })}
-            </Space>
-          }>
-            <Space wrap>
-              {ids.map(id => {
-                const dev = deviceMap.get(id);
-                return <Tag key={id} color="green">{dev ? dev.name : `Device #${id}`}</Tag>;
-              })}
-            </Space>
-          </AntdTooltip>
-        );
-      },
-    },
+    // [U1] Which sensors heard the probe — only meaningful when merging devices.
+    ...(scope === "all"
+      ? [{
+          title: "Devices",
+          key: "devices",
+          render: (_: unknown, record: Probe) => <DevicesTag ids={rowDevices(record)} />,
+        }]
+      : []),
   ];
 
   const uniqueClients = new Set(probes.map(p => p.client_mac)).size;
@@ -221,13 +193,6 @@ export const ProbesPage: React.FC = () => {
           title="Probe Requests Detected"
           subtitle="Monitoring client device probe requests searching for networks"
           extra={<>
-              {/* [P2.4] Device picker. */}
-              <DeviceSelector
-                value={selectedDeviceId}
-                onChange={setSelectedDeviceId}
-                devices={devices}
-                loading={devicesLoading}
-              />
               <Button
                 type="primary"
                 icon={<ReloadOutlined />}
