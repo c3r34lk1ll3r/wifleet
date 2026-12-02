@@ -1,6 +1,43 @@
 /* Global responsive tweaks for the WiFleet dashboard.
    Imported once from main.tsx. */
 
+/* ── [F3] Theme-following globals ────────────────────────────────────────
+   --wf-* variables are set on <html> from the active antd tokens by
+   ThemeDocumentSync (src/theme/ThemeModeProvider.tsx). */
+body {
+  background: var(--wf-bg-layout);
+  color: var(--wf-text);
+}
+
+/* Recharts sets these via SVG attributes (#666 text, #ccc grid) — CSS wins
+   over presentation attributes, so no !important is needed here. */
+.recharts-cartesian-axis-tick-value,
+.recharts-label,
+.recharts-text {
+  fill: var(--wf-text-secondary);
+}
+.recharts-cartesian-grid line {
+  stroke: var(--wf-border-secondary);
+}
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--wf-border);
+}
+.recharts-legend-item-text {
+  color: var(--wf-text-secondary) !important;
+}
+/* The default tooltip uses inline styles, hence !important. */
+.recharts-default-tooltip {
+  background: var(--wf-bg-elevated) !important;
+  border-color: var(--wf-border) !important;
+  color: var(--wf-text);
+  box-shadow: var(--wf-shadow);
+  border-radius: 6px;
+}
+.recharts-tooltip-item {
+  color: var(--wf-text) !important;
+}
+
 /* App shell content area (components/layout/AppLayout.tsx). Same spacing as
    Refine's ThemedLayout had: 24px, 12px below the sm breakpoint. */
 .app-content {

@@ -32,6 +32,7 @@ import {
   deleteSiemConnector,
 } from './database.js';
 import { testSiemConnection, pushAlertsToSiem } from './siem.js';
+import { DEFAULT_THEME_MODE, parseThemeMode } from './profileHelpers.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -246,7 +247,7 @@ app.get('/api/profile', authMiddleware, (req: AuthenticatedRequest, res: Respons
       api_key: null,
       preferred_band: 'all',
       auto_scan_on_connect: false,
-      theme: 'dark',
+      theme: DEFAULT_THEME_MODE,
     });
   } catch (error: unknown) {
     console.error('Get profile error:', getErrorMessage(error));
@@ -257,14 +258,19 @@ app.get('/api/profile', authMiddleware, (req: AuthenticatedRequest, res: Respons
 app.post('/api/profile', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { display_name, device_ip, device_port, api_key, preferred_band, auto_scan_on_connect, theme } = req.body;
+    // [F3] Only fields present in the body are updated (partial update).
+    if (theme !== undefined && parseThemeMode(theme) === undefined) {
+      res.status(400).json({ error: "theme must be 'light', 'dark' or 'system'" });
+      return;
+    }
     const profile = upsertProfile(req.user!.id, {
       display_name,
       device_ip,
-      device_port: device_port || 8080,
+      device_port,
       api_key,
-      preferred_band: preferred_band || 'all',
-      auto_scan_on_connect: Boolean(auto_scan_on_connect),
-      theme: theme || 'dark',
+      preferred_band,
+      auto_scan_on_connect: auto_scan_on_connect === undefined ? undefined : Boolean(auto_scan_on_connect),
+      theme: parseThemeMode(theme),
     });
     res.json({ success: true, profile });
   } catch (error: unknown) {

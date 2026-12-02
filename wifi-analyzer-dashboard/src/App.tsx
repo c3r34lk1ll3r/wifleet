@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Refine, Authenticated } from "@refinedev/core";
+import { Refine, Authenticated, useGetIdentity } from "@refinedev/core";
 import { RefineKbar, RefineKbarProvider } from "@refinedev/kbar";
 import routerBindings, {
   CatchAllNavigate,
@@ -8,7 +8,7 @@ import routerBindings, {
   DocumentTitleHandler,
 } from "@refinedev/react-router";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
-import { App as AntdApp, ConfigProvider, Spin } from "antd";
+import { App as AntdApp, Spin } from "antd";
 // [C11] Semantic icons: KeyOutlined for handshakes, CompassOutlined for rogue AP
 import { DashboardOutlined, SettingOutlined, WifiOutlined, RadarChartOutlined, ThunderboltOutlined, UserOutlined, ApiOutlined, WarningOutlined, EyeOutlined, SafetyCertificateOutlined, KeyOutlined, CompassOutlined, BarChartOutlined, FileTextOutlined } from "@ant-design/icons";
 
@@ -18,7 +18,8 @@ import { authProvider } from "./services/authProvider";
 import { WebSocketProvider } from "./contexts/WebSocketContext";
 import { KbarActions } from "./components/KbarActions";
 import { AppHeader } from "./components/AppHeader";
-import { appTheme } from "./theme";
+import { ThemeModeProvider, ThemeProfileSync } from "./theme/ThemeModeProvider";
+import type { AuthUser } from "./services/authProvider";
 import { AppLayout } from "./components/layout/AppLayout";
 import { NotFound } from "./components/layout/NotFound";
 import { useNotificationProvider } from "./providers/notificationProvider";
@@ -50,10 +51,16 @@ const PageFallback = () => (
   </div>
 );
 
+// [F3] Adopt the theme saved in the signed-in user's profile.
+const ThemeSyncFromProfile = () => {
+  const { data: user } = useGetIdentity<AuthUser>();
+  return <ThemeProfileSync userId={user?.id} />;
+};
+
 function App() {
   return (
     <BrowserRouter>
-      <ConfigProvider theme={appTheme}>
+      <ThemeModeProvider>
         <AntdApp notification={{ placement: "topRight", top: 60 }}>
           <RefineKbarProvider>
             <Refine
@@ -206,6 +213,7 @@ function App() {
                     >
                       <WebSocketProvider>
                         <KbarActions />
+                        <ThemeSyncFromProfile />
                         <AppLayout Header={AppHeader}>
                           <Suspense fallback={<PageFallback />}>
                             <Outlet />
@@ -259,7 +267,7 @@ function App() {
             </Refine>
           </RefineKbarProvider>
         </AntdApp>
-      </ConfigProvider>
+      </ThemeModeProvider>
     </BrowserRouter>
   );
 }

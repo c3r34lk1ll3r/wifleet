@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import { useNavigate } from "react-router-dom";
-import { Layout, Space, Tag, Badge, Tooltip, Popover, theme, Typography } from "antd";
+import { Layout, Space, Tag, Badge, Tooltip, Popover, Dropdown, theme, Typography, type MenuProps } from "antd";
 import {
   ThunderboltOutlined,
   WifiOutlined,
@@ -9,6 +9,9 @@ import {
   SignalFilled,
   LoadingOutlined,
   MenuOutlined,
+  SunOutlined,
+  MoonOutlined,
+  DesktopOutlined,
 } from "@ant-design/icons";
 import { AuthUser } from "../services/authProvider";
 import { fetchDeviceInfoById, getHoppingStatus } from "../services/apiService";
@@ -20,6 +23,7 @@ import { useWebSocket } from "../contexts/WebSocketContext";
 import { NotificationCenter } from "./NotificationCenter";
 import { useAppLayout } from "./layout/AppLayout";
 import { useSemanticColors } from "../theme/semantic";
+import { useThemeMode, type ThemeMode } from "../theme/ThemeModeProvider";
 
 const { Text } = Typography;
 
@@ -125,6 +129,36 @@ const DevicePill: React.FC<{ status: DeviceStatus; onClick: () => void }> = ({ s
         <span style={{ opacity: 0.75 }}>{latencyLabel}</span>
       </button>
     </Tooltip>
+  );
+};
+
+// [F3] Light / Dark / System switcher.
+const THEME_OPTIONS: { key: ThemeMode; label: string; icon: React.ReactNode }[] = [
+  { key: "light", label: "Light", icon: <SunOutlined /> },
+  { key: "dark", label: "Dark", icon: <MoonOutlined /> },
+  { key: "system", label: "System", icon: <DesktopOutlined /> },
+];
+
+const ThemeSwitcher: React.FC = () => {
+  const { mode, resolved, setMode } = useThemeMode();
+  const current = THEME_OPTIONS.find((o) => o.key === mode)!;
+  const items: MenuProps["items"] = THEME_OPTIONS.map((o) => ({ key: o.key, label: o.label, icon: o.icon }));
+  return (
+    <Dropdown
+      trigger={["click"]}
+      placement="bottomRight"
+      menu={{ items, selectable: true, selectedKeys: [mode], onClick: ({ key }) => setMode(key as ThemeMode) }}
+    >
+      <Tooltip title={`Theme: ${current.label}${mode === "system" ? ` (${resolved})` : ""}`}>
+        <button
+          type="button"
+          aria-label={`Theme: ${current.label}. Change theme`}
+          style={{ ...headerButtonReset, fontSize: 16, display: "flex" }}
+        >
+          {current.icon}
+        </button>
+      </Tooltip>
+    </Dropdown>
   );
 };
 
@@ -243,6 +277,8 @@ export const AppHeader: React.FC = () => {
             </Tag>
           </button>
         </Tooltip>
+
+        <ThemeSwitcher />
 
         <Popover
           trigger="click"

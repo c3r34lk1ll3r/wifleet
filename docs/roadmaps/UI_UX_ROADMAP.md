@@ -136,8 +136,32 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   - *Seen, not changed:* the dashboard's 10 s refresh re-animates its charts and hides bar
     labels mid-animation (→ T2/F5). The alert-type label map misses `deauth_flood` (shows the raw
     key in Recent Activity / rogue alerts).
-- [ ] **F3 — Dark mode (S, after F2).** `theme.darkAlgorithm`, toggled from the user menu and
+- [x] **F3 — Dark mode (S, after F2).** `theme.darkAlgorithm`, toggled from the user menu and
   stored in the profile. Useful for field and low-light work.
+  **Done (2026-12-02):**
+  - `src/theme/ThemeModeProvider.tsx`: Light / Dark / **System** (default, follows
+    `prefers-color-scheme` live) with `theme.darkAlgorithm`. Cached in localStorage so the
+    login page and first paint are already right, and saved to the profile; `ThemeProfileSync`
+    adopts the profile value after sign-in, so the choice follows the user across browsers.
+    Switcher in the header (sun / moon / monitor; moves to the avatar menu with U3).
+  - `ThemeDocumentSync` sets `color-scheme` and `--wf-*` CSS variables on `<html>`.
+    `index.css` uses them for what antd doesn't theme: recharts tick text, grid and axis lines,
+    the default tooltip (inline styles → `!important`), legend text, page background.
+  - Categorical series switch to the palette's dark steps automatically (`isDarkToken`).
+  - **Server bug fixed along the way:** `POST /api/profile` overwrote every field. Saving the
+    display name in Settings nulled the rest of the profile and reset `theme`. It is now a
+    partial update (`server/profileHelpers.ts#mergeProfilePatch`, 6 new tests). `theme` is
+    validated (`light|dark|system`, else 400).
+  - Migration v1 (`PRAGMA user_version`): the `theme` column defaulted to `'dark'` but no
+    client ever used it. Existing values are reset to `'system'` once, so nobody gets switched
+    to dark unasked. Verified on a simulated old DB: dark → system, display name kept, and a
+    later explicit `dark` survives restarts.
+  - Verified in the browser with a mock agent: OS-dark login page; live OS switch; header
+    choice → localStorage + profile; a profile value is adopted over a stale local cache;
+    dashboard and threats in dark; recharts tooltip (#1f1f1f), ticks and grid themed. Zero
+    `[antd:` warnings. `tsc` (front + server) clean, build OK, `npm test` 21/21.
+  - *Not themed:* OpenStreetMap tiles on the AP/client maps stay light (a dark tile layer
+    would need another tile provider).
 - [x] **F4 — Clear antd v6 deprecations (S).** `direction`→`orientation`,
   `valueStyle`→`styles.content`, `destroyOnClose`→`destroyOnHidden`, `Alert message`→`title`.
   *Verify:* the console on every route shows no `[antd:` warnings.
@@ -331,3 +355,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   version; bundle −21% gzip; zero dev-mode antd warnings. `tsc` clean, build OK, `npm test` 15/15.
 - **2026-12-01 — F2.** Theme module + semantic colours; 214 → 0 hard-coded colours outside
   `src/theme/`; charts reworked to pass the dataviz validator; header follows the theme.
+- **2026-12-02 — F3.** Light / dark / system theme with profile persistence; partial-update
+  fix for `POST /api/profile`; one-time theme-default migration.

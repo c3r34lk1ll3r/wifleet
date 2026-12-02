@@ -126,6 +126,8 @@ export interface UserProfile {
   api_key: string | null;
   preferred_band: 'all' | '2.4GHz' | '5GHz';
   auto_scan_on_connect: boolean;
+  /** [F3] UI theme mode; 'system' follows the OS. */
+  theme?: 'light' | 'dark' | 'system';
 }
 
 // Profile API calls

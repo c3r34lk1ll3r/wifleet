@@ -3,6 +3,7 @@ import Database, { type Database as DatabaseType } from 'better-sqlite3';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { DEFAULT_THEME_MODE, mergeProfilePatch, type ThemeMode } from './profileHelpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -173,6 +174,19 @@ try {
   console.log('Device migration completed');
 }
 
+// Migration v1 [F3]: the `theme` column defaulted to 'dark' but no client ever
+// read or wrote it, so every stored value is that default — not a choice.
+// Reset them to follow the OS; explicit choices made from now on are kept.
+try {
+  const version = db.pragma('user_version', { simple: true }) as number;
+  if (version < 1) {
+    db.prepare(`UPDATE user_profiles SET theme = ? WHERE theme = 'dark' OR theme IS NULL`).run(DEFAULT_THEME_MODE);
+    db.pragma('user_version = 1');
+  }
+} catch (error) {
+  console.error('Theme migration failed:', getErrorMessage(error));
+}
+
 // Prepared statements for security (prevents SQL injection)
 const statements = {
   // User operations
@@ -306,7 +320,7 @@ export interface UserProfile {
   api_key: string | null;
   preferred_band: 'all' | '2.4GHz' | '5GHz';
   auto_scan_on_connect: boolean;
-  theme: 'dark' | 'light';
+  theme: ThemeMode;
   updated_at?: string;
 }
 
@@ -437,7 +451,7 @@ export const getProfile = (userId: number): UserProfile | null => {
     api_key: profile.api_key,
     preferred_band: profile.preferred_band || 'all',
     auto_scan_on_connect: Boolean(profile.auto_scan_on_connect),
-    theme: profile.theme || 'dark',
+    theme: (profile.theme as ThemeMode) || DEFAULT_THEME_MODE,
     updated_at: profile.updated_at,
   };
 };
@@ -445,15 +459,18 @@ export const getProfile = (userId: number): UserProfile | null => {
 export const upsertProfile = (userId: number, profileData: Partial<UserProfile>): UserProfile => {
   const now = new Date().toISOString();
   const existing = getProfile(userId);
-  
+  // [F3] Partial update: fields the caller didn't send keep their stored value
+  // (saving the display name used to null every other field and reset theme).
+  const merged = mergeProfilePatch(existing, profileData);
+
   // Sanitize inputs
-  const displayName = profileData.display_name ? sanitizeInput(profileData.display_name).substring(0, 100) : null;
-  const deviceIp = profileData.device_ip ? sanitizeInput(profileData.device_ip) : null;
-  const devicePort = profileData.device_port ?? 8080;
-  const apiKey = profileData.api_key ? sanitizeInput(profileData.api_key) : null;
-  const preferredBand = profileData.preferred_band || 'all';
-  const autoScan = profileData.auto_scan_on_connect ? 1 : 0;
-  const theme = profileData.theme || 'dark';
+  const displayName = merged.display_name ? sanitizeInput(merged.display_name).substring(0, 100) : null;
+  const deviceIp = merged.device_ip ? sanitizeInput(merged.device_ip) : null;
+  const devicePort = merged.device_port ?? 8080;
+  const apiKey = merged.api_key ? sanitizeInput(merged.api_key) : null;
+  const preferredBand = merged.preferred_band || 'all';
+  const autoScan = merged.auto_scan_on_connect ? 1 : 0;
+  const theme = merged.theme;
   
   // Validate
   if (deviceIp && !isValidIP(deviceIp)) {
@@ -483,7 +500,7 @@ export const upsertProfile = (userId: number, profileData: Partial<UserProfile>)
     api_key: apiKey,
     preferred_band: preferredBand as 'all' | '2.4GHz' | '5GHz',
     auto_scan_on_connect: Boolean(autoScan),
-    theme: theme as 'dark' | 'light',
+    theme,
     updated_at: now,
   };
 };

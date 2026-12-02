@@ -72,7 +72,7 @@ No hex/rgba colours in pages or components: they all live in `src/theme/` (a che
 1. antd semantics — Tag/Badge presets (`color="blue"`, `"success"`), `Text type="danger"`, `Alert type`.
 2. `useSemanticColors()` from `src/theme/semantic.ts` for meaning — `tone("good"|"warning"|"serious"|"critical"|"info"|"neutral")`, `toneBg`/`toneBorder`, `severity()`, `security()`/`securityTone()`, `signal(dbm)`, `accent()` for category identity, `series(i)` for per-device chart series, `toneTagColor()` for Tag presets.
 3. `theme.useToken()` for neutrals (borders, fills, secondary text).
-Status colours always sit next to a text label or icon. Chart series use `series(i)` (validated categorical palette, never cycled; scatter/map views are only validated for 3 series). Everything resolves through antd tokens, so it follows dark mode.
+Dark mode: `src/theme/ThemeModeProvider.tsx` (`useThemeMode()` → light/dark/system; header switcher). The choice is cached in localStorage (`wifleet.theme`) and saved to the profile (`theme` column; `POST /api/profile` is a partial update — only sent fields change). Things antd doesn't theme (recharts axes/grid/tooltip, page background) read `--wf-*` CSS variables that ThemeDocumentSync sets on `<html>` (see `index.css`). Status colours always sit next to a text label or icon. Chart series use `series(i)` (validated categorical palette, never cycled; scatter/map views are only validated for 3 series). Everything resolves through antd tokens, so it follows dark mode.
 
 ### TypeScript config
 - Frontend (`tsconfig.json`): strict mode, `noEmit: true` (Vite handles bundling), `moduleResolution: bundler`
