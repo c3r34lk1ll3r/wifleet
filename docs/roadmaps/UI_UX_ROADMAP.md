@@ -182,11 +182,35 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     dispatching `window` events. Invalidations are coalesced, at most one per 2 s per key.
   - *Agent follow-up:* add a `GET /api/stats` counts endpoint, with proxy fan-out and
     `_device_id` tagging, so the Dashboard stops downloading full lists to count them.
-- [ ] **F6 — `PageContainer` / `PageHeader` components (S).** *(Found during F1: at 390px the
-  Offensive Tools header row — device select + Refresh — doesn't wrap and overflows by ~80px.
-  A shared PageHeader with `flex-wrap` fixes it everywhere.)* Title, subtitle, device-scope slot,
-  action slot and responsive padding. Every page uses them, which replaces the copy-pasted header
-  block and the `index.css` `!important` hacks.
+- [x] **F6 — `PageContainer` / `PageHeader` components (S).**
+  **Done (2026-12-02):** `src/components/layout/PageContainer.tsx`.
+  - `PageContainer`: page root, a column with a 24px gap (12px on phones) and no padding of
+    its own. Pages used to add 24px on top of the shell's 24px.
+  - `PageHeader`: `icon`, `title`, `subtitle`, `extra` (actions; always wrap), `back`, and
+    `children` (content inside the header card, e.g. stat rows).
+  - Migrated all 16 app pages: dashboard, AP/client list + detail, probes, spectrum,
+    handshakes, threats, defense config, SIEM, offensive tools, rogue AP, reports, settings.
+    Alert detail keeps its severity-accent header by design; it lost only the doubled
+    padding, and its top row now wraps.
+  - Removed the per-page `marginBottom` stacking (settings, SIEM, spectrum) and the
+    `index.css` attribute-selector padding hack.
+  - **Mobile, measured at 390px:** no page overflows horizontally any more (was: Offensive
+    Tools 469px). Rogue AP's NAT/capture button rows now wrap (were 480px).
+  - **Fixed along the way:**
+    - *Header regression from F3:* the theme button made the header's right group wrap onto a
+      second row that the fixed 56px header clipped, so the bell and account vanished on
+      phones. The header no longer wraps; on mobile the attack count is badge-only and the
+      account is an icon with an email tooltip. The device pill no longer gets its own
+      scrollbar (also R1).
+    - *Dark-mode gap from F2/F3:* the ~180 static `message.*` toasts rendered outside the
+      themed tree (antd: "Static function can not consume context like dynamic theme"). Fixed
+      in one place with `ConfigProvider.config({ holderRender })` in ThemeModeProvider;
+      verified a dark toast, warning gone.
+    - *AP signal chart:* the "Excellent / Good / Weak" threshold labels were clipped off the
+      right edge. Since F2 they are the only carrier of the quality bands' meaning, so the chart
+      now has a right margin (plus a wider Y axis so "dBm" doesn't wrap).
+  - *Found during F6, fixed right after (U2):* AP detail treated a failed load as loading,
+    so an offline device or unknown BSSID spun forever; see the U2 detail-page entry.
 
 ## Phase 1 — Device context and connection state (largest usability gain)
 
@@ -215,6 +239,22 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     Verified live: unreachable → disabled + banner; mock agent starts → re-enabled in <1 s
     with no refresh; agent stops → disabled again in ~7.5 s.
   - [ ] The banner and "—" tiles for the other pages (Dashboard, list tables) are still open.
+  - [x] **Detail pages: error states instead of endless spinners (2026-12-02).**
+    - The proxy's AP/client detail routes now tell apart **404** "no device knows it" and
+      **502** "no device answered", via `proxyHelpers.classifyLookup` (5 tests).
+      `DeviceResult` carries the HTTP `status`, because the agent answers an unknown BSSID
+      with a real HTTP 404, which `fanOut` used to record only as `ok:false`; without the
+      status it would have been misread as "unreachable".
+    - `fetchClient` throws `HttpError` (status + the server's `error` text) instead of a
+      generic "Request failed: 404".
+    - New `components/DetailLoadError.tsx` turns that into guidance with Retry and Back
+      (warning for not found, error for unreachable). Used by AP and client detail.
+    - A failed *refresh* keeps the data on screen and shows a toast. Client detail no longer
+      blanks to a spinner on every refresh. Dropped the "Access point details loaded" toast
+      that fired on every load.
+    - Verified with the mock agent: known AP → data; unknown BSSID → "Access point not found";
+      agent stopped + Refresh → data kept + toast; reload with agent stopped → "No capture
+      device could be reached"; client detail likewise.
 - [ ] **U3 — Header redesign (M).**
   - Replace the scrolling device pills with one "Devices 1/2 online" dropdown that lists each
     device with status, channel and latency, and links to the device page.
@@ -303,7 +343,8 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 
 ## Phase 4 — Responsive and accessibility
 
-- [ ] **R1 — Mobile header (S, comes with U3).**
+- [ ] **R1 — Mobile header (S, comes with U3).** *Partly done in F6: the header never wraps or
+  clips; the attack count and account compact on phones. The device-pill dropdown is still U3.*
 - [ ] **R2 — Mobile tables (M).** Below 576 px, render rows as compact cards (primary field,
   signal, ⋯) instead of a horizontally scrolling table.
 - [ ] **R3 — Accessibility pass (S).** *Done except the contrast check, which waits for F2/F3.*
@@ -357,3 +398,7 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   `src/theme/`; charts reworked to pass the dataviz validator; header follows the theme.
 - **2026-12-02 — F3.** Light / dark / system theme with profile persistence; partial-update
   fix for `POST /api/profile`; one-time theme-default migration.
+- **2026-12-02 — F6.** PageContainer/PageHeader on all pages; no horizontal overflow at 390px;
+  mobile header clipping fixed; static antd toasts themed; AP signal threshold labels visible.
+- **2026-12-02 — U2 (detail pages).** 404 vs 502 for detail lookups; `HttpError`;
+  `DetailLoadError` replaces the endless spinner; refresh failures keep data.

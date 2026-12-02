@@ -9,7 +9,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractDeviceId, stripDeviceId, buildWarnings, DeviceResult } from './proxyHelpers.js';
+import { extractDeviceId, stripDeviceId, buildWarnings, classifyLookup, DeviceResult } from './proxyHelpers.js';
 import type { Device } from './database.js';
 
 const device = (id: number, name: string): Device => ({
@@ -76,4 +76,46 @@ test('buildWarnings reports only failed devices, tagged by name and id', () => {
 test('buildWarnings is empty when all devices succeed', () => {
   const results: DeviceResult<unknown>[] = [{ device: device(1, 'roof'), ok: true, data: {} }];
   assert.deepEqual(buildWarnings(results), []);
+});
+
+// [U2] Single-entity lookups (AP / client detail) must tell "nobody has it"
+// apart from "nobody answered" — the page shows different guidance for each.
+test('classifyLookup: found when any device returns the entity', () => {
+  const results: DeviceResult<any>[] = [
+    { device: device(1, 'A'), ok: false, error: 'timeout' },
+    { device: device(2, 'B'), ok: true, data: { access_point: { bssid: 'x' } } },
+  ];
+  assert.equal(classifyLookup(results, (d) => !!d?.access_point), 'found');
+});
+
+test('classifyLookup: not_found when some device answered without it', () => {
+  const results: DeviceResult<any>[] = [
+    { device: device(1, 'A'), ok: false, error: 'timeout' },
+    { device: device(2, 'B'), ok: true, data: {} },
+  ];
+  assert.equal(classifyLookup(results, (d) => !!d?.access_point), 'not_found');
+});
+
+test('classifyLookup: unreachable when no device answered at all', () => {
+  const results: DeviceResult<any>[] = [
+    { device: device(1, 'A'), ok: false, error: 'ECONNREFUSED' },
+    { device: device(2, 'B'), ok: false, error: 'timeout' },
+  ];
+  assert.equal(classifyLookup(results, (d) => !!d?.access_point), 'unreachable');
+});
+
+test('classifyLookup: an agent answering 404 counts as not_found, not unreachable', () => {
+  // The agent returns HTTP 404 for an unknown BSSID; fanOut marks that ok:false.
+  const results: DeviceResult<any>[] = [
+    { device: device(1, 'A'), ok: false, status: 404, error: 'HTTP 404 Not Found' },
+  ];
+  assert.equal(classifyLookup(results, (d) => !!d?.access_point), 'not_found');
+});
+
+test('classifyLookup: auth or server errors still count as unreachable', () => {
+  const results: DeviceResult<any>[] = [
+    { device: device(1, 'A'), ok: false, status: 401, error: 'HTTP 401 Unauthorized' },
+    { device: device(2, 'B'), ok: false, status: 500, error: 'HTTP 500' },
+  ];
+  assert.equal(classifyLookup(results, (d) => !!d?.access_point), 'unreachable');
 });

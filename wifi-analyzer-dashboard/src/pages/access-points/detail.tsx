@@ -65,6 +65,8 @@ import { getSignalColor, formatBytes, formatDuration } from "../../utils/formatt
 import { severityTone, SIGNAL_THRESHOLDS, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
 import { SeverityIcon } from "../../components/SeverityIcon";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { DetailLoadError } from "../../components/DetailLoadError";
+import { getErrorMessage } from "../../utils/errors";
 
 const { Text } = Typography;
 
@@ -108,6 +110,8 @@ export const AccessPointDetailPage: React.FC = () => {
   const { data: user } = useGetIdentity<AuthUser>();
   const [loading, setLoading] = useState(false);
   const [apDetail, setApDetail] = useState<AccessPointDetail | null>(null);
+  // [U2] Last load failure; shown as an error state when there's no data yet.
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
   const [detectedBy, setDetectedBy] = useState<number[]>([]);
   const [mapViewMode, setMapViewMode] = useState<"scatter" | "geo">("geo");
@@ -126,10 +130,12 @@ export const AccessPointDetailPage: React.FC = () => {
       const response: AccessPointDetailResponse = await fetchAccessPointDetail(bssid);
       setApDetail(response.access_point);
       setDetectedBy(response._detected_by ?? []);
-      message.success("Access point details loaded");
+      setLoadError(null);
     } catch (error) {
-      message.error((error as Error).message || "Failed to load access point details");
-      setApDetail(null);
+      setLoadError(error);
+      // A failed refresh keeps the data already on screen; say so in a toast.
+      // With nothing loaded yet, the page shows the error state instead.
+      if (apDetail) message.error(getErrorMessage(error) || "Failed to refresh access point details");
     } finally {
       setLoading(false);
     }
@@ -272,7 +278,19 @@ export const AccessPointDetailPage: React.FC = () => {
     },
   ];
 
-  if (loading || !apDetail) {
+  if (!apDetail) {
+    if (loadError && !loading) {
+      return (
+        <DetailLoadError
+          entity="access point"
+          id={bssid ?? ""}
+          icon={<WifiOutlined />}
+          error={loadError}
+          onRetry={loadAccessPointDetail}
+          back={{ label: "Access points", onClick: () => navigate("/access-points") }}
+        />
+      );
+    }
     return (
       <div style={{ padding: 24, textAlign: "center" }}>
         <Spin size="large" />

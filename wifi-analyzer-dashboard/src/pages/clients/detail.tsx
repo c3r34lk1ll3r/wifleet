@@ -34,7 +34,6 @@ import {
   EyeInvisibleOutlined,
   RadarChartOutlined,
   DisconnectOutlined,
-  ArrowLeftOutlined,
 } from "@ant-design/icons";
 import {
   LineChart,
@@ -59,6 +58,7 @@ import { getSignalColor, formatBytes, formatDuration } from "../../utils/formatt
 import { DeviceInfo } from "../../types/device";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { DetailLoadError } from "../../components/DetailLoadError";
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -80,7 +80,8 @@ export const ClientDetailPage: React.FC = () => {
   const routeDeviceId: number | undefined = (location.state as any)?.deviceId;
   const { data: user } = useGetIdentity<AuthUser>();
   const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // [U2] Last load failure; shown as an error state when there's no data yet.
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [clientDetail, setClientDetail] = useState<ClientDetail | null>(null);
   const [bestDeviceId, setBestDeviceId] = useState<number | undefined>(undefined);
   const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
@@ -100,11 +101,11 @@ export const ClientDetailPage: React.FC = () => {
     }
 
     setLoading(true);
-    setLoadError(null);
     try {
       const response: ClientDetailResponse = await fetchClientDetail(clientMac, routeDeviceId);
       setClientDetail(response.client);
       setDetectedBy(response._detected_by ?? []);
+      setLoadError(null);
       const devId = response._best_device_id;
       setBestDeviceId(devId);
       if (devId) {
@@ -114,9 +115,9 @@ export const ClientDetailPage: React.FC = () => {
           .catch(() => setDeviceUnreachable(true));
       }
     } catch (error) {
-      const msg = (error as Error).message || "Failed to load client details";
-      setLoadError(msg);
-      setClientDetail(null);
+      setLoadError(error);
+      // A failed refresh keeps the data already on screen; say so in a toast.
+      if (clientDetail) message.error(getErrorMessage(error) || "Failed to refresh client details");
     } finally {
       setLoading(false);
     }
@@ -237,33 +238,22 @@ export const ClientDetailPage: React.FC = () => {
     },
   ];
 
-  if (loading) {
+  if (!clientDetail) {
+    if (loadError && !loading) {
+      return (
+        <DetailLoadError
+          entity="client"
+          id={clientMac ?? ""}
+          icon={<UserOutlined />}
+          error={loadError}
+          onRetry={loadClientDetail}
+          back={{ label: "Clients", onClick: () => navigate("/clients") }}
+        />
+      );
+    }
     return (
       <div style={{ padding: 24, textAlign: "center" }}>
         <Spin size="large" />
-      </div>
-    );
-  }
-
-  if (loadError || !clientDetail) {
-    return (
-      <div style={{ padding: 24 }}>
-        <Space orientation="vertical" style={{ width: "100%" }}>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/clients")}>
-            Back to Clients
-          </Button>
-          <Alert
-            type="error"
-            showIcon
-            title="Failed to load client details"
-            description={loadError ?? "Client not found"}
-            action={
-              <Button size="small" onClick={loadClientDetail}>
-                Retry
-              </Button>
-            }
-          />
-        </Space>
       </div>
     );
   }

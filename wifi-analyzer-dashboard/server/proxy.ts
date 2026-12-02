@@ -22,7 +22,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { getEnabledDevices, getDevice, Device } from './database.js';
 import { readCertFiles } from './certs.js';
-import { DeviceResult, extractDeviceId, stripDeviceId, buildWarnings } from './proxyHelpers.js';
+import { DeviceResult, extractDeviceId, stripDeviceId, buildWarnings, classifyLookup } from './proxyHelpers.js';
 
 const router = Router();
 
@@ -104,12 +104,12 @@ async function fanOut<T>(
 
         if (!r.ok) {
           debugLog(`[proxy←device] GET ${url} → ${r.status} ${r.statusText} (device: ${device.name})`);
-          return { device, ok: false, error: `HTTP ${r.status} ${r.statusText}` };
+          return { device, ok: false, status: r.status, error: `HTTP ${r.status} ${r.statusText}` };
         }
 
         const data = (await r.json()) as T;
         debugLog(`[proxy←device] GET ${url} → ${r.status} OK (device: ${device.name})`);
-        return { device, ok: true, data };
+        return { device, ok: true, status: r.status, data };
       } catch (err: unknown) {
         debugLog(`[proxy←device] GET ${url} → ERROR: ${getErrorMessage(err, 'Connection failed')} (device: ${device.name})`);
         return { device, ok: false, error: getErrorMessage(err, 'Connection failed') };
@@ -529,7 +529,12 @@ router.get('/access-points/:bssid', async (req: AuthenticatedRequest, res: Respo
   const bssid = encodeURIComponent(req.params.bssid as string);
   const results = await fanOut<any>(devices, `/ap/${bssid}`);
   const successful = results.filter((r) => r.ok && r.data?.access_point);
-  if (successful.length === 0) {
+  const outcome = classifyLookup(results, (d: any) => !!d?.access_point);
+  if (outcome === 'unreachable') {
+    res.status(502).json({ error: 'No capture device could be reached', _warnings: buildWarnings(results) });
+    return;
+  }
+  if (outcome === 'not_found') {
     res.status(404).json({ error: 'AP not found', _warnings: buildWarnings(results) });
     return;
   }
@@ -679,7 +684,12 @@ router.get('/clients/:mac', async (req: AuthenticatedRequest, res: Response) => 
   const mac = encodeURIComponent(req.params.mac as string);
   const results = await fanOut<any>(targets, `/client/${mac}`);
   const successful = results.filter((r) => r.ok && r.data?.client);
-  if (successful.length === 0) {
+  const outcome = classifyLookup(results, (d: any) => !!d?.client);
+  if (outcome === 'unreachable') {
+    res.status(502).json({ error: 'No capture device could be reached', _warnings: buildWarnings(results) });
+    return;
+  }
+  if (outcome === 'not_found') {
     res.status(404).json({ error: 'Client not found', _warnings: buildWarnings(results) });
     return;
   }

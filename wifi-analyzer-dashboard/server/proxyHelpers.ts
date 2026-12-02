@@ -12,6 +12,8 @@ export interface DeviceResult<T> {
   ok: boolean;
   data?: T;
   error?: string;
+  /** HTTP status when the device answered (absent on network error / timeout). */
+  status?: number;
 }
 
 // Structural shape of the parts of an Express request we read for device routing.
@@ -46,4 +48,23 @@ export function buildWarnings(results: DeviceResult<any>[]): string[] {
   return results
     .filter((r) => !r.ok)
     .map((r) => `Device "${r.device.name}" (${r.device.id}): ${r.error ?? 'offline'}`);
+}
+
+export type LookupOutcome = 'found' | 'not_found' | 'unreachable';
+
+/**
+ * [U2] Classify a fan-out lookup of one entity (AP / client detail).
+ * `unreachable` = no device answered at all (agent down, network, auth);
+ * `not_found`   = at least one device answered, none has the entity.
+ * Routes map these to 200 / 404 / 502 so the UI can say which it is.
+ */
+export function classifyLookup<T>(
+  results: DeviceResult<T>[],
+  hasEntity: (data: T | undefined) => boolean,
+): LookupOutcome {
+  if (results.some((r) => r.ok && hasEntity(r.data))) return 'found';
+  // The agent answers an unknown BSSID with HTTP 404 — that's a real answer.
+  // Network errors, timeouts, auth failures and 5xx are not.
+  if (results.some((r) => r.ok || r.status === 404)) return 'not_found';
+  return 'unreachable';
 }
