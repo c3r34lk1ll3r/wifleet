@@ -38,6 +38,40 @@ body {
   color: var(--wf-text) !important;
 }
 
+/* ── [F6] Page scaffolding (components/layout/PageContainer.tsx) ───────── */
+.page-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.page-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page-header-title {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.page-header-icon {
+  margin-right: 8px;
+}
+.page-header-extra {
+  max-width: 100%;
+}
+@media (max-width: 575.98px) {
+  .page-container {
+    gap: 12px;
+  }
+  .page-header .ant-typography h2,
+  .page-header h2.ant-typography {
+    font-size: 20px !important;
+  }
+}
+
 /* App shell content area (components/layout/AppLayout.tsx). Same spacing as
    Refine's ThemedLayout had: 24px, 12px below the sm breakpoint. */
 .app-content {
@@ -73,13 +107,6 @@ body {
     line-height: 1.4 !important;
   }
 
-  /* Pages use padding:24 on their root div — reclaim horizontal space.
-     (Before F1 this targeted .ant-layout-content's direct child, which was the
-     layout wrapper, so it never matched a page.) */
-  .app-content > div[style*="padding: 24"],
-  .app-content > div[style*="padding:24"] {
-    padding: 12px !important;
-  }
 
   /* Card body padding is a common horizontal-space hog on narrow screens. */
   .ant-card-body {

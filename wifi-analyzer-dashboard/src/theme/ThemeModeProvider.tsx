@@ -107,6 +107,17 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [resolved],
   );
 
+  // The app calls antd's static message.* API (~180 call sites). Static calls
+  // render outside the React tree, so they don't see this ConfigProvider and
+  // would stay light in dark mode. holderRender wraps them in the same theme.
+  // Set during render (not in an effect) because child effects run first and
+  // a page may toast while mounting.
+  useMemo(() => {
+    ConfigProvider.config({
+      holderRender: (children) => <ConfigProvider theme={themeConfig}>{children}</ConfigProvider>,
+    });
+  }, [themeConfig]);
+
   const value = useMemo(() => ({ mode, resolved, setMode, adoptMode }), [mode, resolved, setMode, adoptMode]);
 
   return (

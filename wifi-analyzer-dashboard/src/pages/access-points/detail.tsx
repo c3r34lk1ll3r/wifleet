@@ -22,7 +22,6 @@ import {
   Empty,
 } from "antd";
 import {
-  ArrowLeftOutlined,
   ReloadOutlined,
   WifiOutlined,
   LockOutlined,
@@ -65,8 +64,9 @@ import { AccessPointDetail, AccessPointDetailResponse, ConnectedClient } from ".
 import { getSignalColor, formatBytes, formatDuration } from "../../utils/formatters";
 import { severityTone, SIGNAL_THRESHOLDS, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
 import { SeverityIcon } from "../../components/SeverityIcon";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const ALERT_TYPE_LABEL: Partial<Record<AlertType, string>> = {
   evil_twin: "Evil Twin",
@@ -312,16 +312,28 @@ export const AccessPointDetailPage: React.FC = () => {
     }));
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-        <Card>
-          <Space style={{ marginBottom: 16 }}>
-            <Button
-              icon={<ArrowLeftOutlined />}
-              onClick={() => navigate("/access-points")}
-            >
-              Back to List
-            </Button>
+    <PageContainer>
+        <PageHeader
+          back={{ label: "Access points", onClick: () => navigate("/access-points") }}
+          icon={<WifiOutlined />}
+          title={<>
+            {apDetail.ssid || <Text type="secondary" italic>Hidden Network</Text>}
+            {apDetail.ssid_hidden && (
+              <Tag color="orange" icon={<EyeOutlined />} style={{ marginLeft: 12, verticalAlign: 'middle', fontSize: 12 }}>Hidden SSID</Tag>
+            )}
+          </>}
+          subtitle={<>
+            <Text code style={{ fontSize: 16 }}>{apDetail.bssid}</Text>
+            <Tag color={getSignalColor(apDetail.signal_strength)} style={{ marginLeft: 12 }}>
+              {apDetail.signal_strength} dBm
+            </Tag>
+            {apDetail.ssid_discovered_via && (
+              <Tag color="cyan" style={{ marginLeft: 8 }}>
+                Discovered via {apDetail.ssid_discovered_via}
+              </Tag>
+            )}
+          </>}
+          extra={<>
             <Button
               type="primary"
               icon={<ReloadOutlined />}
@@ -345,24 +357,8 @@ export const AccessPointDetailPage: React.FC = () => {
             >
               Launch Attack
             </Button>
-          </Space>
-
-          <Title level={2}>
-            <WifiOutlined /> {apDetail.ssid || <Text type="secondary" italic>Hidden Network</Text>}
-            {apDetail.ssid_hidden && (
-              <Tag color="orange" icon={<EyeOutlined />} style={{ marginLeft: 12, verticalAlign: 'middle', fontSize: 12 }}>Hidden SSID</Tag>
-            )}
-          </Title>
-          <Text code style={{ fontSize: 16 }}>{apDetail.bssid}</Text>
-          <Tag color={getSignalColor(apDetail.signal_strength)} style={{ marginLeft: 12 }}>
-            {apDetail.signal_strength} dBm
-          </Tag>
-          {apDetail.ssid_discovered_via && (
-            <Tag color="cyan" style={{ marginLeft: 8 }}>
-              Discovered via {apDetail.ssid_discovered_via}
-            </Tag>
-          )}
-        </Card>
+          </>}
+        />
 
         <Tabs defaultActiveKey="overview" items={[
           { key: "overview", label: "Overview", children: (<>
@@ -524,7 +520,9 @@ export const AccessPointDetailPage: React.FC = () => {
           { key: "signal", label: "Signal Analysis", children: (<>
             <Card title="Signal Strength Over Time">
               <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={signalChartData}>
+                {/* Right margin leaves room for the threshold labels, which are
+                    the only carrier of the quality bands' meaning. */}
+                <LineChart data={signalChartData} margin={{ top: 8, right: 72, left: 8, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" />
                   {/* [F2] Quality bands in neutral ink — the lines below are
                       coloured per device, so status hues here would collide.
@@ -540,7 +538,7 @@ export const AccessPointDetailPage: React.FC = () => {
                     />
                   ))}
                   <XAxis dataKey="time" />
-                  <YAxis domain={[-100, -30]} unit=" dBm" />
+                  <YAxis domain={[-100, -30]} unit=" dBm" width={72} />
                   <Tooltip formatter={(value: any, name: string | undefined) => [`${value} dBm`, name ?? ""]} />
                   <Legend />
                   {signalDeviceIds.map((deviceId, i) => (
@@ -922,7 +920,6 @@ export const AccessPointDetailPage: React.FC = () => {
             </Card>
           </>) },
         ]} />
-      </Space>
-    </div>
+    </PageContainer>
   );
 };

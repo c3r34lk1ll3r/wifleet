@@ -37,10 +37,11 @@ import dayjs from "dayjs";
 import { getSignalColor } from "../../utils/formatters";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 
 import { useSemanticColors } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
 export const ProbesPage: React.FC = () => {
   const sc = useSemanticColors();
@@ -245,19 +246,12 @@ export const ProbesPage: React.FC = () => {
     : 0;
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-        <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-              <Title level={2} style={{ margin: 0 }}>
-                <RadarChartOutlined /> Probe Requests Detected
-              </Title>
-              <Text type="secondary">
-                Monitoring client device probe requests searching for networks
-              </Text>
-            </div>
-            <Space wrap>
+    <PageContainer>
+        <PageHeader
+          icon={<RadarChartOutlined />}
+          title="Probe Requests Detected"
+          subtitle="Monitoring client device probe requests searching for networks"
+          extra={<>
               {/* [P2.4] Device picker. */}
               <DeviceSelector
                 value={selectedDeviceId}
@@ -273,10 +267,9 @@ export const ProbesPage: React.FC = () => {
               >
                 Refresh
               </Button>
-            </Space>
-          </div>
-
-          <Row gutter={16} style={{ marginTop: 24 }}>
+          </>}
+        >
+          <Row gutter={16}>
             <Col span={6}>
               <Card>
                 <Statistic
@@ -315,7 +308,7 @@ export const ProbesPage: React.FC = () => {
               </Card>
             </Col>
           </Row>
-        </Card>
+        </PageHeader>
 
         <Card title="All Probe Requests">
           <Input
@@ -371,7 +364,6 @@ export const ProbesPage: React.FC = () => {
             </Col>
           </Row>
         )}
-      </Space>
-    </div>
+    </PageContainer>
   );
 };

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import { useNavigate } from "react-router-dom";
 import {
-  Card,
   Table,
   Typography,
   message,
@@ -33,8 +32,9 @@ import { signalColumn } from "../../utils/tableColumns";
 import { RelativeTime } from "../../components/RelativeTime";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
 import { useSemanticColors } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export const AccessPointsPage: React.FC = () => {
   const sc = useSemanticColors();
@@ -243,19 +243,12 @@ export const AccessPointsPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 24 }}>
-      <Card>
-        <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-              <Title level={2} style={{ margin: 0 }}>
-                <WifiOutlined /> Access Points Detected
-              </Title>
-              <Text type="secondary">
-                {accessPoints.length} access point{accessPoints.length !== 1 ? "s" : ""} found
-              </Text>
-            </div>
-            <Space wrap>
+    <PageContainer>
+      <PageHeader
+        icon={<WifiOutlined />}
+        title="Access Points Detected"
+        subtitle={`${accessPoints.length} access point${accessPoints.length !== 1 ? "s" : ""} found`}
+        extra={<>
               {/* [P2.4] Device picker — re-fetches the AP list when changed. */}
               <DeviceSelector
                 value={selectedDeviceId}
@@ -286,8 +279,9 @@ export const AccessPointsPage: React.FC = () => {
               >
                 Refresh
               </Button>
-            </Space>
-          </div>
+        </>}
+      >
+        <Space orientation="vertical" size="large" style={{ width: "100%" }}>
 
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <Input
@@ -336,7 +330,7 @@ export const AccessPointsPage: React.FC = () => {
           </Spin>
 
         </Space>
-      </Card>
-    </div>
+      </PageHeader>
+    </PageContainer>
   );
 };

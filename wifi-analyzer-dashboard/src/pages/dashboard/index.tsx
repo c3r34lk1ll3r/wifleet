@@ -72,8 +72,9 @@ import {
   useSemanticColors,
   type SecurityLevel,
 } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text, Paragraph } = Typography;
+const { Title, Text } = Typography;
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -434,22 +435,17 @@ export const DashboardPage: React.FC = () => {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-
-        {/* ── Header ──────────────────────────────────────────────────────── */}
-        <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-              <Title level={2} style={{ margin: 0 }}>
-                <SecurityScanOutlined /> WiFleet Dashboard
-              </Title>
-              <Paragraph style={{ marginTop: 8, marginBottom: 0 }}>
-                Welcome back, <strong>{displayName || user?.email}</strong>. Monitor your capture devices,
-                detected networks and defensive alerts from this overview.
-              </Paragraph>
-            </div>
-            <Space wrap>
+    <PageContainer>
+        <PageHeader
+          icon={<SecurityScanOutlined />}
+          title="WiFleet Dashboard"
+          subtitle={
+            <Text>
+              Welcome back, <strong>{displayName || user?.email}</strong>. Monitor your capture devices,
+              detected networks and defensive alerts from this overview.
+            </Text>
+          }
+          extra={<>
               <Tooltip title={noDevices ? "Add a capture device first" : ""}>
                 <Button
                   type="primary"
@@ -467,12 +463,12 @@ export const DashboardPage: React.FC = () => {
               >
                 Refresh
               </Button>
-            </Space>
-          </div>
+          </>}
+        >
           {!legalDismissed && (
             <Card
               type="inner"
-              style={{ backgroundColor: sc.toneBg("serious"), border: `1px solid ${sc.toneBorder("serious")}`, marginTop: 16 }}
+              style={{ backgroundColor: sc.toneBg("serious"), border: `1px solid ${sc.toneBorder("serious")}` }}
             >
               <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                 <WarningOutlined style={{ fontSize: 18, color: sc.tone("serious"), marginTop: 2 }} />
@@ -491,7 +487,7 @@ export const DashboardPage: React.FC = () => {
               </div>
             </Card>
           )}
-        </Card>
+        </PageHeader>
 
         {/* [U5] No devices yet → one setup card instead of empty tiles/cards. */}
         {noDevices ? (
@@ -929,13 +925,11 @@ export const DashboardPage: React.FC = () => {
         </>
         )}
 
-      </Space>
-
       <GenerateReportModal
         open={reportModalOpen}
         onClose={() => setReportModalOpen(false)}
         onCreated={() => navigate(`/reports`)}
       />
-    </div>
+    </PageContainer>
   );
 };

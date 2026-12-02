@@ -45,8 +45,9 @@ import { SPECTRUM_POLL_INTERVAL_MS } from "./constants";
 import { ChannelOccupancyChart } from "./ChannelOccupancyChart";
 import { ChannelStatsTable } from "./ChannelStatsTable";
 import { SignalOverlayChart } from "./SignalOverlayChart";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export const SpectrumAnalysisPage: React.FC = () => {
   const { data: user } = useGetIdentity<AuthUser>();
@@ -176,13 +177,11 @@ export const SpectrumAnalysisPage: React.FC = () => {
   );
 
   return (
-    <div style={{ padding: 24 }}>
-      <Card style={{ marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-          <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-            <Title level={2} style={{ margin: 0 }}>
-              <BarChartOutlined /> Spectrum Analysis
-            </Title>
+    <PageContainer>
+      <PageHeader
+        icon={<BarChartOutlined />}
+        title="Spectrum Analysis"
+        subtitle={
             <Text type="secondary">
               <b>{visibleApCount}</b> APs across <b>{visibleChannels.length}</b> channels
               {band !== 'both' && <> on <b>{band}</b></>}
@@ -190,8 +189,8 @@ export const SpectrumAnalysisPage: React.FC = () => {
                 <> (of <b>{totalAps}</b> total)</>
               )}
             </Text>
-          </div>
-          <Space wrap>
+        }
+        extra={<>
             {devices.length > 1 && (
               <Select
                 mode="multiple"
@@ -223,10 +222,10 @@ export const SpectrumAnalysisPage: React.FC = () => {
             >
               Refresh
             </Button>
-          </Space>
-        </div>
+        </>}
+      >
         {(generatedAt || selectedChannel != null) && (
-          <Space wrap size={[16, 4]} style={{ marginTop: 12 }}>
+          <Space wrap size={[16, 4]} >
             {generatedAt && (
               <Text type="secondary">
                 Last updated {new Date(generatedAt).toLocaleTimeString()}
@@ -239,7 +238,7 @@ export const SpectrumAnalysisPage: React.FC = () => {
             )}
           </Space>
         )}
-      </Card>
+      </PageHeader>
 
       {/* [D29] Coverage warning — when hopping is off, the sniffer is
           camped on a single channel, so the spectrum view is missing data
@@ -249,7 +248,6 @@ export const SpectrumAnalysisPage: React.FC = () => {
           type="warning"
           showIcon
           icon={<WarningOutlined />}
-          style={{ marginBottom: 16 }}
           title="Channel hopping is off — spectrum view may be incomplete"
           description={
             <Space orientation="vertical" size={4}>
@@ -286,7 +284,6 @@ export const SpectrumAnalysisPage: React.FC = () => {
               {warnings.map((w, i) => <li key={i}>{w}</li>)}
             </ul>
           }
-          style={{ marginBottom: 16 }}
         />
       )}
 
@@ -296,7 +293,6 @@ export const SpectrumAnalysisPage: React.FC = () => {
           showIcon
           title="Failed to load channel analysis"
           description={error}
-          style={{ marginBottom: 16 }}
         />
       )}
 
@@ -319,7 +315,6 @@ export const SpectrumAnalysisPage: React.FC = () => {
           <Card
             title="Channel Occupancy"
             size="small"
-            style={{ marginBottom: 16 }}
             extra={<Text type="secondary">Bars coloured by congestion score</Text>}
           >
             <ChannelOccupancyChart
@@ -334,14 +329,13 @@ export const SpectrumAnalysisPage: React.FC = () => {
             <Card
               title="2.4 GHz Channel Overlap"
               size="small"
-              style={{ marginBottom: 16 }}
               extra={<Text type="secondary">Overlapping curves share spectrum</Text>}
             >
               <SignalOverlayChart channels={visibleChannels} />
             </Card>
           )}
 
-          <Card title="Per-Channel Detail" size="small" style={{ marginBottom: 16 }}>
+          <Card title="Per-Channel Detail" size="small">
             <ChannelStatsTable
               channels={visibleChannels}
               selectedChannel={selectedChannel}
@@ -349,7 +343,7 @@ export const SpectrumAnalysisPage: React.FC = () => {
           </Card>
         </>
       )}
-    </div>
+    </PageContainer>
   );
 };
 

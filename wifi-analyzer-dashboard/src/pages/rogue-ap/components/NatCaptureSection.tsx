@@ -192,7 +192,7 @@ export const NatCaptureSection: React.FC<NatCaptureSectionProps> = ({
           </Form.Item>
         </Col>
       </Row>
-      <Space>
+      <Space wrap>
         <Button type="primary" danger icon={<PlayCircleOutlined />} loading={loading === "nat-start"}
           onClick={handleStartNat} disabled={natActive || noInterface || !egress || !deviceOnline}
           aria-label="Start NAT tunnel">Start NAT</Button>
@@ -227,7 +227,7 @@ export const NatCaptureSection: React.FC<NatCaptureSectionProps> = ({
           </Form.Item>
         </Col>
       </Row>
-      <Space>
+      <Space wrap>
         <Button type="primary" danger icon={<PlayCircleOutlined />} loading={loading === "cap-start"}
           onClick={handleStartCapture} disabled={captureActive || noInterface || !deviceOnline}
           aria-label="Start packet capture">Start Capture</Button>

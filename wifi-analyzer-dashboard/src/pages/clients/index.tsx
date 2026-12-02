@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import { useNavigate } from "react-router-dom";
 import {
-  Card,
   Table,
   Typography,
   message,
@@ -31,8 +30,9 @@ import { signalColumn } from "../../utils/tableColumns";
 import { lookupVendor } from "../../utils/oui";
 import { RelativeTime } from "../../components/RelativeTime";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export const ClientsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -211,17 +211,12 @@ export const ClientsPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
-      <Card>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ minWidth: 0, flex: '1 1 240px' }}>
-            <Title level={2} style={{ margin: 0 }}>
-              <UserOutlined style={{ marginRight: 8 }} />
-              Client Activity
-            </Title>
-            <Text type="secondary">Active WiFi clients detected</Text>
-          </div>
-          <Space wrap>
+    <PageContainer>
+      <PageHeader
+        icon={<UserOutlined />}
+        title="Client Activity"
+        subtitle="Active WiFi clients detected"
+        extra={<>
             {/* [P2.4] Device picker. */}
             <DeviceSelector
               value={selectedDeviceId}
@@ -247,10 +242,9 @@ export const ClientsPage: React.FC = () => {
             <Button type="primary" icon={<ReloadOutlined />} onClick={loadClientData} loading={loading}>
               Refresh
             </Button>
-          </Space>
-        </div>
-
-        <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 16 }}>
+        </>}
+      >
+        <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
           <Input
             placeholder="Search by MAC address or vendor..."
             prefix={<SearchOutlined />}
@@ -301,7 +295,7 @@ export const ClientsPage: React.FC = () => {
           />
           )}
         </Spin>
-      </Card>
-    </div>
+      </PageHeader>
+    </PageContainer>
   );
 };

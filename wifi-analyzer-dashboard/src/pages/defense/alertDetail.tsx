@@ -279,7 +279,9 @@ export const AlertDetailPage: React.FC = () => {
   const extra = alert.extra || {};
 
   return (
-    <div style={{ padding: 24, maxWidth: 1000 }}>
+    // [F6] Keeps its own severity-accent header (no card) by design; the
+    // shell already pads the page, so no extra root padding.
+    <div style={{ maxWidth: 1000 }}>
       {/* Header with severity accent */}
       <div
         style={{
@@ -293,9 +295,11 @@ export const AlertDetailPage: React.FC = () => {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "flex-start",
+            flexWrap: "wrap",
+            gap: 12,
           }}
         >
-          <div>
+          <div style={{ minWidth: 0 }}>
             <Button
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate("/defense/threats")}

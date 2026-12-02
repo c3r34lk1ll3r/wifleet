@@ -49,7 +49,8 @@ dayjs.extend(relativeTime);
 
 import { severityTone, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
 import { SeverityIcon } from "../../components/SeverityIcon";
-const { Title, Text } = Typography;
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+const { Text } = Typography;
 
 
 const ALERT_TYPE_LABEL: Record<string, string> = {
@@ -492,20 +493,12 @@ export const DefenseThreatsPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-        {/* Header */}
-        <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-              <Title level={2} style={{ margin: 0 }}>
-                <SafetyCertificateOutlined style={{ marginRight: 8, color: sc.tone("critical") }} />
-                Detected Threats
-              </Title>
-              <Text type="secondary">
-                Real-time alerts from passive wireless threat detection
-              </Text>
-            </div>
+    <PageContainer>
+        <PageHeader
+          icon={<SafetyCertificateOutlined style={{ color: sc.tone("critical") }} />}
+          title="Detected Threats"
+          subtitle="Real-time alerts from passive wireless threat detection"
+          extra={
             <Button
               type="primary"
               icon={<ReloadOutlined />}
@@ -514,8 +507,8 @@ export const DefenseThreatsPage: React.FC = () => {
             >
               Refresh
             </Button>
-          </div>
-        </Card>
+          }
+        />
 
         {/* Stats row */}
         <Row gutter={12}>
@@ -783,7 +776,6 @@ export const DefenseThreatsPage: React.FC = () => {
             },
           ]}
         />
-      </Space>
-    </div>
+    </PageContainer>
   );
 };

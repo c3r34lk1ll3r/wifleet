@@ -2,7 +2,6 @@ import { isFormValidationError } from "../../utils/errors";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import {
-  Card,
   Typography,
   message,
   Modal,
@@ -61,8 +60,9 @@ import { AccessPoint } from "../../types/accessPoint";
 import { ManaStatus, ManaAttackParams, ActiveAttack, HostapdCertInfo, EapCredential, EventLogEntry } from "../../types/attack";
 import type { DHCPInterfaceInfo } from "./components/types";
 import { useSemanticColors } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 const { Option } = Select;
 
 export const RogueAPPage: React.FC = () => {
@@ -794,19 +794,11 @@ export const RogueAPPage: React.FC = () => {
   // to a recovery UI instead of a white screen.
   return (
     <ErrorBoundary title="Rogue AP page crashed">
-    {/* [C2] Smaller horizontal padding on mobile so the card has room to breathe */}
-    <div style={{ padding: isMobile ? 12 : 24 }}>
-      <Card>
-        {/* [C2] Header: flex-wrap so the device picker drops to a second row on narrow viewports */}
-        <div style={{
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          marginBottom: 16, gap: 12, flexWrap: 'wrap',
-        }}>
-          <div style={{ minWidth: 0 }}>
-            <Title level={isMobile ? 3 : 2} style={{ margin: 0 }}>
-              <WifiOutlined style={{ marginRight: 8, color: sc.accent("volcano") }} />
-              Rogue Access Point
-            </Title>
+    <PageContainer>
+      <PageHeader
+        icon={<WifiOutlined style={{ color: sc.accent("volcano") }} />}
+        title="Rogue Access Point"
+        subtitle={
             <Space wrap size={[8, 4]}>
               {/* [C13] Dynamic subtitle reflects live AP state or in-progress config */}
               <Text type="secondary">{pageSubtitle}</Text>
@@ -815,8 +807,8 @@ export const RogueAPPage: React.FC = () => {
               {!deviceOnline && !pollingPaused && <Badge status="warning" text="device offline" />}
               {pollingPaused && <Badge status="error" text="polling stopped — click Refresh" />}
             </Space>
-          </div>
-          <Space wrap>
+        }
+        extra={<>
             {/* [B13] a11y label for screen readers */}
             <Select style={{ width: 180 }} value={selectedDeviceId} onChange={setSelectedDeviceId}
               placeholder="Select device" loading={deviceLoading} aria-label="Select agent device">
@@ -830,8 +822,8 @@ export const RogueAPPage: React.FC = () => {
               if (selectedInterface) { loadManaStatus(); loadDhcpInterfaceInfo(); }
               resumePolling();
             }} loading={deviceLoading || manaStatusLoading}>Refresh</Button>
-          </Space>
-        </div>
+        </>}
+      >
 
         {/* [C2] Tab labels collapse to icon-only on mobile to keep the tab bar on one row.
             [C5/C14] Tabs are now controlled so empty-state links / start notifications can switch tabs. */}
@@ -874,8 +866,8 @@ export const RogueAPPage: React.FC = () => {
               activeCertName={activeCertName} onSelectCert={onSelectCert} />
           )},
         ]} />
-      </Card>
-    </div>
+      </PageHeader>
+    </PageContainer>
     </ErrorBoundary>
   );
 };

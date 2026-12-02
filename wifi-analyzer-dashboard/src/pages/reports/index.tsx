@@ -11,8 +11,9 @@ import {
 } from "../../services/reportApi";
 import { GenerateReportModal } from "./GenerateReportModal";
 import { RelativeTime } from "../../components/RelativeTime";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export const ReportsPage: React.FC = () => {
   const [reports, setReports] = useState<ReportRecord[]>([]);
@@ -136,24 +137,18 @@ export const ReportsPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-        <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-              <Title level={2} style={{ margin: 0 }}>
-                <FileTextOutlined /> Pen-Test Reports
-              </Title>
-              <Text type="secondary">Generate and download wireless penetration-test reports</Text>
-            </div>
-            <Space>
+    <PageContainer>
+        <PageHeader
+          icon={<FileTextOutlined />}
+          title="Pen-Test Reports"
+          subtitle="Generate and download wireless penetration-test reports"
+          extra={<>
               <Button icon={<ReloadOutlined />} onClick={() => reload()} loading={loading}>Refresh</Button>
               <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)}>
                 Generate Report
               </Button>
-            </Space>
-          </div>
-        </Card>
+          </>}
+        />
 
         <Card>
           <Table
@@ -171,8 +166,7 @@ export const ReportsPage: React.FC = () => {
           onClose={() => setModalOpen(false)}
           onCreated={() => { void reload(); }}
         />
-      </Space>
-    </div>
+    </PageContainer>
   );
 };
 

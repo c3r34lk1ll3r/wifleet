@@ -41,10 +41,11 @@ import {
   SiemConnectorConfig,
 } from "../../services/siemApi";
 import { useSemanticColors } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
 dayjs.extend(relativeTime);
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const SIEM_TYPE_CONFIG: Record<string, { label: string; color: string; placeholder: string; authOptions: { label: string; value: string }[] }> = {
   splunk: {
@@ -209,26 +210,18 @@ export const SiemConnectorsPage: React.FC = () => {
   const typeConfig = SIEM_TYPE_CONFIG[selectedType] || SIEM_TYPE_CONFIG.splunk;
 
   return (
-    <div style={{ padding: 24 }}>
-      <Card style={{ marginBottom: 24 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-          <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-            <Title level={2} style={{ margin: 0 }}>
-              <ApiOutlined style={{ marginRight: 8 }} />
-              SIEM Connectors
-            </Title>
-            <Text type="secondary">
-              Forward WiFi security alerts to Splunk ES, Elastic, or IBM QRadar
-            </Text>
-          </div>
-          <Space>
+    <PageContainer>
+      <PageHeader
+        icon={<ApiOutlined />}
+        title="SIEM Connectors"
+        subtitle="Forward WiFi security alerts to Splunk ES, Elastic, or IBM QRadar"
+        extra={<>
             <Button icon={<ReloadOutlined />} onClick={fetchConnectors}>Refresh</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={openAddModal}>
               Add Connector
             </Button>
-          </Space>
-        </div>
-      </Card>
+        </>}
+      />
 
       {loading ? (
         <div style={{ textAlign: "center", padding: 80 }}>
@@ -418,6 +411,6 @@ export const SiemConnectorsPage: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </PageContainer>
   );
 };

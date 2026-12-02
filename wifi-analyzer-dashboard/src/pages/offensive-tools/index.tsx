@@ -64,8 +64,9 @@ import {
 } from "../../utils/attackHistory";
 import { RelativeTime } from "../../components/RelativeTime";
 import { useSemanticColors } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text, Paragraph } = Typography;
+const { Text, Paragraph } = Typography;
 const { Option } = Select;
 
 const DEVICE_RECHECK_MS = 15000;
@@ -747,28 +748,12 @@ export const OffensiveToolsPage: React.FC = () => {
   );
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-
-        {/* Header */}
-        <Card>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <div>
-              <Title level={2} style={{ margin: 0 }}>
-                <ThunderboltOutlined style={{ marginRight: 8, color: sc.accent("red") }} />
-                Offensive Tools
-              </Title>
-              <Text type="secondary">
-                WiFi attack and penetration testing toolkit
-              </Text>
-            </div>
-            <Space>
+    <PageContainer>
+        <PageHeader
+          icon={<ThunderboltOutlined style={{ color: sc.accent("red") }} />}
+          title="Offensive Tools"
+          subtitle="WiFi attack and penetration testing toolkit"
+          extra={<>
               {activeAttacksList.length > 0 && (
                 <Tag color="red" icon={<WarningOutlined />}>
                   {activeAttacksList.length} Active Attack{activeAttacksList.length > 1 ? "s" : ""}
@@ -792,10 +777,9 @@ export const OffensiveToolsPage: React.FC = () => {
               >
                 Refresh
               </Button>
-            </Space>
-          </div>
-
-          <Row gutter={16} style={{ marginTop: 24 }}>
+          </>}
+        >
+          <Row gutter={16}>
             <Col xs={12} sm={8}>
               <Card>
                 <Statistic
@@ -844,7 +828,7 @@ export const OffensiveToolsPage: React.FC = () => {
               }
             />
           )}
-        </Card>
+        </PageHeader>
 
         {/* Authorization warning */}
         <Alert
@@ -1013,7 +997,6 @@ export const OffensiveToolsPage: React.FC = () => {
           ]}
         />
 
-      </Space>
-    </div>
+    </PageContainer>
   );
 };

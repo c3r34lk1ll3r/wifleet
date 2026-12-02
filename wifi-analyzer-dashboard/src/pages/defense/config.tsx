@@ -56,7 +56,8 @@ import {
 } from "../../services/rogueDetectionApi";
 
 import { useSemanticColors, type Accent } from "../../theme/semantic";
-const { Title, Text } = Typography;
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+const { Text } = Typography;
 
 const DEFAULT_CONFIG: RogueDetectionConfig = {
   alert_unknown_ssids: false,
@@ -875,20 +876,12 @@ export const DefenseConfigPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-        {/* Header */}
-        <Card>
-          <div>
-            <Title level={2} style={{ margin: 0 }}>
-              <ToolOutlined style={{ marginRight: 8, color: sc.token.colorPrimary }} />
-              Defense Configuration
-            </Title>
-            <Text type="secondary">
-              Manage whitelist and detection engine settings
-            </Text>
-          </div>
-        </Card>
+    <PageContainer>
+        <PageHeader
+          icon={<ToolOutlined style={{ color: sc.token.colorPrimary }} />}
+          title="Defense Configuration"
+          subtitle="Manage whitelist and detection engine settings"
+        />
 
         {/* Tabs */}
         <Tabs
@@ -1340,7 +1333,6 @@ export const DefenseConfigPage: React.FC = () => {
             },
           ]}
         />
-      </Space>
-    </div>
+    </PageContainer>
   );
 };

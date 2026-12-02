@@ -34,8 +34,9 @@ import { Handshake, HandshakesResponse, HandshakeStats } from "../../types/hands
 import { RelativeTime } from "../../components/RelativeTime";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
 import { useSemanticColors } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export const HandshakesPage: React.FC = () => {
   const sc = useSemanticColors();
@@ -289,19 +290,12 @@ export const HandshakesPage: React.FC = () => {
   }, []);
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-        <Card>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-              <Title level={2} style={{ margin: 0 }}>
-                <SafetyOutlined /> WPA/WPA2 Handshake Captures
-              </Title>
-              <Text type="secondary">
-                Monitor and analyze captured WiFi authentication handshakes
-              </Text>
-            </div>
-            <Space wrap>
+    <PageContainer>
+        <PageHeader
+          icon={<SafetyOutlined />}
+          title="WPA/WPA2 Handshake Captures"
+          subtitle="Monitor and analyze captured WiFi authentication handshakes"
+          extra={<>
               {/* [P2.4] Device picker. */}
               <DeviceSelector
                 value={selectedDeviceId}
@@ -317,10 +311,9 @@ export const HandshakesPage: React.FC = () => {
               >
                 Refresh
               </Button>
-            </Space>
-          </div>
-
-          <Row gutter={16} style={{ marginTop: 24 }}>
+          </>}
+        >
+          <Row gutter={16}>
             <Col span={4}>
               <Card>
                 <Statistic
@@ -368,7 +361,7 @@ export const HandshakesPage: React.FC = () => {
               </Card>
             </Col>
           </Row>
-        </Card>
+        </PageHeader>
 
         <Card 
           title={
@@ -411,7 +404,6 @@ export const HandshakesPage: React.FC = () => {
             </Space>
           </Card>
         )}
-      </Space>
-    </div>
+    </PageContainer>
   );
 };

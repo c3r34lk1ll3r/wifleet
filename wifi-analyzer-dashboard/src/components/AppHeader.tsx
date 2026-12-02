@@ -12,6 +12,7 @@ import {
   SunOutlined,
   MoonOutlined,
   DesktopOutlined,
+  UserOutlined,
 } from "@ant-design/icons";
 import { AuthUser } from "../services/authProvider";
 import { fetchDeviceInfoById, getHoppingStatus } from "../services/apiService";
@@ -222,7 +223,10 @@ export const AppHeader: React.FC = () => {
         height: 56,
         borderBottom: `1px solid ${token.colorBorderSecondary}`,
         gap: 12,
-        flexWrap: "wrap",
+        // [F6] Never wrap: a wrapped second row is clipped by the fixed
+        // 56px header (that hid the bell/account on phones). The device
+        // pills shrink and scroll instead; the right group compacts on mobile.
+        flexWrap: "nowrap",
       }}
     >
       {/* Mobile: open the navigation drawer (the sider is hidden below lg). */}
@@ -261,7 +265,7 @@ export const AppHeader: React.FC = () => {
       </div>
 
       {/* Right: active attacks · bell · user */}
-      <Space size={16} align="center">
+      <Space size={isMobile ? 12 : 16} align="center" style={{ flexShrink: 0 }}>
         <Tooltip title="Click to go to Offensive Tools">
           <button
             type="button"
@@ -272,9 +276,11 @@ export const AppHeader: React.FC = () => {
             <Badge count={activeAttacks.length} offset={[5, 0]}>
               <ThunderboltOutlined style={{ fontSize: 16 }} />
             </Badge>
-            <Tag color={activeAttacks.length > 0 ? "error" : "default"} style={{ margin: 0 }}>
-              {activeAttacks.length} attack{activeAttacks.length === 1 ? "" : "s"}
-            </Tag>
+            {!isMobile && (
+              <Tag color={activeAttacks.length > 0 ? "error" : "default"} style={{ margin: 0 }}>
+                {activeAttacks.length} attack{activeAttacks.length === 1 ? "" : "s"}
+              </Tag>
+            )}
           </button>
         </Tooltip>
 
@@ -299,10 +305,16 @@ export const AppHeader: React.FC = () => {
         </Popover>
 
         {user?.email && (
-          <Text>
-            <WifiOutlined style={{ marginRight: 6, color: token.colorPrimary }} />
-            {user.email}
-          </Text>
+          isMobile ? (
+            <Tooltip title={user.email}>
+              <UserOutlined aria-label={`Signed in as ${user.email}`} style={{ fontSize: 16 }} />
+            </Tooltip>
+          ) : (
+            <Text>
+              <WifiOutlined style={{ marginRight: 6, color: token.colorPrimary }} />
+              {user.email}
+            </Text>
+          )
         )}
       </Space>
     </Layout.Header>

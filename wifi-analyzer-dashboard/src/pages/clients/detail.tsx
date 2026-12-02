@@ -25,7 +25,6 @@ import {
   Tooltip as AntTooltip,
 } from "antd";
 import {
-  ArrowLeftOutlined,
   ReloadOutlined,
   UserOutlined,
   WifiOutlined,
@@ -35,6 +34,7 @@ import {
   EyeInvisibleOutlined,
   RadarChartOutlined,
   DisconnectOutlined,
+  ArrowLeftOutlined,
 } from "@ant-design/icons";
 import {
   LineChart,
@@ -58,8 +58,9 @@ import { ClientDetail, ClientDetailResponse, AssociatedAP } from "../../types/pr
 import { getSignalColor, formatBytes, formatDuration } from "../../utils/formatters";
 import { DeviceInfo } from "../../types/device";
 import { useSemanticColors } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 const { Option } = Select;
 
 
@@ -300,16 +301,18 @@ export const ClientDetailPage: React.FC = () => {
   const firstLocationPoint = hasLocationData ? [...locationByDevice.values()][0][0] : null;
 
   return (
-    <div style={{ padding: 24 }}>
-      <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-        <Card>
-          <Space style={{ marginBottom: 16 }}>
-            <Button
-              icon={<ArrowLeftOutlined />}
-              onClick={() => navigate("/clients")}
-            >
-              Back to Clients
-            </Button>
+    <PageContainer>
+        <PageHeader
+          back={{ label: "Clients", onClick: () => navigate("/clients") }}
+          icon={<UserOutlined />}
+          title="Client Device"
+          subtitle={<>
+            <Text code style={{ fontSize: 16 }}>{clientDetail.client_mac}</Text>
+            {clientDetail.randomized_mac && (
+              <Tag color="orange" icon={<EyeInvisibleOutlined />} style={{ marginLeft: 8 }}>Randomized MAC</Tag>
+            )}
+          </>}
+          extra={
             <Button
               type="primary"
               icon={<ReloadOutlined />}
@@ -318,16 +321,8 @@ export const ClientDetailPage: React.FC = () => {
             >
               Refresh
             </Button>
-          </Space>
-
-          <Title level={2}>
-            <UserOutlined /> Client Device
-          </Title>
-          <Text code style={{ fontSize: 16 }}>{clientDetail.client_mac}</Text>
-          {clientDetail.randomized_mac && (
-            <Tag color="orange" icon={<EyeInvisibleOutlined />}>Randomized MAC</Tag>
-          )}
-        </Card>
+          }
+        />
 
         <Tabs defaultActiveKey="overview" items={[
           { key: "overview", label: "Overview", children: (<>
@@ -710,7 +705,6 @@ export const ClientDetailPage: React.FC = () => {
             </Card>
           </>) },
         ]} />
-      </Space>
 
       {/* Deauth Attack Modal */}
       <Modal
@@ -753,6 +747,6 @@ export const ClientDetailPage: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </PageContainer>
   );
 };

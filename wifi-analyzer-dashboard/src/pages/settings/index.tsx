@@ -70,6 +70,7 @@ import {
 } from "../../services/deviceApi";
 import { DeviceInfo, WifiInterface, HoppingStatus } from "../../types/device";
 import { useSemanticColors } from "../../theme/semantic";
+import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -792,20 +793,15 @@ export const SettingsPage: React.FC = () => {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
-      {/* ── Page header ──────────────────────────────────────────────────── */}
-      <Card style={{ marginBottom: 24 }}>
-        <Title level={2} style={{ margin: 0 }}>
-          <SettingOutlined style={{ marginRight: 8 }} />
-          Settings
-        </Title>
-        <Text type="secondary">
-          Manage your profile, capture devices, and device controls
-        </Text>
-      </Card>
+    <PageContainer>
+      <PageHeader
+        icon={<SettingOutlined />}
+        title="Settings"
+        subtitle="Manage your profile, capture devices, and device controls"
+      />
 
       {/* ── User Profile ─────────────────────────────────────────────────── */}
-      <Card style={{ marginBottom: 24 }}>
+      <Card>
         <Title level={3} style={{ marginTop: 0 }}>
           <UserOutlined style={{ marginRight: 8 }} />
           User Profile
@@ -831,7 +827,7 @@ export const SettingsPage: React.FC = () => {
       </Card>
 
       {/* ── Managed Devices ───────────────────────────────────────────────── */}
-      <Card style={{ marginBottom: 24 }}>
+      <Card>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div>
             <Title level={3} style={{ margin: 0 }}>
@@ -927,6 +923,6 @@ export const SettingsPage: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </PageContainer>
   );
 };
