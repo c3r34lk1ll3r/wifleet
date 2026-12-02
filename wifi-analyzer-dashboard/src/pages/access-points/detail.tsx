@@ -57,7 +57,6 @@ import relativeTime from "dayjs/plugin/relativeTime";
 dayjs.extend(relativeTime);
 import { fetchAccessPointDetail } from "../../services/apiService";
 import { addWhitelistEntry, getAlerts, RogueAlert, AlertType } from "../../services/rogueDetectionApi";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
 import { RelativeTime } from "../../components/RelativeTime";
 import { AuthUser } from "../../services/authProvider";
 import { AccessPointDetail, AccessPointDetailResponse, ConnectedClient } from "../../types/accessPoint";
@@ -67,6 +66,7 @@ import { SeverityIcon } from "../../components/SeverityIcon";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { DetailLoadError } from "../../components/DetailLoadError";
 import { getErrorMessage } from "../../utils/errors";
+import { NO_DEVICES, useDevices } from "../../hooks/queries";
 
 const { Text } = Typography;
 
@@ -112,7 +112,8 @@ export const AccessPointDetailPage: React.FC = () => {
   const [apDetail, setApDetail] = useState<AccessPointDetail | null>(null);
   // [U2] Last load failure; shown as an error state when there's no data yet.
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
+  // [F5] Shared device list.
+  const { data: allDevices = NO_DEVICES } = useDevices();
   const [detectedBy, setDetectedBy] = useState<number[]>([]);
   const [mapViewMode, setMapViewMode] = useState<"scatter" | "geo">("geo");
   const [addingToWhitelist, setAddingToWhitelist] = useState(false);
@@ -158,7 +159,6 @@ export const AccessPointDetailPage: React.FC = () => {
 
   useEffect(() => {
     loadAccessPointDetail();
-    listDevices().then(setAllDevices).catch(() => {});
     loadRelatedAlerts();
   }, [user, bssid]);
 

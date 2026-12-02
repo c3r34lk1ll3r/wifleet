@@ -34,7 +34,6 @@ import {
 import { AuthUser } from "../../services/authProvider";
 import { debugWarn } from "../../utils/debug";
 import { fetchDeviceInfoById, fetchAccessPoints } from "../../services/apiService";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
 import {
   startManaAttack,
   stopManaAttack,
@@ -61,6 +60,7 @@ import { ManaStatus, ManaAttackParams, ActiveAttack, HostapdCertInfo, EapCredent
 import type { DHCPInterfaceInfo } from "./components/types";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { NO_DEVICES, useDevices } from "../../hooks/queries";
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -68,7 +68,8 @@ const { Option } = Select;
 export const RogueAPPage: React.FC = () => {
   const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
-  const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
+  // [F5] Shared device list.
+  const { data: allDevices = NO_DEVICES, refetch: refetchDevices, isError: devicesError } = useDevices();
   const [selectedDeviceId, setSelectedDeviceId] = useState<number | undefined>(undefined);
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
   const [deviceLoading, setDeviceLoading] = useState(false);
@@ -146,17 +147,18 @@ export const RogueAPPage: React.FC = () => {
   // ====================== Data Loading ======================
 
   const loadDevices = useCallback(async () => {
-    if (!user) return;
-    setDeviceLoading(true);
-    try {
-      const devices = await listDevices();
-      setAllDevices(devices);
-      setSelectedDeviceId(prev => prev ?? devices.find(d => d.enabled)?.id);
-    // [B3] Show warning instead of silently swallowing errors
-    } catch { message.warning('Failed to load devices'); } finally {
-      setDeviceLoading(false);
-    }
-  }, [user?.id]);
+    await refetchDevices();
+  }, [refetchDevices]);
+
+  // Default to the first enabled device once the list is known.
+  useEffect(() => {
+    setSelectedDeviceId(prev => prev ?? allDevices.find(d => d.enabled)?.id);
+  }, [allDevices]);
+
+  // [B3] Show warning instead of silently swallowing errors
+  useEffect(() => {
+    if (devicesError) message.warning('Failed to load devices');
+  }, [devicesError]);
 
   const refreshDeviceInfo = useCallback(async () => {
     if (!user || selectedDeviceId === undefined) return;

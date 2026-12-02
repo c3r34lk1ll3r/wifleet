@@ -29,7 +29,6 @@ import {
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { AuthUser } from "../../services/authProvider";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
 import {
   getAlerts,
   dismissAlert,
@@ -43,6 +42,7 @@ dayjs.extend(relativeTime);
 
 import { severityTone, toneTagColor, useSemanticColors, type SemanticColors, type Severity } from "../../theme/semantic";
 import { SeverityIcon } from "../../components/SeverityIcon";
+import { NO_DEVICES, useDevices } from "../../hooks/queries";
 const { Title, Text, Paragraph } = Typography;
 
 // [F2] Severity colours/icons come from the theme (theme/semantic.ts).
@@ -76,13 +76,8 @@ export const AlertDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(!alert);
   const [apDetail, setApDetail] = useState<APDetail | null>(null);
   const [relatedAlerts, setRelatedAlerts] = useState<ConsolidatedAlert[]>([]);
-  const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
-
-  // Load devices
-  useEffect(() => {
-    if (!user) return;
-    listDevices().then(setAllDevices).catch(() => {});
-  }, [user]);
+  // [F5] Shared device list.
+  const { data: allDevices = NO_DEVICES } = useDevices();
 
   // Fallback: re-fetch alerts if no state was passed
   const loadAlert = useCallback(async () => {

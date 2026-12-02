@@ -2,7 +2,8 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useGetIdentity } from '@refinedev/core';
 import { useLocation } from 'react-router-dom';
 import { AuthUser } from '../services/authProvider';
-import { listDevices, fetchWsTicket, DevicePublic } from '../services/deviceApi';
+import { fetchWsTicket, DevicePublic } from '../services/deviceApi';
+import { useDevices } from '../hooks/queries';
 import {
   LoggedNotification,
   appendNotification,
@@ -253,49 +254,39 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     devicesRef.current.delete(deviceId);
   }, []);
 
-  // ── Initialize / re-sync on mount and user change ─────────────────────────
+  // ── Sync connections with the shared device list ─────────────────────────
+  // [F5] Re-runs whenever the device query changes (e.g. after Settings adds,
+  // edits or disables a device), so new devices connect without a reload.
+
+  const { data: devices } = useDevices();
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || !devices) return;
 
-    let cancelled = false;
+    for (const d of devices) devicesRef.current.set(d.id, d);
 
-    const syncDevices = async () => {
-      try {
-        const devices = await listDevices();
-        if (cancelled) return;
+    const currentIds = new Set(connectionsRef.current.keys());
+    const wanted = devices.filter((d) => d.enabled && d.ws_url);
+    const wantedIds = new Set(wanted.map((d) => d.id));
 
-        for (const d of devices) devicesRef.current.set(d.id, d);
+    // Disconnect removed or disabled devices, and ones whose URL changed.
+    for (const id of currentIds) {
+      const conn = connectionsRef.current.get(id);
+      const next = wanted.find((d) => d.id === id);
+      if (!wantedIds.has(id) || (conn && next && conn.device.ws_url !== next.ws_url)) disconnectDevice(id);
+    }
 
-        const currentIds = new Set(connectionsRef.current.keys());
-        const newIds = new Set(devices.filter((d) => d.enabled && d.ws_url).map((d) => d.id));
+    // Connect new/enabled devices (connectDevice ignores already-open sockets).
+    for (const device of wanted) connectDevice(device);
+  }, [user?.id, devices, connectDevice, disconnectDevice]);
 
-        // Disconnect removed or disabled devices
-        for (const id of currentIds) {
-          if (!newIds.has(id)) disconnectDevice(id);
-        }
-
-        // Connect new/enabled devices
-        for (const device of devices) {
-          if (device.enabled && device.ws_url) {
-            connectDevice(device);
-          }
-        }
-      } catch {
-        // Devices endpoint not available yet (no devices configured), ignore
-      }
-    };
-
-    syncDevices();
-
+  // Close everything when the provider unmounts (sign-out).
+  useEffect(() => {
+    const connections = connectionsRef.current;
     return () => {
-      cancelled = true;
-      // Cleanup all connections on unmount
-      for (const id of Array.from(connectionsRef.current.keys())) {
-        disconnectDevice(id);
-      }
+      for (const id of Array.from(connections.keys())) disconnectDevice(id);
     };
-  }, [user?.id, connectDevice, disconnectDevice]);
+  }, [disconnectDevice]);
 
   const connected = connectedCount > 0;
   const unreadCount = notifications.reduce((n, e) => n + (e.read ? 0 : 1), 0);

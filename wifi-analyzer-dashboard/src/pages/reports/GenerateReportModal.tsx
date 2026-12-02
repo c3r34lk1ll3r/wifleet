@@ -7,7 +7,7 @@ import type { Dayjs } from "dayjs";
 import {
   ALL_SECTIONS, SECTION_LABELS, ReportSection, createReport,
 } from "../../services/reportApi";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
+import { NO_DEVICES, useDevices } from "../../hooks/queries";
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -31,18 +31,13 @@ interface FormValues {
 
 export const GenerateReportModal: React.FC<Props> = ({ open, onClose, onCreated }) => {
   const [form] = Form.useForm<FormValues>();
-  const [devices, setDevices] = useState<DevicePublic[]>([]);
-  const [loadingDevices, setLoadingDevices] = useState(false);
+  // [F5] Shared device list.
+  const { data: devices = NO_DEVICES, isLoading: loadingDevices, error: devicesError } = useDevices();
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-    setLoadingDevices(true);
-    listDevices()
-      .then((d) => setDevices(d))
-      .catch((e) => message.error(`Failed to load devices: ${getErrorMessage(e)}`))
-      .finally(() => setLoadingDevices(false));
-  }, [open]);
+    if (open && devicesError) message.error(`Failed to load devices: ${getErrorMessage(devicesError)}`);
+  }, [open, devicesError]);
 
   const enabledDevices = useMemo(() => devices.filter((d) => d.enabled), [devices]);
 

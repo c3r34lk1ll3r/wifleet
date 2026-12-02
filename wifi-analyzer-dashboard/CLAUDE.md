@@ -67,6 +67,9 @@ Key layers:
 
 **UI roadmap**: `../docs/roadmaps/UI_UX_ROADMAP.md` tracks usability/UI work — tick items there when done.
 
+### Data fetching (shared query cache)
+Device-level data goes through `src/hooks/queries.ts` (TanStack Query; one `QueryClient` in `src/services/queryClient.ts`, shared with Refine via `options.reactQuery.clientConfig`): `useDevices` / `useEnabledDevices`, `useDeviceInfo(s)`, `useHoppingStatus`, `usePing`, `useActiveAttacks`. Don't call `listDevices()` or poll device info / active attacks with `setInterval` in a page — read the hook (one cache entry and one poll per resource, paused while the tab is hidden). Keys live in `qk`; device-scoped keys include the device id. After changing devices (Settings), invalidate `qk.devices` and `qk.device(id)`. List data (APs, clients, probes, handshakes, alerts) is not migrated yet (F5 step 2).
+
 ### Page scaffolding
 Every page renders `<PageContainer>` as its root and opens with `<PageHeader icon title subtitle extra back>` (both in `src/components/layout/PageContainer.tsx`). Don't add root padding (the shell's `.app-content` pads 24px / 12px on phones) or `marginBottom` between top-level sections (the container's gap spaces them). Header actions go in `extra`, which always wraps on narrow screens; content that belongs in the header card (stat rows, notices) goes in `PageHeader`'s children. `defense/alertDetail.tsx` keeps its own severity-accent header by design.
 

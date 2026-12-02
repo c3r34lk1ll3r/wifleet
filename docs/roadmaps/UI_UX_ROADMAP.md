@@ -173,7 +173,7 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   `@refinedev/antd` → fixed by **F1**.
   *Still deprecated but no runtime warning (kept for M1):* ~120 `<Descriptions.Item>` children
   (antd 6 wants `items`) and `List` (3 uses; deprecated, to be removed in antd 7).
-- [ ] **F5 — Shared query layer (L).** Wrap the app in `QueryClientProvider` and add hooks in
+- [ ] **F5 — Shared query layer (L).** *Step 1 of 3 done (2026-12-02), see below.* Wrap the app in `QueryClientProvider` and add hooks in
   `src/hooks/`: `useDevices()`, `useDeviceStatus(id)`, `useAccessPoints(scope)`,
   `useClients(scope)`, `useActiveAttacks()`, … All of them key on `device_id` (or `'all'`).
   - Header, Dashboard, Kbar and pages then share one cache and one poll per resource.
@@ -182,6 +182,34 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     dispatching `window` events. Invalidations are coalesced, at most one per 2 s per key.
   - *Agent follow-up:* add a `GET /api/stats` counts endpoint, with proxy fan-out and
     `_device_id` tagging, so the Dashboard stops downloading full lists to count them.
+  **Step 1, device-level resources (2026-12-02):**
+  - `@tanstack/react-query` is now a direct dependency (5.108.4, deduped with Refine's copy;
+    two copies would mean two caches). One `QueryClient` (`services/queryClient.ts`: retry 1,
+    5 s staleTime, no background polling) is passed to Refine, so both share one cache.
+  - `hooks/queries.ts`: `qk` keys plus `useDevices`/`useEnabledDevices` (stable empty list),
+    `useDeviceInfo`, `useDeviceInfos` (same keys, via `useQueries`), `useHoppingStatus`,
+    `usePing`, `useActiveAttacks`.
+  - **`listDevices()` went from 15 independent callers to 1** (Settings, which keeps optimistic
+    local updates and now invalidates `qk.devices` / `qk.device(id)` after every mutation).
+    Migrated: header pills, `useSelectedDevice` (4 list pages), WebSocket context, dashboard,
+    Offensive Tools, threats, defense config, Rogue AP, spectrum, AP/client/alert detail, and
+    the report modal.
+  - Header, dashboard cards and Offensive Tools share one info / hopping / ping poll per device
+    (15 s) and one active-attacks query (5 s while Offensive Tools is open). Offensive Tools'
+    hand-rolled 15 s re-check and 5 s attack interval are gone; "unreachable" is now the info
+    query's `isError`.
+  - **Fixed along the way:** WebSocket connections synced only on mount, so a device added in
+    Settings got no live notifications until a reload. They now follow the device query
+    (connect new devices, drop removed or disabled ones, reconnect when the URL changes).
+  - **Measured** (dashboard, mock agent, 35 s after load): device list **0** requests (cached;
+    was ~5), device info **2** (was ~5), hopping / ping / attacks 2 each. Adding a device in
+    Settings shows it in the header immediately, with status. Offensive Tools: agent stopped →
+    Start disabled after 11.5 s; agent back → re-enabled after 7 s.
+  - **Next:** step 2, the list resources (APs, clients, probes, handshakes, alerts), with
+    WebSocket events invalidating queries (coalesced) instead of `window` events; dashboard and
+    Kbar stop re-downloading the lists. Step 3, the agent `GET /api/stats` counts endpoint.
+    Still direct: Rogue AP (info, attacks), Settings device-control card, client detail
+    deauth info, spectrum hopping.
 - [x] **F6 — `PageContainer` / `PageHeader` components (S).**
   **Done (2026-12-02):** `src/components/layout/PageContainer.tsx`.
   - `PageContainer`: page root, a column with a 24px gap (12px on phones) and no padding of
@@ -402,3 +430,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   mobile header clipping fixed; static antd toasts themed; AP signal threshold labels visible.
 - **2026-12-02 — U2 (detail pages).** 404 vs 502 for detail lookups; `HttpError`;
   `DetailLoadError` replaces the endless spinner; refresh failures keep data.
+- **2026-12-02 — F5 step 1.** Shared QueryClient; device list / info / hopping / ping / active
+  attacks are shared queries; listDevices() 15 → 1 caller; WS follows device changes.

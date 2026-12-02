@@ -33,7 +33,6 @@ import {
   startHopping,
   fetchDeviceInfo,
 } from "../../services/apiService";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
 import { AuthUser } from "../../services/authProvider";
 import type {
   ChannelAnalysisResponse,
@@ -46,6 +45,7 @@ import { ChannelOccupancyChart } from "./ChannelOccupancyChart";
 import { ChannelStatsTable } from "./ChannelStatsTable";
 import { SignalOverlayChart } from "./SignalOverlayChart";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { useEnabledDevices } from "../../hooks/queries";
 
 const { Text } = Typography;
 
@@ -66,7 +66,8 @@ export const SpectrumAnalysisPage: React.FC = () => {
   const [hoppingInterfaces, setHoppingInterfaces] = useState<WifiInterface[]>([]);
   const [startingHop, setStartingHop] = useState(false);
   // Device filter — empty array means "all enabled devices" (fan-out).
-  const [devices, setDevices] = useState<DevicePublic[]>([]);
+  // [F5] Shared device list (enabled only).
+  const { enabled: devices } = useEnabledDevices();
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<number[]>([]);
 
   // Keep a ref to the latest load so the polling effect can depend only on
@@ -115,21 +116,13 @@ export const SpectrumAnalysisPage: React.FC = () => {
     }
   }, []);
 
+  // Drop selected device ids that are no longer enabled.
   useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    listDevices()
-      .then((list) => {
-        if (cancelled) return;
-        const enabled = list.filter((d) => d.enabled);
-        setDevices(enabled);
-        setSelectedDeviceIds((prev) => prev.filter((id) => enabled.some((d) => d.id === id)));
-      })
-      .catch(() => setDevices([]));
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
+    setSelectedDeviceIds((prev) => {
+      const next = prev.filter((id) => devices.some((d) => d.id === id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [devices]);
 
   useEffect(() => {
     if (!user) return;

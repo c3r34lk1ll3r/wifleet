@@ -71,6 +71,8 @@ import {
 import { DeviceInfo, WifiInterface, HoppingStatus } from "../../types/device";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { useQueryClient } from "@tanstack/react-query";
+import { qk } from "../../hooks/queries";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -585,6 +587,14 @@ export const SettingsPage: React.FC = () => {
   const [savingDevice, setSavingDevice] = useState(false);
   const [pingStatus, setPingStatus] = useState<Record<number, { online: boolean; latency_ms: number; testing: boolean }>>({});
 
+  // [F5] Device changes here must reach the shared cache (header, selectors,
+  // WebSocket connections all read it): invalidate after every mutation.
+  const queryClient = useQueryClient();
+  const invalidateDevices = (deviceId?: number) => {
+    void queryClient.invalidateQueries({ queryKey: qk.devices });
+    if (deviceId !== undefined) void queryClient.invalidateQueries({ queryKey: qk.device(deviceId) });
+  };
+
   // ── Load devices list ──────────────────────────────────────────────────────
   const loadDevices = useCallback(async () => {
     if (!user) return;
@@ -671,10 +681,12 @@ export const SettingsPage: React.FC = () => {
           ...(values.api_key ? { api_key: values.api_key } : {}),
         });
         setDevices((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+        invalidateDevices(updated.id);
         message.success("Device updated");
       } else {
         const created = await createDevice(values.name, values.api_url, values.api_key || undefined);
         setDevices((prev) => [...prev, created]);
+        invalidateDevices();
         message.success("Device added");
       }
       setModalOpen(false);
@@ -691,6 +703,8 @@ export const SettingsPage: React.FC = () => {
     try {
       await deleteDevice(id);
       setDevices((prev) => prev.filter((d) => d.id !== id));
+      queryClient.removeQueries({ queryKey: qk.device(id) });
+      invalidateDevices();
       message.success("Device removed");
     } catch (err: unknown) {
       message.error(getErrorMessage(err) || "Failed to delete device");
@@ -701,6 +715,7 @@ export const SettingsPage: React.FC = () => {
     try {
       const updated = await updateDevice(device.id, { enabled });
       setDevices((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      invalidateDevices(updated.id);
     } catch (err: unknown) {
       message.error(getErrorMessage(err) || "Failed to update device");
     }

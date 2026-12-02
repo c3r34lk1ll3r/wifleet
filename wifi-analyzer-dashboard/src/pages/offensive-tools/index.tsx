@@ -39,18 +39,15 @@ import {
   DeleteOutlined,
 } from "@ant-design/icons";
 import { AuthUser } from "../../services/authProvider";
-import { fetchDeviceInfoById, fetchAccessPoints } from "../../services/apiService";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
+import { fetchAccessPoints } from "../../services/apiService";
 import {
   startDeauthAttack,
   startBeaconFloodAttack,
   startAuthFloodAttack,
   startJamAttack,
   startWpsAttack,
-  getActiveAttacks,
   stopAttackById,
 } from "../../services/attackApi";
-import { DeviceInfo } from "../../types/device";
 import { AttackInfo, AttackType, ActiveAttack } from "../../types/attack";
 import { AccessPoint } from "../../types/accessPoint";
 import {
@@ -65,11 +62,10 @@ import {
 import { RelativeTime } from "../../components/RelativeTime";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { NO_DEVICES, POLL, useActiveAttacks, useDeviceInfo, useDevices } from "../../hooks/queries";
 
 const { Text, Paragraph } = Typography;
 const { Option } = Select;
-
-const DEVICE_RECHECK_MS = 15000;
 
 const VALID_ATTACK_TABS = new Set(["deauth", "beacon_flood", "auth_flood", "jam", "wps"]);
 
@@ -79,18 +75,27 @@ const VALID_ATTACK_TABS = new Set(["deauth", "beacon_flood", "auth_flood", "jam"
 // page and shouldn't be duplicated here.
 const ROGUE_AP_FAMILY: ReadonlySet<string> = new Set(["mana", "evil_twin", "dhcp_server"]);
 
+const NO_ATTACKS: ActiveAttack[] = [];
+
 export const OffensiveToolsPage: React.FC = () => {
   const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<number | undefined>(undefined);
-  const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
-  const [deviceLoading, setDeviceLoading] = useState(false);
+  // [F5] Shared queries: device list, the selected device's info (polled every
+  // 15 s — this is also the reachability re-check) and active attacks (5 s here;
+  // the header shares the same query).
+  const { data: allDevices = NO_DEVICES, refetch: refetchDevices } = useDevices();
+  const deviceInfoQuery = useDeviceInfo(selectedDeviceId);
+  const activeAttacksQuery = useActiveAttacks({ poll: POLL.activeAttacks });
+  const deviceInfo = deviceInfoQuery.data ?? null;
   // True only after an info fetch for the selected device actually failed —
   // distinct from "not fetched yet", so buttons don't flash disabled on load.
-  const [deviceUnreachable, setDeviceUnreachable] = useState(false);
-  const [activeAttacksList, setActiveAttacksList] = useState<ActiveAttack[]>([]);
+  const deviceUnreachable = deviceInfoQuery.isError;
+  const activeAttacksList = activeAttacksQuery.data ?? NO_ATTACKS;
+  // Spinner for the first load and manual refreshes only, not background polls.
+  const [manualRefresh, setManualRefresh] = useState(false);
+  const deviceLoading = deviceInfoQuery.isLoading || manualRefresh;
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [accessPoints, setAccessPoints] = useState<AccessPoint[]>([]);
   const [attackHistory, setAttackHistory] = useState<AttackHistoryEntry[]>([]);
@@ -126,35 +131,22 @@ export const OffensiveToolsPage: React.FC = () => {
   const [jamForm] = Form.useForm();
   const [wpsForm] = Form.useForm();
 
-  const loadDevices = useCallback(async () => {
-    if (!user) return;
-    setDeviceLoading(true);
-    try {
-      const devices = await listDevices();
-      setAllDevices(devices);
-      setSelectedDeviceId(prev => prev ?? devices.find(d => d.enabled)?.id);
-    } catch {
-      // Device list not critical
-    } finally {
-      setDeviceLoading(false);
-    }
-  }, [user?.id]);
+  // Default to the first enabled device once the list is known.
+  useEffect(() => {
+    setSelectedDeviceId(prev => prev ?? allDevices.find(d => d.enabled)?.id);
+  }, [allDevices]);
 
-  // `silent` skips the loading spinner — used by the background re-check.
-  const refreshDeviceInfo = useCallback(async (silent = false) => {
-    if (!user || selectedDeviceId === undefined) return;
-    if (!silent) setDeviceLoading(true);
+  const loadDevices = useCallback(() => { void refetchDevices(); }, [refetchDevices]);
+
+  const refreshDeviceInfo = useCallback(async () => {
+    if (selectedDeviceId === undefined) return;
+    setManualRefresh(true);
     try {
-      const info = await fetchDeviceInfoById(selectedDeviceId);
-      setDeviceInfo(info);
-      setDeviceUnreachable(false);
-    } catch {
-      setDeviceInfo(null);
-      setDeviceUnreachable(true);
+      await deviceInfoQuery.refetch();
     } finally {
-      if (!silent) setDeviceLoading(false);
+      setManualRefresh(false);
     }
-  }, [user, selectedDeviceId]);
+  }, [selectedDeviceId, deviceInfoQuery]);
 
   const loadAccessPoints = useCallback(async () => {
     if (!user) return;
@@ -168,23 +160,11 @@ export const OffensiveToolsPage: React.FC = () => {
     }
   }, [user?.id]);
 
-  const loadActiveAttacks = useCallback(async () => {
-    if (!user) return;
-    try {
-      const response = await getActiveAttacks();
-      if (response && response.success) {
-        setActiveAttacksList(response.attacks || []);
-      }
-    } catch {
-      // Active attacks not critical
-    }
-  }, [user?.id]);
+  const loadActiveAttacks = useCallback(() => { void activeAttacksQuery.refetch(); }, [activeAttacksQuery]);
 
   useEffect(() => {
-    loadDevices();
     loadAccessPoints();
-    loadActiveAttacks();
-  }, [loadDevices, loadAccessPoints, loadActiveAttacks]);
+  }, [loadAccessPoints]);
 
   // Pre-fill forms when arriving with ?bssid=&ssid=&channel=&attack=
   // Consumes the params once (replaces URL) so a refresh doesn't re-fill over user edits.
@@ -214,25 +194,6 @@ export const OffensiveToolsPage: React.FC = () => {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, deauthForm, authFloodForm, beaconFloodForm, wpsForm]);
 
-  useEffect(() => {
-    setDeviceUnreachable(false);
-    if (selectedDeviceId !== undefined) refreshDeviceInfo();
-  }, [selectedDeviceId, refreshDeviceInfo]);
-
-  useEffect(() => {
-    const interval = setInterval(() => loadActiveAttacks(), 5000);
-    return () => clearInterval(interval);
-  }, [loadActiveAttacks]);
-
-  // Re-check reachability in the background so the start buttons follow the
-  // device going offline / coming back without a manual Refresh.
-  useEffect(() => {
-    if (selectedDeviceId === undefined) return;
-    const interval = setInterval(() => {
-      if (!document.hidden) refreshDeviceInfo(true);
-    }, DEVICE_RECHECK_MS);
-    return () => clearInterval(interval);
-  }, [selectedDeviceId, refreshDeviceInfo]);
 
   const selectedDeviceName = allDevices.find(d => d.id === selectedDeviceId)?.name;
 

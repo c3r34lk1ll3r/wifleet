@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import { useNavigate } from "react-router-dom";
 import { Layout, Space, Tag, Badge, Tooltip, Popover, Dropdown, theme, Typography, type MenuProps } from "antd";
@@ -15,11 +15,8 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import { AuthUser } from "../services/authProvider";
-import { fetchDeviceInfoById, getHoppingStatus } from "../services/apiService";
-import { getActiveAttacks } from "../services/attackApi";
-import { listDevices, pingDevice, DevicePublic } from "../services/deviceApi";
-import { DeviceInfo, HoppingStatus } from "../types/device";
-import { ActiveAttack } from "../types/attack";
+import type { DevicePublic } from "../services/deviceApi";
+import { useActiveAttacks, useDeviceInfo, useEnabledDevices, useHoppingStatus, usePing } from "../hooks/queries";
 import { useWebSocket } from "../contexts/WebSocketContext";
 import { NotificationCenter } from "./NotificationCenter";
 import { useAppLayout } from "./layout/AppLayout";
@@ -27,34 +24,6 @@ import { useSemanticColors } from "../theme/semantic";
 import { useThemeMode, type ThemeMode } from "../theme/ThemeModeProvider";
 
 const { Text } = Typography;
-
-interface DeviceStatus {
-  device: DevicePublic;
-  info: DeviceInfo | null;
-  hopping: HoppingStatus | null;
-  online: boolean;
-  latencyMs: number | null;
-  loading: boolean;
-}
-
-const loadOneDeviceStatus = async (device: DevicePublic): Promise<DeviceStatus> => {
-  const [infoRes, hopRes, pingRes] = await Promise.allSettled([
-    fetchDeviceInfoById(device.id),
-    getHoppingStatus(device.id),
-    pingDevice(device.id),
-  ]);
-  const info = infoRes.status === "fulfilled" ? infoRes.value : null;
-  const hopping = hopRes.status === "fulfilled" ? hopRes.value : null;
-  const ping = pingRes.status === "fulfilled" ? pingRes.value : null;
-  return {
-    device,
-    info,
-    hopping,
-    online: ping?.online ?? !!info,
-    latencyMs: ping?.latency_ms ?? null,
-    loading: false,
-  };
-};
 
 // Strip native <button> chrome so header controls look like before but are
 // focusable and keyboard-operable. [R3]
@@ -67,10 +36,16 @@ const headerButtonReset: React.CSSProperties = {
   cursor: "pointer",
 };
 
-const DevicePill: React.FC<{ status: DeviceStatus; onClick: () => void }> = ({ status, onClick }) => {
+// [F5] Each pill reads the shared device queries (info / hopping / ping), so
+// the header, dashboard and Offensive Tools share one poll per device.
+const DevicePill: React.FC<{ device: DevicePublic; onClick: () => void }> = ({ device, onClick }) => {
   const { token } = theme.useToken();
   const sc = useSemanticColors();
-  const { device, info, hopping, online, latencyMs } = status;
+  const { data: info = null } = useDeviceInfo(device.id);
+  const { data: hopping = null } = useHoppingStatus(device.id);
+  const { data: ping = null } = usePing(device.id);
+  const online = ping?.online ?? !!info;
+  const latencyMs = ping?.latency_ms ?? null;
   const chan = info?.current_channel ?? null;
   const isHopping = hopping?.is_hopping ?? false;
   // Offline = critical; hopping = good (actively scanning); fixed channel = info.
@@ -169,43 +144,10 @@ export const AppHeader: React.FC = () => {
   const navigate = useNavigate();
   const { unreadCount, markAllNotificationsRead } = useWebSocket();
   const { isMobile, setMobileSiderOpen } = useAppLayout();
-  const [devices, setDevices] = useState<DevicePublic[]>([]);
-  const [statusById, setStatusById] = useState<Record<number, DeviceStatus>>({});
-  const [activeAttacks, setActiveAttacks] = useState<ActiveAttack[]>([]);
   const [bellOpen, setBellOpen] = useState(false);
-
-  const refresh = useCallback(async () => {
-    if (document.hidden) return;
-    try {
-      const list = await listDevices();
-      const enabled = list.filter((d) => d.enabled);
-      setDevices(enabled);
-      const results = await Promise.all(enabled.map(loadOneDeviceStatus));
-      const map: Record<number, DeviceStatus> = {};
-      for (const r of results) map[r.device.id] = r;
-      setStatusById(map);
-    } catch {
-      // ignore
-    }
-    try {
-      const res = await getActiveAttacks();
-      if (res?.success) setActiveAttacks(res.attacks || []);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    refresh();
-    const id = setInterval(refresh, 15000);
-    return () => clearInterval(id);
-  }, [user?.id, refresh]);
-
-  const orderedStatuses = useMemo(
-    () => devices.map((d) => statusById[d.id]).filter(Boolean) as DeviceStatus[],
-    [devices, statusById],
-  );
+  // [F5] Shared queries (polling pauses while the tab is hidden).
+  const { enabled: devices, isLoading: devicesLoading } = useEnabledDevices();
+  const { data: activeAttacks = [] } = useActiveAttacks();
 
   const onBellOpenChange = (open: boolean) => {
     setBellOpen(open);
@@ -252,16 +194,14 @@ export const AppHeader: React.FC = () => {
           overflowX: "auto",
         }}
       >
-        {orderedStatuses.length === 0 ? (
+        {devices.length === 0 && !devicesLoading ? (
           <Tag color="default">No devices configured</Tag>
         ) : (
-          orderedStatuses.map((s) => (
-            <DevicePill key={s.device.id} status={s} onClick={() => navigate("/settings")} />
+          devices.map((d) => (
+            <DevicePill key={d.id} device={d} onClick={() => navigate("/settings")} />
           ))
         )}
-        {orderedStatuses.some((s) => s.loading) && (
-          <LoadingOutlined />
-        )}
+        {devicesLoading && <LoadingOutlined />}
       </div>
 
       {/* Right: active attacks · bell · user */}

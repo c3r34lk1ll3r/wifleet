@@ -6,7 +6,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Select, message } from 'antd';
-import { DevicePublic, listDevices } from '../services/deviceApi';
+import { DevicePublic } from '../services/deviceApi';
+import { useDevices } from '../hooks/queries';
 
 const STORAGE_KEY = 'wifi_analyzer_selected_device_id';
 
@@ -31,8 +32,8 @@ export interface UseSelectedDevice {
 }
 
 export function useSelectedDevice(): UseSelectedDevice {
-  const [devices, setDevices] = useState<DevicePublic[]>([]);
-  const [loading, setLoading] = useState(false);
+  // [F5] Reads the shared device query instead of fetching its own copy.
+  const { data: devices = [], isLoading, isError, refetch } = useDevices();
   const [selectedDeviceId, setIdState] = useState<number | undefined>(() => readPersistedId());
 
   const setSelectedDeviceId = useCallback((id: number | undefined) => {
@@ -40,31 +41,25 @@ export function useSelectedDevice(): UseSelectedDevice {
     persistId(id);
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const ds = await listDevices();
-      setDevices(ds);
-      const enabled = ds.filter((d) => d.enabled);
-      setIdState((prev) => {
-        // If the persisted id no longer belongs to an enabled device, snap to the first one.
-        if (prev !== undefined && enabled.some((d) => d.id === prev)) return prev;
-        const next = enabled[0]?.id;
-        persistId(next);
-        return next;
-      });
-    } catch {
-      message.warning('Failed to load devices');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // If the persisted id no longer belongs to an enabled device, snap to the first one.
+  useEffect(() => {
+    if (isLoading || isError) return;
+    const enabled = devices.filter((d) => d.enabled);
+    setIdState((prev) => {
+      if (prev !== undefined && enabled.some((d) => d.id === prev)) return prev;
+      const next = enabled[0]?.id;
+      persistId(next);
+      return next;
+    });
+  }, [devices, isLoading, isError]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (isError) message.warning('Failed to load devices');
+  }, [isError]);
 
-  return { selectedDeviceId, setSelectedDeviceId, devices, loading, reload: load };
+  const reload = useCallback(() => { void refetch(); }, [refetch]);
+
+  return { selectedDeviceId, setSelectedDeviceId, devices, loading: isLoading, reload };
 }
 
 interface DeviceSelectorProps {

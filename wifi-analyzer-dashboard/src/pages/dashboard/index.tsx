@@ -53,12 +53,9 @@ import {
   fetchClients,
   fetchHandshakes,
   fetchProbes,
-  fetchDeviceInfoById,
-  getHoppingStatus,
 } from "../../services/apiService";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
 import { getAlerts, RogueAlert } from "../../services/rogueDetectionApi";
-import { DeviceInfo, WifiInterface, HoppingStatus } from "../../types/device";
+import { WifiInterface } from "../../types/device";
 import { AccessPoint } from "../../types/accessPoint";
 import { Handshake } from "../../types/handshake";
 import { getSignalColor, formatDuration } from "../../utils/formatters";
@@ -73,6 +70,8 @@ import {
   type SecurityLevel,
 } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { useQueryClient } from "@tanstack/react-query";
+import { NO_DEVICES, qk, useDeviceInfos, useDevices, useHoppingStatus } from "../../hooks/queries";
 
 const { Title, Text } = Typography;
 
@@ -135,14 +134,14 @@ export const DashboardPage: React.FC = () => {
   const [reportModalOpen, setReportModalOpen] = useState(false);
 
   // ── Device list + per-device info ─────────────────────────────────────────
-  const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
-  const [devicesLoading, setDevicesLoading] = useState(true);
-  const [deviceInfos, setDeviceInfos] = useState<Record<number, DeviceInfo | null>>({});
-  const [deviceInfoLoading, setDeviceInfoLoading] = useState<Record<number, boolean>>({});
+  // [F5] Shared queries: the device list and per-device info are the same
+  // cache entries the header pills read (one fetch per device, 15 s poll).
+  const queryClient = useQueryClient();
+  const { data: allDevices = NO_DEVICES, isLoading: devicesLoading } = useDevices();
 
   // ── Device controls ───────────────────────────────────────────────────────
   const [selectedControlDeviceId, setSelectedControlDeviceId] = useState<number | null>(null);
-  const [hoppingStatus, setHoppingStatus] = useState<HoppingStatus | null>(null);
+
 
   // ── Stats ─────────────────────────────────────────────────────────────────
   const [statsLoading, setStatsLoading] = useState(true);
@@ -159,48 +158,14 @@ export const DashboardPage: React.FC = () => {
 
   // ── Request generation counters (prevent stale response overwriting newer data) ──
   const statsGenRef = useRef(0);
-  const deviceGenRef = useRef(0);
 
   // ── Data loaders ──────────────────────────────────────────────────────────
 
-  const loadDevice = useCallback(async () => {
-    if (!user?.id) return;
-    const gen = ++deviceGenRef.current;
-    setDevicesLoading(true);
-    try {
-      const devices = await listDevices();
-      if (deviceGenRef.current !== gen) return;
-      setAllDevices(devices);
-
-      // Set default selected control device to first enabled one (keep existing selection)
-      setSelectedControlDeviceId(prev => {
-        if (prev != null && devices.some(d => d.id === prev && d.enabled)) return prev;
-        return devices.find(d => d.enabled)?.id ?? null;
-      });
-
-      // Load info for all enabled devices in parallel
-      const enabled = devices.filter(d => d.enabled);
-      if (enabled.length > 0) {
-        setDeviceInfoLoading(Object.fromEntries(enabled.map(d => [d.id, true])));
-        await Promise.allSettled(
-          enabled.map(async d => {
-            try {
-              const info = await fetchDeviceInfoById(d.id);
-              setDeviceInfos(prev => ({ ...prev, [d.id]: info }));
-            } catch {
-              setDeviceInfos(prev => ({ ...prev, [d.id]: null }));
-            } finally {
-              setDeviceInfoLoading(prev => ({ ...prev, [d.id]: false }));
-            }
-          })
-        );
-      }
-    } catch {
-      // ignore — devices stay empty
-    } finally {
-      if (deviceGenRef.current === gen) setDevicesLoading(false);
-    }
-  }, [user?.id]);
+  // Refresh button: refetch the device list and every device-scoped query.
+  const loadDevice = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: qk.devices });
+    void queryClient.invalidateQueries({ queryKey: ["device"] });
+  }, [queryClient]);
 
   const loadStats = useCallback(async () => {
     if (!user?.id) return;
@@ -238,24 +203,28 @@ export const DashboardPage: React.FC = () => {
   }, [user?.id]);
 
   useEffect(() => {
-    loadDevice();
     loadStats();
     const interval = setInterval(() => {
-      loadDevice();
-      loadStats();
+      if (!document.hidden) loadStats();
     }, 10000);
     return () => clearInterval(interval);
-  }, [loadDevice, loadStats]);
+  }, [loadStats]);
 
-  // Reload hopping status whenever the selected control device changes
+  // Default the control device to the first enabled one (keep an existing valid selection).
   useEffect(() => {
-    if (!user?.id || selectedControlDeviceId == null) { setHoppingStatus(null); return; }
-    getHoppingStatus(selectedControlDeviceId).then(setHoppingStatus).catch(() => setHoppingStatus(null));
-  }, [user?.id, selectedControlDeviceId]);
+    setSelectedControlDeviceId(prev => {
+      if (prev != null && allDevices.some(d => d.id === prev && d.enabled)) return prev;
+      return allDevices.find(d => d.enabled)?.id ?? null;
+    });
+  }, [allDevices]);
+
+  const { data: hoppingStatus = null } = useHoppingStatus(selectedControlDeviceId ?? undefined);
 
   // ── Derived values ────────────────────────────────────────────────────────
 
   const enabledDevices = useMemo(() => allDevices.filter(d => d.enabled), [allDevices]);
+  const enabledDeviceIds = useMemo(() => enabledDevices.map(d => d.id), [enabledDevices]);
+  const { info: deviceInfos, loading: deviceInfoLoading } = useDeviceInfos(enabledDeviceIds);
   // Only after the first device load has finished, so the setup card doesn't flash.
   const noDevices = !devicesLoading && allDevices.length === 0;
 

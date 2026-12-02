@@ -23,6 +23,7 @@ import type { AuthUser } from "./services/authProvider";
 import { AppLayout } from "./components/layout/AppLayout";
 import { NotFound } from "./components/layout/NotFound";
 import { useNotificationProvider } from "./providers/notificationProvider";
+import { queryClient } from "./services/queryClient";
 
 // Route-level code splitting — each page becomes its own chunk fetched on
 // navigation. Trims the main bundle from ~3 MB down to a small core.
@@ -69,6 +70,8 @@ function App() {
               notificationProvider={useNotificationProvider}
               options={{
                 syncWithLocation: true,
+                // [F5] Share one TanStack Query cache between Refine and the app.
+                reactQuery: { clientConfig: queryClient },
               warnWhenUnsavedChanges: true,
             }}
             resources={[

@@ -50,7 +50,6 @@ import "leaflet/dist/leaflet.css";
 import "../../utils/leaflet";
 import dayjs from "dayjs";
 import { fetchClientDetail, fetchDeviceInfoById } from "../../services/apiService";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
 import { startDeauthAttack } from "../../services/attackApi";
 import { AuthUser } from "../../services/authProvider";
 import { ClientDetail, ClientDetailResponse, AssociatedAP } from "../../types/probe";
@@ -59,6 +58,7 @@ import { DeviceInfo } from "../../types/device";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { DetailLoadError } from "../../components/DetailLoadError";
+import { NO_DEVICES, useDevices } from "../../hooks/queries";
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -84,7 +84,8 @@ export const ClientDetailPage: React.FC = () => {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [clientDetail, setClientDetail] = useState<ClientDetail | null>(null);
   const [bestDeviceId, setBestDeviceId] = useState<number | undefined>(undefined);
-  const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
+  // [F5] Shared device list.
+  const { data: allDevices = NO_DEVICES } = useDevices();
   const [detectedBy, setDetectedBy] = useState<number[]>([]);
   const [mapViewMode, setMapViewMode] = useState<"path" | "chart">("path");
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
@@ -125,7 +126,6 @@ export const ClientDetailPage: React.FC = () => {
 
   useEffect(() => {
     loadClientDetail();
-    listDevices().then(setAllDevices).catch(() => {});
   }, [user, clientMac]);
 
   const getDeviceName = (deviceId: number) => {

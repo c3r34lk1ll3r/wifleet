@@ -34,7 +34,6 @@ import {
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { AuthUser } from "../../services/authProvider";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
 import {
   getAlerts,
   dismissAlert,
@@ -50,6 +49,7 @@ dayjs.extend(relativeTime);
 import { severityTone, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
 import { SeverityIcon } from "../../components/SeverityIcon";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { NO_DEVICES, useDevices } from "../../hooks/queries";
 const { Text } = Typography;
 
 
@@ -244,7 +244,8 @@ export const DefenseThreatsPage: React.FC = () => {
   const { data: user } = useGetIdentity<AuthUser>();
   const navigate = useNavigate();
 
-  const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
+  // [F5] Shared device list.
+  const { data: allDevices = NO_DEVICES, refetch: refetchDevices } = useDevices();
 
   const [alerts, setAlerts] = useState<ConsolidatedAlert[]>([]);
   const [alertsLoading, setAlertsLoading] = useState(false);
@@ -262,14 +263,8 @@ export const DefenseThreatsPage: React.FC = () => {
   // Data loaders
 
   const loadDevices = useCallback(async () => {
-    if (!user) return;
-    try {
-      const devices = await listDevices();
-      setAllDevices(devices);
-    } catch {
-      // not critical
-    }
-  }, [user?.id]);
+    await refetchDevices();
+  }, [refetchDevices]);
 
   const loadAlerts = useCallback(async () => {
     if (!user || allDevices.length === 0) return;

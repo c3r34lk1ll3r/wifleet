@@ -40,7 +40,6 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { AuthUser } from "../../services/authProvider";
-import { listDevices, DevicePublic } from "../../services/deviceApi";
 import { fetchAccessPoints } from "../../services/apiService";
 import { AccessPoint, AccessPointsResponse } from "../../types/accessPoint";
 import {
@@ -57,6 +56,7 @@ import {
 
 import { useSemanticColors, type Accent } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { NO_DEVICES, useDevices } from "../../hooks/queries";
 const { Text } = Typography;
 
 const DEFAULT_CONFIG: RogueDetectionConfig = {
@@ -405,7 +405,8 @@ export const DefenseConfigPage: React.FC = () => {
   const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
 
-  const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
+  // [F5] Shared device list.
+  const { data: allDevices = NO_DEVICES, refetch: refetchDevices } = useDevices();
 
   // Whitelist
   const [whitelist, setWhitelist] = useState<(WhitelistEntry & { _device_id?: number; _device_name?: string })[]>([]);
@@ -434,15 +435,12 @@ export const DefenseConfigPage: React.FC = () => {
   // Data loaders
 
   const loadDevices = useCallback(async () => {
-    if (!user) return;
-    try {
-      const devices = await listDevices();
-      setAllDevices(devices);
-      setConfigDeviceId(prev => prev ?? "all");
-    } catch {
-      // not critical
-    }
-  }, [user?.id]);
+    await refetchDevices();
+  }, [refetchDevices]);
+
+  useEffect(() => {
+    if (allDevices.length > 0) setConfigDeviceId(prev => prev ?? "all");
+  }, [allDevices]);
 
   const loadWhitelist = useCallback(async () => {
     if (!user || allDevices.length === 0) return;
