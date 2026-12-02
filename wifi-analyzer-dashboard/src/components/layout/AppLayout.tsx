@@ -10,12 +10,11 @@ import { Link } from "react-router-dom";
 import { Button, Drawer, Grid, Layout, Menu, Typography, theme, type MenuProps } from "antd";
 import {
   LeftOutlined,
-  LogoutOutlined,
   RightOutlined,
   UnorderedListOutlined,
   WifiOutlined,
 } from "@ant-design/icons";
-import { useLogout, useMenu, useWarnAboutChange, type TreeMenuItem } from "@refinedev/core";
+import { useMenu, type TreeMenuItem } from "@refinedev/core";
 
 const SIDER_WIDTH = 200;
 const SIDER_COLLAPSED_WIDTH = 80;
@@ -81,31 +80,13 @@ const toMenuItems = (tree: TreeMenuItem[]): MenuItem[] =>
     };
   });
 
-const LOGOUT_KEY = "__logout";
-
+// [U3] Logout lives in the header's avatar menu (UserMenu in AppHeader.tsx).
 const SiderMenu: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
   const { menuItems, selectedKey, defaultOpenKeys } = useMenu();
-  const { mutate: logout } = useLogout();
-  const { warnWhen, setWarnWhen } = useWarnAboutChange();
 
-  const items = useMemo<MenuItem[]>(
-    () => [
-      ...toMenuItems(menuItems),
-      { key: LOGOUT_KEY, icon: <LogoutOutlined />, label: "Logout" },
-    ],
-    [menuItems],
-  );
+  const items = useMemo<MenuItem[]>(() => toMenuItems(menuItems), [menuItems]);
 
-  const handleClick: MenuProps["onClick"] = ({ key }) => {
-    if (key === LOGOUT_KEY) {
-      // Same guard as Refine's sider: respect the unsaved-changes notifier.
-      if (warnWhen && !window.confirm("Are you sure you want to leave? You have unsaved changes.")) {
-        return;
-      }
-      setWarnWhen(false);
-      logout();
-      return;
-    }
+  const handleClick: MenuProps["onClick"] = () => {
     onNavigate?.();
   };
 

@@ -1,34 +1,43 @@
+// App header ([U3] layout):
+//   [☰ mobile] [device scope (U1)] [Devices n/m online ▾]      [Search ⌘K] [⚡ attacks] [🔔] [avatar ▾]
+// - Devices: one dropdown instead of a scrolling row of pills (HeaderDevicesMenu).
+// - The attack badge opens the Active Operations drawer (stop things in place).
+// - The avatar menu holds Profile, Theme and Logout (Logout left the sidebar).
+// - Search shows the command palette shortcut and opens it on click.
+
 import React, { useState } from "react";
-import { useGetIdentity } from "@refinedev/core";
+import { useGetIdentity, useLogout, useWarnAboutChange } from "@refinedev/core";
+import { useKBar } from "@refinedev/kbar";
 import { useNavigate } from "react-router-dom";
-import { Layout, Space, Tag, Badge, Tooltip, Popover, Dropdown, theme, Typography, type MenuProps } from "antd";
+import { Avatar, Badge, Button, Dropdown, Layout, Popover, Space, Tag, Tooltip, Typography, theme, type MenuProps } from "antd";
 import {
-  ThunderboltOutlined,
-  WifiOutlined,
   BellOutlined,
-  SignalFilled,
-  LoadingOutlined,
-  MenuOutlined,
-  SunOutlined,
-  MoonOutlined,
+  CheckOutlined,
   DesktopOutlined,
+  DownOutlined,
+  LogoutOutlined,
+  MenuOutlined,
+  MoonOutlined,
+  SearchOutlined,
+  SettingOutlined,
+  SunOutlined,
+  ThunderboltOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { AuthUser } from "../services/authProvider";
-import type { DevicePublic } from "../services/deviceApi";
-import { useActiveAttacks, useDeviceInfo, useEnabledDevices, useHoppingStatus, usePing } from "../hooks/queries";
+import { useActiveAttacks } from "../hooks/queries";
 import { useWebSocket } from "../contexts/WebSocketContext";
 import { NotificationCenter } from "./NotificationCenter";
 import { useAppLayout } from "./layout/AppLayout";
-import { useSemanticColors } from "../theme/semantic";
 import { useThemeMode, type ThemeMode } from "../theme/ThemeModeProvider";
 import { DeviceScopeSelect } from "./DeviceScope";
-import { useDeviceScope } from "../contexts/DeviceScopeContext";
+import { HeaderDevicesMenu } from "./HeaderDevicesMenu";
+import { ActiveOperationsDrawer } from "./ActiveOperationsDrawer";
 
 const { Text } = Typography;
 
-// Strip native <button> chrome so header controls look like before but are
-// focusable and keyboard-operable. [R3]
+// Strip native <button> chrome so header controls stay focusable and
+// keyboard-operable without looking like buttons. [R3]
 const headerButtonReset: React.CSSProperties = {
   background: "none",
   border: "none",
@@ -38,106 +47,107 @@ const headerButtonReset: React.CSSProperties = {
   cursor: "pointer",
 };
 
-// [F5] Each pill reads the shared device queries (info / hopping / ping), so
-// the header, dashboard and Offensive Tools share one poll per device.
-// [U1] `inScope` false = the page scope is another device: the pill is dimmed.
-const DevicePill: React.FC<{ device: DevicePublic; onClick: () => void; inScope: boolean }> = ({ device, onClick, inScope }) => {
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** Opens the command palette (Refine kbar); shows its shortcut. */
+const SearchHint: React.FC<{ compact?: boolean }> = ({ compact }) => {
+  const { query } = useKBar();
   const { token } = theme.useToken();
-  const sc = useSemanticColors();
-  const { data: info = null } = useDeviceInfo(device.id);
-  const { data: hopping = null } = useHoppingStatus(device.id);
-  const { data: ping = null } = usePing(device.id);
-  const online = ping?.online ?? !!info;
-  const latencyMs = ping?.latency_ms ?? null;
-  const chan = info?.current_channel ?? null;
-  const isHopping = hopping?.is_hopping ?? false;
-  // Offline = critical; hopping = good (actively scanning); fixed channel = info.
-  const dotColor = sc.tone(!online ? "critical" : isHopping ? "good" : "info");
-  const latencyLabel =
-    latencyMs !== null && online ? `${latencyMs.toFixed(0)}ms` : online ? "—" : "offline";
-
-  const tooltip = (
-    <div>
-      <div><strong>{device.name}</strong></div>
-      <div>{device.api_url}</div>
-      <div>Status: {online ? "online" : "offline"}</div>
-      {online && info && (
-        <>
-          <div>Channel: {chan ?? "n/a"}{isHopping ? " (hopping)" : ""}</div>
-          <div>Scanning: {info.scanning ? "on" : "off"}</div>
-          {latencyMs !== null && <div>Latency: {latencyMs.toFixed(0)} ms</div>}
-        </>
-      )}
-    </div>
-  );
-
-  return (
-    <Tooltip title={tooltip}>
+  const shortcut = isMac ? "⌘K" : "Ctrl K";
+  if (compact) {
+    return (
       <button
         type="button"
-        onClick={onClick}
-        aria-label={`${device.name}: ${online ? "online" : "offline"}${online && chan !== null ? `, channel ${chan}` : ""}. Open device settings`}
+        aria-label={`Search (${shortcut})`}
+        onClick={() => query.toggle()}
+        style={{ ...headerButtonReset, fontSize: 16, display: "flex" }}
+      >
+        <SearchOutlined />
+      </button>
+    );
+  }
+  return (
+    <Button size="small" icon={<SearchOutlined />} onClick={() => query.toggle()} aria-label={`Search (${shortcut})`}>
+      <span style={{ color: token.colorTextSecondary }}>Search</span>
+      <kbd
         style={{
-          cursor: "pointer",
-          font: "inherit",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          background: token.colorFillTertiary,
+          display: "inline-block",
+          height: 18,
+          lineHeight: "16px",
+          alignSelf: "center",
+          fontFamily: "inherit",
+          fontSize: 11,
+          padding: "0 4px",
+          marginLeft: 4,
           border: `1px solid ${token.colorBorder}`,
-          borderRadius: 16,
-          padding: "2px 10px",
-          color: token.colorText,
-          fontSize: 12,
-          lineHeight: 1.6,
-          whiteSpace: "nowrap",
-          opacity: inScope ? 1 : 0.5,
+          borderRadius: 4,
+          color: token.colorTextSecondary,
         }}
       >
-        <span
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: "50%",
-            background: dotColor,
-            flexShrink: 0,
-          }}
-        />
-        <strong>{device.name}</strong>
-        {online && chan !== null && <span>ch{chan}</span>}
-        {online && isHopping && <SignalFilled style={{ fontSize: 11 }} />}
-        <span style={{ opacity: 0.75 }}>{latencyLabel}</span>
-      </button>
-    </Tooltip>
+        {shortcut}
+      </kbd>
+    </Button>
   );
 };
 
-// [F3] Light / Dark / System switcher.
 const THEME_OPTIONS: { key: ThemeMode; label: string; icon: React.ReactNode }[] = [
   { key: "light", label: "Light", icon: <SunOutlined /> },
   { key: "dark", label: "Dark", icon: <MoonOutlined /> },
   { key: "system", label: "System", icon: <DesktopOutlined /> },
 ];
 
-const ThemeSwitcher: React.FC = () => {
+/** Avatar menu: who's signed in, Profile & settings, Theme, Logout. */
+const UserMenu: React.FC<{ email?: string; compact?: boolean }> = ({ email, compact }) => {
+  const navigate = useNavigate();
   const { mode, resolved, setMode } = useThemeMode();
+  const { mutate: logout } = useLogout();
+  const { warnWhen, setWarnWhen } = useWarnAboutChange();
   const current = THEME_OPTIONS.find((o) => o.key === mode)!;
-  const items: MenuProps["items"] = THEME_OPTIONS.map((o) => ({ key: o.key, label: o.label, icon: o.icon }));
+
+  const items: MenuProps["items"] = [
+    { key: "who", type: "group", label: email ? `Signed in as ${email}` : "Signed in" },
+    { key: "profile", icon: <SettingOutlined />, label: "Profile & settings" },
+    {
+      key: "theme",
+      icon: current.icon,
+      label: `Theme: ${current.label}${mode === "system" ? ` (${resolved})` : ""}`,
+      children: THEME_OPTIONS.map((o) => ({
+        key: `theme:${o.key}`,
+        icon: o.icon,
+        label: (
+          <Space>
+            {o.label}
+            {o.key === mode && <CheckOutlined aria-label="current" />}
+          </Space>
+        ),
+      })),
+    },
+    { type: "divider" },
+    { key: "logout", icon: <LogoutOutlined />, label: "Logout", danger: true },
+  ];
+
+  const onClick: MenuProps["onClick"] = ({ key }) => {
+    if (key === "profile") navigate("/settings");
+    else if (key.startsWith("theme:")) setMode(key.slice("theme:".length) as ThemeMode);
+    else if (key === "logout") {
+      // Respect the unsaved-changes notifier (as the sidebar's Logout did).
+      if (warnWhen && !window.confirm("Are you sure you want to leave? You have unsaved changes.")) return;
+      setWarnWhen(false);
+      logout();
+    }
+  };
+
   return (
-    <Dropdown
-      trigger={["click"]}
-      placement="bottomRight"
-      menu={{ items, selectable: true, selectedKeys: [mode], onClick: ({ key }) => setMode(key as ThemeMode) }}
-    >
-      <Tooltip title={`Theme: ${current.label}${mode === "system" ? ` (${resolved})` : ""}`}>
-        <button
-          type="button"
-          aria-label={`Theme: ${current.label}. Change theme`}
-          style={{ ...headerButtonReset, fontSize: 16, display: "flex" }}
-        >
-          {current.icon}
-        </button>
-      </Tooltip>
+    <Dropdown trigger={["click"]} placement="bottomRight" menu={{ items, onClick }}>
+      <button
+        type="button"
+        aria-label={`Account menu${email ? ` for ${email}` : ""}`}
+        style={{ ...headerButtonReset, display: "flex", alignItems: "center", gap: 6 }}
+      >
+        <Avatar size="small" icon={<UserOutlined />} />
+        {!compact && email && <Text style={{ maxWidth: 200 }} ellipsis>{email}</Text>}
+        {!compact && <DownOutlined style={{ fontSize: 10 }} />}
+      </button>
     </Dropdown>
   );
 };
@@ -145,13 +155,11 @@ const ThemeSwitcher: React.FC = () => {
 export const AppHeader: React.FC = () => {
   const { token } = theme.useToken();
   const { data: user } = useGetIdentity<AuthUser>();
-  const navigate = useNavigate();
   const { unreadCount, markAllNotificationsRead } = useWebSocket();
   const { isMobile, setMobileSiderOpen } = useAppLayout();
   const [bellOpen, setBellOpen] = useState(false);
-  // [F5] Shared queries (polling pauses while the tab is hidden).
-  const { enabled: devices, isLoading: devicesLoading } = useEnabledDevices();
-  const { scope } = useDeviceScope();
+  const [opsOpen, setOpsOpen] = useState(false);
+  // [F5] Shared query (polling pauses while the tab is hidden).
   const { data: activeAttacks = [] } = useActiveAttacks();
 
   const onBellOpenChange = (open: boolean) => {
@@ -166,62 +174,40 @@ export const AppHeader: React.FC = () => {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "0 16px",
+        padding: isMobile ? "0 12px" : "0 16px",
         height: 56,
         borderBottom: `1px solid ${token.colorBorderSecondary}`,
         gap: 12,
-        // [F6] Never wrap: a wrapped second row is clipped by the fixed
-        // 56px header (that hid the bell/account on phones). The device
-        // pills shrink and scroll instead; the right group compacts on mobile.
+        // [F6] Never wrap: a wrapped second row is clipped by the fixed 56px header.
         flexWrap: "nowrap",
       }}
     >
-      {/* Mobile: open the navigation drawer (the sider is hidden below lg). */}
-      {isMobile && (
-        <button
-          type="button"
-          aria-label="Open navigation menu"
-          onClick={() => setMobileSiderOpen(true)}
-          style={{ ...headerButtonReset, fontSize: 18, display: "flex" }}
-        >
-          <MenuOutlined />
-        </button>
-      )}
-
-      {/* Left: device scope (2+ devices) and per-device pills */}
-      <DeviceScopeSelect compact={isMobile} />
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          flex: 1,
-          minWidth: 0,
-          overflowX: "auto",
-        }}
-      >
-        {devices.length === 0 && !devicesLoading ? (
-          <Tag color="default">No devices configured</Tag>
-        ) : (
-          devices.map((d) => (
-            <DevicePill
-              key={d.id}
-              device={d}
-              inScope={scope === "all" || scope === d.id}
-              onClick={() => navigate("/settings")}
-            />
-          ))
-        )}
-        {devicesLoading && <LoadingOutlined />}
-      </div>
-
-      {/* Right: active attacks · bell · user */}
-      <Space size={isMobile ? 12 : 16} align="center" style={{ flexShrink: 0 }}>
-        <Tooltip title="Click to go to Offensive Tools">
+      {/* Left: navigation (mobile), device scope, device status */}
+      <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, minWidth: 0 }}>
+        {isMobile && (
           <button
             type="button"
-            onClick={() => navigate("/offensive-tools")}
-            aria-label={`${activeAttacks.length} active attack${activeAttacks.length === 1 ? "" : "s"}. Open Offensive Tools`}
+            aria-label="Open navigation menu"
+            onClick={() => setMobileSiderOpen(true)}
+            style={{ ...headerButtonReset, fontSize: 18, display: "flex" }}
+          >
+            <MenuOutlined />
+          </button>
+        )}
+        <DeviceScopeSelect compact={isMobile} />
+        <HeaderDevicesMenu compact={isMobile} />
+      </div>
+
+      {/* Right: search · active operations · notifications · account */}
+      <Space size={isMobile ? 12 : 16} align="center" style={{ flexShrink: 0 }}>
+        <SearchHint compact={isMobile} />
+
+        <Tooltip title="Active operations">
+          <button
+            type="button"
+            onClick={() => setOpsOpen(true)}
+            aria-label={`${activeAttacks.length} active operation${activeAttacks.length === 1 ? "" : "s"}. Open the list`}
+            aria-haspopup="dialog"
             style={{ ...headerButtonReset, display: "flex", alignItems: "center", gap: 6 }}
           >
             <Badge count={activeAttacks.length} offset={[5, 0]}>
@@ -229,13 +215,11 @@ export const AppHeader: React.FC = () => {
             </Badge>
             {!isMobile && (
               <Tag color={activeAttacks.length > 0 ? "error" : "default"} style={{ margin: 0 }}>
-                {activeAttacks.length} attack{activeAttacks.length === 1 ? "" : "s"}
+                {activeAttacks.length} running
               </Tag>
             )}
           </button>
         </Tooltip>
-
-        <ThemeSwitcher />
 
         <Popover
           trigger="click"
@@ -255,19 +239,10 @@ export const AppHeader: React.FC = () => {
           </button>
         </Popover>
 
-        {user?.email && (
-          isMobile ? (
-            <Tooltip title={user.email}>
-              <UserOutlined aria-label={`Signed in as ${user.email}`} style={{ fontSize: 16 }} />
-            </Tooltip>
-          ) : (
-            <Text>
-              <WifiOutlined style={{ marginRight: 6, color: token.colorPrimary }} />
-              {user.email}
-            </Text>
-          )
-        )}
+        <UserMenu email={user?.email} compact={isMobile} />
       </Space>
+
+      <ActiveOperationsDrawer open={opsOpen} onClose={() => setOpsOpen(false)} />
     </Layout.Header>
   );
 };

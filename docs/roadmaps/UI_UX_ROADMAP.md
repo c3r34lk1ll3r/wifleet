@@ -423,13 +423,41 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     - Verified with the mock agent: known AP → data; unknown BSSID → "Access point not found";
       agent stopped + Refresh → data kept + toast; reload with agent stopped → "No capture
       device could be reached"; client detail likewise.
-- [ ] **U3 — Header redesign (M).**
+- [x] **U3 — Header redesign (M).**
   - Replace the scrolling device pills with one "Devices 1/2 online" dropdown that lists each
     device with status, channel and latency, and links to the device page.
   - The attack badge opens the **Active Operations drawer** (W3).
   - Put the user email behind an avatar menu (Profile, Theme, Logout), and remove Logout from
     the sidebar.
   - Show a "⌘K" search hint.
+  **Done (2026-12-02):**
+  - **Header layout:**
+    - left: ☰ (phones), the U1 scope picker, and **Devices n/m online**;
+    - right: **Search ⌘K** (Ctrl K off macOS; an icon on phones), the operations badge
+      ("4 running"), the bell, and the avatar.
+  - **Devices dropdown** (`components/HeaderDevicesMenu.tsx`) replaces the scrolling pills.
+    - The button's colour dot shows all, some or no devices online, from the shared ping /
+      info polls.
+    - Each row shows status · channel · hopping · latency, a "Show only this device" toggle
+      (sets the U1 scope) and settings, plus a **Manage devices** footer. The device page link
+      waits for U4's `/devices/:id`.
+    - Channel and hopping details are fetched only while the list is open, so hopping status
+      is no longer polled per device on every page.
+  - **Active Operations drawer** (`components/ActiveOperationsDrawer.tsx`) opens from the badge
+    (the W3 core, see W3).
+  - **Avatar menu:** "Signed in as …", Profile & settings, a Theme submenu (Light / Dark /
+    System with a check), Logout (keeps the unsaved-changes guard). The separate theme button
+    and the sidebar Logout are gone.
+  - **Verified** with a capture mock (A) and an operations mock (B) running deauth, MANA, DHCP
+    and tcpdump:
+    - The dropdown shows both devices with channel / hopping / latency; "Show only Sensor B"
+      switched the scope and closed the list.
+    - The drawer listed all four, and each Stop reached its own route on B with the right
+      body; the badge went to 0.
+    - Theme → Dark applied and was saved; Logout cleared the session.
+    - At 390px the header fits with no overflow, and the drawer is full-width.
+    - No `[antd:` warnings: the deprecated antd `List` was replaced in the drawer.
+    - `tsc` clean, build OK, `npm test` 35/35.
 - [ ] **U4 — Split Settings; add `/devices` (M).**
   - `/devices` holds the device list (CRUD) and `/devices/:id` the live controls: capture,
     interfaces, channel and hopping, all moved from `settings/DeviceControlCard`.
@@ -473,9 +501,20 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     below. Shrink the legal banner to a dismissible line once acknowledged, as on the Dashboard.
   - Before starting, show a summary of target, device, interface and duration. This is an
     outward RF action, so it needs explicit confirmation.
-- [ ] **W3 — Global Active Operations drawer (S).** Opens from the header badge. It lists running
+- [x] **W3 — Global Active Operations drawer (S).** Opens from the header badge. It lists running
   attacks, Rogue AP and captures across all devices, with Stop buttons, so you don't have to
   leave the current page.
+  **Done with U3 (2026-12-02):** `components/ActiveOperationsDrawer.tsx`.
+  - Lists every registry operation on every device (attacks, MANA / evil twin, DHCP server,
+    packet capture) with a readable label, device, interface, target and start time. It polls
+    every 5 s while open.
+  - Stop asks for confirmation (naming the device), then uses each type's own route: MANA →
+    `/attack/mana/stop`, DHCP → `/dhcp/stop` (new `stopDhcpServer` client), tcpdump →
+    `/capture/tcpdump/stop`, others → `/attack/stop`. The agent's generic stop only kills the
+    process, which would skip the interface / iptables cleanup.
+  - Also marks the entry stopped in Offensive Tools' local attack history.
+  - *Left:* a page that keeps its own copy of the history (Offensive Tools) shows the change
+    after a remount.
 - [ ] **W4 — More command palette actions (S).** Add *Switch device*, *Start/stop scan*, *Jump to
   AP by SSID/BSSID*, *Stop all attacks on device…*.
 - [ ] **W5 — Navigation and information architecture (S).**
@@ -582,3 +621,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   device-only pages ask for a device in "All"; scope-aware deletes; probe merge tags devices.
 - **2026-12-02 — U2.** Offline-device banner on every page (Retry / Edit device, last seen),
   "—" / partial dashboard tiles, offline-aware table empty states.
+- **2026-12-02 — U3 + W3.** Header redesign: Devices n/m dropdown, Search ⌘K, Active
+  Operations drawer with per-type Stop, avatar menu (Profile / Theme / Logout).

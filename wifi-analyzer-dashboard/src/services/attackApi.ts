@@ -46,6 +46,10 @@ export const startManaAttack = (params: ManaAttackParams & { device_id?: number 
 export const stopManaAttack = (iface?: string, deviceId?: number): Promise<AttackResponse> =>
   post(`${API_BASE}/proxy/attacks/mana/stop`, { interface: iface, device_id: deviceId });
 
+// [U3] DHCP server stop (the agent also removes its iptables / dnsmasq state).
+export const stopDhcpServer = (iface: string, deviceId?: number): Promise<AttackResponse> =>
+  post(`${API_BASE}/proxy/dhcp/stop`, { interface: iface, ...(deviceId ? { device_id: deviceId } : {}) });
+
 export const getManaStatus = (interfaceName: string, deviceId?: number): Promise<ManaStatus> =>
   get(buildProxyUrl(`/proxy/attacks/mana/${encodeURIComponent(interfaceName)}/status`, deviceId));
 
