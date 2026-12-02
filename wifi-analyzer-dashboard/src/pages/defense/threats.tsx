@@ -29,7 +29,6 @@ import {
   RadarChartOutlined,
   SafetyCertificateOutlined,
   ClockCircleOutlined,
-  ExclamationCircleOutlined,
   LinkOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
@@ -48,25 +47,10 @@ import {
 
 dayjs.extend(relativeTime);
 
+import { severityTone, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
+import { SeverityIcon } from "../../components/SeverityIcon";
 const { Title, Text } = Typography;
 
-const SEVERITY_COLOR: Record<string, string> = {
-  high: "#ff4d4f",
-  medium: "#fa8c16",
-  low: "#faad14",
-};
-
-const SEVERITY_BG: Record<string, string> = {
-  high: "#fff2f0",
-  medium: "#fff7e6",
-  low: "#fffbe6",
-};
-
-const SEVERITY_ICON: Record<string, React.ReactNode> = {
-  high: <ExclamationCircleOutlined style={{ color: "#ff4d4f", fontSize: 20 }} />,
-  medium: <WarningOutlined style={{ color: "#fa8c16", fontSize: 20 }} />,
-  low: <ClockCircleOutlined style={{ color: "#faad14", fontSize: 20 }} />,
-};
 
 const ALERT_TYPE_LABEL: Record<string, string> = {
   evil_twin: "Evil Twin",
@@ -130,7 +114,8 @@ const AlertCard: React.FC<{
   onDelete: (id: string, deviceId?: number) => void;
   onViewDetail: (alert: ConsolidatedAlert) => void;
 }> = ({ alert, onDismiss, onDelete, onViewDetail }) => {
-  const severity = alert.severity || "low";
+  const sc = useSemanticColors();
+  const severity: Severity = alert.severity || "low";
   const category = ALERT_CATEGORY[alert.alert_type];
   const timeAgo = dayjs(alert.timestamp).fromNow();
   const timeFormatted = dayjs(alert.timestamp).format("YYYY-MM-DD HH:mm:ss");
@@ -138,8 +123,8 @@ const AlertCard: React.FC<{
   return (
     <div
       style={{
-        borderLeft: `4px solid ${SEVERITY_COLOR[severity]}`,
-        background: alert.dismissed ? "#fafafa" : SEVERITY_BG[severity],
+        borderLeft: `4px solid ${sc.severity(severity)}`,
+        background: alert.dismissed ? sc.token.colorFillQuaternary : sc.severityBg(severity),
         borderRadius: 8,
         padding: "14px 18px",
         marginBottom: 10,
@@ -149,14 +134,14 @@ const AlertCard: React.FC<{
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div style={{ display: "flex", gap: 12, flex: 1, minWidth: 0 }}>
-          <div style={{ paddingTop: 2 }}>{SEVERITY_ICON[severity]}</div>
+          <div style={{ paddingTop: 2 }}><SeverityIcon severity={severity} size={20} /></div>
           <div style={{ flex: 1, minWidth: 0 }}>
             {/* First line: type + severity + category + status */}
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <Text strong style={{ fontSize: 14 }}>
                 {ALERT_TYPE_LABEL[alert.alert_type] || alert.alert_type}
               </Text>
-              <Tag color={SEVERITY_COLOR[severity]} style={{ margin: 0, borderRadius: 4, textTransform: "uppercase", fontSize: 10, lineHeight: "18px" }}>
+              <Tag color={toneTagColor(severityTone(severity))} style={{ margin: 0, borderRadius: 4, textTransform: "uppercase", fontSize: 10, lineHeight: "18px" }}>
                 {severity}
               </Tag>
               {category && (
@@ -254,6 +239,7 @@ const AlertCard: React.FC<{
 
 // --- Main Page ---
 export const DefenseThreatsPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   const navigate = useNavigate();
 
@@ -513,7 +499,7 @@ export const DefenseThreatsPage: React.FC = () => {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div style={{ minWidth: 0, flex: "1 1 240px" }}>
               <Title level={2} style={{ margin: 0 }}>
-                <SafetyCertificateOutlined style={{ marginRight: 8, color: "#cf1322" }} />
+                <SafetyCertificateOutlined style={{ marginRight: 8, color: sc.tone("critical") }} />
                 Detected Threats
               </Title>
               <Text type="secondary">
@@ -534,40 +520,40 @@ export const DefenseThreatsPage: React.FC = () => {
         {/* Stats row */}
         <Row gutter={12}>
           <Col xs={12} sm={6}>
-            <Card size="small" style={{ borderTop: "3px solid #1890ff" }}>
+            <Card size="small" style={{ borderTop: `3px solid ${sc.tone("info")}` }}>
               <div style={{ textAlign: "center" }}>
                 <Text type="secondary" style={{ fontSize: 12 }}>Total Alerts</Text>
-                <div style={{ fontSize: 28, fontWeight: 700, color: "#1890ff", lineHeight: "36px" }}>
+                <div style={{ fontSize: 28, fontWeight: 700, color: sc.tone("info"), lineHeight: "36px" }}>
                   {alertTotal}
                 </div>
               </div>
             </Card>
           </Col>
           <Col xs={12} sm={6}>
-            <Card size="small" style={{ borderTop: `3px solid ${alertActive > 0 ? "#ff4d4f" : "#d9d9d9"}` }}>
+            <Card size="small" style={{ borderTop: `3px solid ${alertActive > 0 ? sc.tone("critical") : sc.token.colorBorder}` }}>
               <div style={{ textAlign: "center" }}>
                 <Text type="secondary" style={{ fontSize: 12 }}>Active</Text>
-                <div style={{ fontSize: 28, fontWeight: 700, color: alertActive > 0 ? "#ff4d4f" : "#8c8c8c", lineHeight: "36px" }}>
+                <div style={{ fontSize: 28, fontWeight: 700, color: sc.tone(alertActive > 0 ? "critical" : "neutral"), lineHeight: "36px" }}>
                   {alertActive}
                 </div>
               </div>
             </Card>
           </Col>
           <Col xs={12} sm={6}>
-            <Card size="small" style={{ borderTop: `3px solid ${highSeverityActive > 0 ? "#ff4d4f" : "#d9d9d9"}` }}>
+            <Card size="small" style={{ borderTop: `3px solid ${highSeverityActive > 0 ? sc.tone("critical") : sc.token.colorBorder}` }}>
               <div style={{ textAlign: "center" }}>
                 <Text type="secondary" style={{ fontSize: 12 }}>High Severity</Text>
-                <div style={{ fontSize: 28, fontWeight: 700, color: highSeverityActive > 0 ? "#ff4d4f" : "#8c8c8c", lineHeight: "36px" }}>
+                <div style={{ fontSize: 28, fontWeight: 700, color: sc.tone(highSeverityActive > 0 ? "critical" : "neutral"), lineHeight: "36px" }}>
                   {highSeverityActive}
                 </div>
               </div>
             </Card>
           </Col>
           <Col xs={12} sm={6}>
-            <Card size="small" style={{ borderTop: "3px solid #722ed1" }}>
+            <Card size="small" style={{ borderTop: `3px solid ${sc.accent("purple")}` }}>
               <div style={{ textAlign: "center" }}>
                 <Text type="secondary" style={{ fontSize: 12 }}>Attack Types</Text>
-                <div style={{ fontSize: 28, fontWeight: 700, color: "#722ed1", lineHeight: "36px" }}>
+                <div style={{ fontSize: 28, fontWeight: 700, color: sc.accent("purple"), lineHeight: "36px" }}>
                   {Object.keys(alertsByType).length}
                 </div>
                 {Object.keys(alertsByType).length > 0 && (
@@ -646,7 +632,7 @@ export const DefenseThreatsPage: React.FC = () => {
                       flexWrap: "wrap",
                       marginBottom: 12,
                       paddingBottom: 8,
-                      borderBottom: "1px solid #f0f0f0",
+                      borderBottom: `1px solid ${sc.token.colorBorderSecondary}`,
                     }}
                   >
                     <Text type="secondary" style={{ fontSize: 12 }}>Severity:</Text>
@@ -668,9 +654,9 @@ export const DefenseThreatsPage: React.FC = () => {
                             fontSize: 10,
                             padding: "2px 8px",
                             borderRadius: 4,
-                            border: `1px solid ${active ? SEVERITY_COLOR[sev] : "#d9d9d9"}`,
-                            background: active ? SEVERITY_COLOR[sev] : undefined,
-                            color: active ? "#fff" : undefined,
+                            border: `1px solid ${active ? sc.severity(sev) : sc.token.colorBorder}`,
+                            background: active ? sc.severity(sev) : undefined,
+                            color: active ? sc.token.colorTextLightSolid : undefined,
                           }}
                         >
                           {sev}
@@ -765,12 +751,12 @@ export const DefenseThreatsPage: React.FC = () => {
                   }
                 >
                   <div style={{
-                    background: "#f0f5ff",
+                    background: sc.token.colorPrimaryBg,
                     borderRadius: 6,
                     padding: "10px 14px",
                     marginBottom: 16,
                     fontSize: 12,
-                    color: "#595959",
+                    color: sc.token.colorTextSecondary,
                   }}>
                     A <Tag color="magenta" style={{ margin: 0, fontSize: 11 }}>Karma/MANA</Tag> alert
                     fires when a single BSSID responds to{" "}

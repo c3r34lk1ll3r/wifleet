@@ -33,10 +33,12 @@ import { AuthUser } from "../../services/authProvider";
 import { Handshake, HandshakesResponse, HandshakeStats } from "../../types/handshake";
 import { RelativeTime } from "../../components/RelativeTime";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
+import { useSemanticColors } from "../../theme/semantic";
 
 const { Title, Text } = Typography;
 
 export const HandshakesPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   const [loading, setLoading] = useState(false);
   const [handshakes, setHandshakes] = useState<Handshake[]>([]);
@@ -122,9 +124,9 @@ export const HandshakesPage: React.FC = () => {
   };
 
   const getMicStatusIcon = (mic: string) => {
-    if (mic === "valid") return <CheckCircleOutlined style={{ color: "#52c41a" }} />;
-    if (mic === "invalid") return <CloseCircleOutlined style={{ color: "#ff4d4f" }} />;
-    return <ClockCircleOutlined style={{ color: "#faad14" }} />;
+    if (mic === "valid") return <CheckCircleOutlined style={{ color: sc.tone("good") }} />;
+    if (mic === "invalid") return <CloseCircleOutlined style={{ color: sc.tone("critical") }} />;
+    return <ClockCircleOutlined style={{ color: sc.tone("warning") }} />;
   };
 
   const handleDelete = async (handshakeId: string, deviceId?: number) => {
@@ -334,7 +336,7 @@ export const HandshakesPage: React.FC = () => {
                   title="Valid MIC"
                   value={stats.valid_mic}
                   prefix={<CheckCircleOutlined />}
-                  styles={{ content: { color: stats.valid_mic > 0 ? '#3f8600' : '#8c8c8c' } }}
+                  styles={{ content: { color: sc.tone(stats.valid_mic > 0 ? "good" : "neutral") } }}
                 />
               </Card>
             </Col>
@@ -343,7 +345,7 @@ export const HandshakesPage: React.FC = () => {
                 <Statistic
                   title="PMKIDs"
                   value={stats.pmkid_count}
-                  styles={{ content: { color: stats.pmkid_count > 0 ? '#13c2c2' : '#8c8c8c' } }}
+                  styles={{ content: { color: stats.pmkid_count > 0 ? sc.accent("cyan") : sc.tone("neutral") } }}
                 />
               </Card>
             </Col>

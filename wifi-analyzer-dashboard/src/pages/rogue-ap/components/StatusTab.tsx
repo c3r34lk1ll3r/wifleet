@@ -15,6 +15,7 @@ import dayjs from "dayjs";
 import { EVENT_LOG_DISPLAY_LIMIT } from "../constants";
 // [C5]
 import { RogueApEmptyState } from "./RogueApEmptyState";
+import { useSemanticColors } from "../../../theme/semantic";
 
 const { Text } = Typography;
 
@@ -22,6 +23,7 @@ export const StatusTab: React.FC<StatusTabProps> = ({
   selectedInterface, selectedDeviceId, manaStatusLoading, manaStatus,
   eventLog, eventTypeColor, handleEnableAp, handleDisableAp, handleStopAp, onNavigateToConfig,
 }) => {
+  const sc = useSemanticColors();
   // [D10] Event log type filter — local state so filtering doesn't cause
   // parent re-renders or fight with the polling refresh cycle.
   const [eventTypeFilter, setEventTypeFilter] = useState<string[]>([]);
@@ -93,7 +95,7 @@ export const StatusTab: React.FC<StatusTabProps> = ({
             <Card size="small">
               <Statistic title="State"
                 value={manaStatus.running ? (manaStatus.state || 'ENABLED') : 'STOPPED'}
-                styles={{ content: { color: manaStatus.running ? '#3f8600' : '#cf1322', fontSize: 18 } }}
+                styles={{ content: { color: sc.tone(manaStatus.running ? "good" : "critical"), fontSize: 18 } }}
                 prefix={manaStatus.running ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
               />
             </Card>

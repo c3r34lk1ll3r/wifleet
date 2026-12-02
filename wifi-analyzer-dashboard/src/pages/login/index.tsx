@@ -1,12 +1,14 @@
 import React, { useState } from "react";
 import { useLogin } from "@refinedev/core";
-import { Form, Input, Button, Card, Typography, Alert } from "antd";
+import { Form, Input, Button, Card, Typography, Alert, theme } from "antd";
 import { UserOutlined, LockOutlined, WifiOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
+import { AUTH_BACKGROUND } from "../../theme";
 
 const { Title, Text } = Typography;
 
 export const LoginPage: React.FC = () => {
+  const { token } = theme.useToken();
   const { mutateAsync: login } = useLogin();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -32,11 +34,11 @@ export const LoginPage: React.FC = () => {
       justifyContent: "center", 
       alignItems: "center", 
       minHeight: "100vh",
-      background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
+      background: AUTH_BACKGROUND
     }}>
-      <Card style={{ width: 400, boxShadow: "0 4px 6px rgba(0,0,0,0.1)" }}>
+      <Card style={{ width: 400, boxShadow: token.boxShadow }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
-          <WifiOutlined style={{ fontSize: 40, color: "#1890ff", marginBottom: 8 }} />
+          <WifiOutlined style={{ fontSize: 40, color: token.colorPrimary, marginBottom: 8 }} />
           <Title level={2}>WiFleet</Title>
           <Text type="secondary">Sign in to your account</Text>
         </div>

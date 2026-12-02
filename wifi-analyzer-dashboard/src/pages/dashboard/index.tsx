@@ -42,10 +42,8 @@ import {
   CartesianGrid,
   Tooltip as ChartTooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
   Cell,
-  Legend,
+  LabelList,
 } from "recharts";
 import { useNavigate } from "react-router-dom";
 import { AuthUser } from "../../services/authProvider";
@@ -67,6 +65,13 @@ import { getSignalColor, formatDuration } from "../../utils/formatters";
 import { RelativeTime } from "../../components/RelativeTime";
 import { GenerateReportModal } from "../reports/GenerateReportModal";
 import { SetupCard } from "./SetupCard";
+import {
+  classifySecurity,
+  SECURITY_LEVELS,
+  securityTone,
+  useSemanticColors,
+  type SecurityLevel,
+} from "../../theme/semantic";
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -79,14 +84,6 @@ const MODE_COLOR: Record<string, string> = {
   "ad-hoc": "orange",
   mesh: "purple",
   unknown: "default",
-};
-
-const SECURITY_COLORS: Record<string, string> = {
-  WPA3: "#52c41a",
-  WPA2: "#1890ff",
-  WPA: "#fadb14",
-  WEP: "#fa8c16",
-  Open: "#ff4d4f",
 };
 
 const SEVERITY_COLOR: Record<string, string> = {
@@ -103,15 +100,6 @@ const ALERT_TYPE_LABEL: Record<string, string> = {
   karma_attack: "Karma/MANA",
 };
 
-const classifySecurity = (security: string): string => {
-  const s = (security || "").toUpperCase();
-  if (s.includes("WPA3")) return "WPA3";
-  if (s.includes("WPA2")) return "WPA2";
-  if (s.includes("WPA")) return "WPA";
-  if (s.includes("WEP")) return "WEP";
-  return "Open";
-};
-
 interface ActivityItem {
   key: string;
   type: "ap" | "handshake" | "alert";
@@ -123,6 +111,7 @@ interface ActivityItem {
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [legalDismissed, setLegalDismissed] = useState<boolean>(
@@ -284,14 +273,20 @@ export const DashboardPage: React.FC = () => {
       .sort((a, b) => a.channel - b.channel);
   }, [accessPoints]);
 
+  // [F2] Fixed strongest→weakest order; each row is labelled, so the status
+  // colour only reinforces the risk reading (never carries it alone).
   const securityData = useMemo(() => {
     if (accessPoints.length === 0) return [];
-    const counts: Record<string, number> = {};
+    const counts = {} as Record<SecurityLevel, number>;
     accessPoints.forEach(ap => {
-      const type = classifySecurity(ap.security);
-      counts[type] = (counts[type] || 0) + 1;
+      const level = classifySecurity(ap.security);
+      counts[level] = (counts[level] || 0) + 1;
     });
-    return Object.entries(counts).map(([type, count]) => ({ type, count }));
+    return SECURITY_LEVELS.filter(level => counts[level] > 0).map(level => ({
+      type: level,
+      count: counts[level],
+      label: `${counts[level]} (${Math.round((counts[level] / accessPoints.length) * 100)}%)`,
+    }));
   }, [accessPoints]);
 
   const topAPs = useMemo(() => {
@@ -477,12 +472,12 @@ export const DashboardPage: React.FC = () => {
           {!legalDismissed && (
             <Card
               type="inner"
-              style={{ backgroundColor: "#fff7e6", border: "1px solid #ffa940", marginTop: 16 }}
+              style={{ backgroundColor: sc.toneBg("serious"), border: `1px solid ${sc.toneBorder("serious")}`, marginTop: 16 }}
             >
               <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                <WarningOutlined style={{ fontSize: 18, color: "#fa8c16", marginTop: 2 }} />
+                <WarningOutlined style={{ fontSize: 18, color: sc.tone("serious"), marginTop: 2 }} />
                 <Text style={{ flex: 1 }}>
-                  <Text strong style={{ color: "#fa8c16" }}>Legal Notice: </Text>
+                  <Text strong>Legal Notice: </Text>
                   This tool is designed for authorized security testing only. Ensure you have
                   explicit permission to test target networks. Unauthorized access is illegal.
                 </Text>
@@ -516,8 +511,7 @@ export const DashboardPage: React.FC = () => {
                   <Statistic
                     title="Access Points"
                     value={stats.apCount}
-                    prefix={<WifiOutlined />}
-                    styles={{ content: { color: "#1890ff" } }}
+                    prefix={<WifiOutlined style={{ color: sc.accent("blue") }} />}
                   />
                 </Card>
               </Col>
@@ -526,8 +520,7 @@ export const DashboardPage: React.FC = () => {
                   <Statistic
                     title="Clients"
                     value={stats.clientCount}
-                    prefix={<UserOutlined />}
-                    styles={{ content: { color: "#52c41a" } }}
+                    prefix={<UserOutlined style={{ color: sc.accent("magenta") }} />}
                   />
                 </Card>
               </Col>
@@ -536,8 +529,7 @@ export const DashboardPage: React.FC = () => {
                   <Statistic
                     title="Probe Requests"
                     value={stats.probeCount}
-                    prefix={<RadarChartOutlined />}
-                    styles={{ content: { color: "#13c2c2" } }}
+                    prefix={<RadarChartOutlined style={{ color: sc.accent("cyan") }} />}
                   />
                 </Card>
               </Col>
@@ -546,8 +538,7 @@ export const DashboardPage: React.FC = () => {
                   <Statistic
                     title="Handshakes"
                     value={stats.handshakeCount}
-                    prefix={<SafetyOutlined />}
-                    styles={{ content: { color: "#722ed1" } }}
+                    prefix={<SafetyOutlined style={{ color: sc.accent("purple") }} />}
                   />
                 </Card>
               </Col>
@@ -555,13 +546,13 @@ export const DashboardPage: React.FC = () => {
                 <Card
                   hoverable
                   onClick={() => navigate("/defense/threats")}
-                  style={stats.rogueAlertActive > 0 ? { borderColor: "#ff4d4f" } : {}}
+                  style={stats.rogueAlertActive > 0 ? { borderColor: sc.tone("critical") } : {}}
                 >
                   <Statistic
                     title="Detected Attacks"
                     value={stats.rogueAlertActive}
                     prefix={stats.rogueAlertActive > 0 ? <WarningOutlined /> : <CheckCircleOutlined />}
-                    styles={{ content: { color: stats.rogueAlertActive > 0 ? "#cf1322" : "#3f8600" } }}
+                    styles={{ content: { color: sc.tone(stats.rogueAlertActive > 0 ? "critical" : "good") } }}
                   />
                 </Card>
               </Col>
@@ -600,17 +591,33 @@ export const DashboardPage: React.FC = () => {
                       labelFormatter={(ch: number) => `Channel ${ch}`}
                     />
                     <Bar dataKey="count" name="Access Points" radius={[4, 4, 0, 0]}>
+                      {/* [F2] One series in the primary hue; the control device's
+                          current channel is a darker step of the same hue plus a
+                          text label — not red, which reads as an error. */}
                       {channelData.map(entry => (
                         <Cell
                           key={entry.channel}
-                          fill={entry.channel === selectedDeviceInfo?.current_channel ? "#ff4d4f" : "#1890ff"}
+                          fill={entry.channel === selectedDeviceInfo?.current_channel ? sc.token.colorPrimaryActive : sc.token.colorPrimary}
                         />
                       ))}
+                      <LabelList
+                        dataKey="channel"
+                        position="top"
+                        content={(props: any) => {
+                          const { x, y, width, value } = props;
+                          if (value !== selectedDeviceInfo?.current_channel) return null;
+                          return (
+                            <text x={x + width / 2} y={y - 4} textAnchor="middle" fontSize={10} fill={sc.token.colorText}>
+                              current
+                            </text>
+                          );
+                        }}
+                      />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
                 <Text type="secondary" style={{ fontSize: 11 }}>
-                  Red bar = current channel of selected control device
+                  Darker bar marked "current" = channel the selected control device is on
                 </Text>
               </Card>
             </Col>
@@ -620,30 +627,28 @@ export const DashboardPage: React.FC = () => {
                 title={<Space><SecurityScanOutlined /><span>Security Posture</span></Space>}
                 style={{ height: "100%" }}
               >
+                {/* [F2] Was a pie: five touching green→red slices can't be told
+                    apart under colour-blindness. Labelled bars keep the level name
+                    and count as text; the status colour is reinforcement only. */}
                 <ResponsiveContainer width="100%" height={230}>
-                  <PieChart>
-                    <Pie
-                      data={securityData}
-                      dataKey="count"
-                      nameKey="type"
-                      cx="50%"
-                      cy="45%"
-                      outerRadius={85}
-                      label={(props: any) => {
-                        const { name, percent } = props as { name: string; percent: number };
-                        return (percent ?? 0) > 0.05
-                          ? `${name} ${((percent ?? 0) * 100).toFixed(0)}%`
-                          : "";
-                      }}
-                      labelLine={false}
-                    >
+                  <BarChart
+                    data={securityData}
+                    layout="vertical"
+                    margin={{ top: 4, right: 56, left: 8, bottom: 4 }}
+                  >
+                    <XAxis type="number" hide allowDecimals={false} />
+                    <YAxis type="category" dataKey="type" width={48} tickLine={false} axisLine={false} />
+                    <ChartTooltip
+                      formatter={(v) => [v, "APs"]}
+                      cursor={{ fill: sc.token.colorFillTertiary }}
+                    />
+                    <Bar dataKey="count" name="Access Points" radius={[0, 4, 4, 0]} barSize={18}>
                       {securityData.map(entry => (
-                        <Cell key={entry.type} fill={SECURITY_COLORS[entry.type] ?? "#8c8c8c"} />
+                        <Cell key={entry.type} fill={sc.tone(securityTone(entry.type))} />
                       ))}
-                    </Pie>
-                    <ChartTooltip formatter={(v, name) => [v, name]} />
-                    <Legend />
-                  </PieChart>
+                      <LabelList dataKey="label" position="right" fontSize={11} fill={sc.token.colorTextSecondary} />
+                    </Bar>
+                  </BarChart>
                 </ResponsiveContainer>
               </Card>
             </Col>
@@ -686,13 +691,13 @@ export const DashboardPage: React.FC = () => {
                           justifyContent: "space-between",
                           alignItems: "center",
                           padding: "7px 0",
-                          borderBottom: idx < activityFeed.length - 1 ? "1px solid #f0f0f0" : "none",
+                          borderBottom: idx < activityFeed.length - 1 ? `1px solid ${sc.token.colorBorderSecondary}` : "none",
                         }}
                       >
                         <Space size={8}>
-                          {item.type === "ap" && <WifiOutlined style={{ color: "#1890ff" }} />}
-                          {item.type === "handshake" && <SafetyOutlined style={{ color: "#722ed1" }} />}
-                          {item.type === "alert" && <WarningOutlined style={{ color: "#ff4d4f" }} />}
+                          {item.type === "ap" && <WifiOutlined style={{ color: sc.accent("blue") }} />}
+                          {item.type === "handshake" && <SafetyOutlined style={{ color: sc.accent("purple") }} />}
+                          {item.type === "alert" && <WarningOutlined style={{ color: sc.tone("critical") }} />}
                           <Text style={{ fontSize: 13 }}>{item.text}</Text>
                         </Space>
                         <span style={{ fontSize: 11, whiteSpace: "nowrap", marginLeft: 8 }}>
@@ -712,8 +717,8 @@ export const DashboardPage: React.FC = () => {
           <Card
             title={
               <Space>
-                <WarningOutlined style={{ color: "#ff4d4f" }} />
-                <Text strong style={{ color: "#ff4d4f" }}>
+                <WarningOutlined style={{ color: sc.tone("critical") }} />
+                <Text strong type="danger">
                   Active Rogue Alerts ({rogueAlerts.length})
                 </Text>
               </Space>
@@ -751,7 +756,7 @@ export const DashboardPage: React.FC = () => {
           ) : allDevices.length === 0 ? (
             <Card>
               <Space>
-                <CloseCircleOutlined style={{ color: "#8c8c8c" }} />
+                <CloseCircleOutlined style={{ color: sc.token.colorTextTertiary }} />
                 <Text type="secondary">
                   No devices configured.{" "}
                   <Button type="link" style={{ padding: 0 }} onClick={() => navigate("/settings")}>
@@ -780,7 +785,7 @@ export const DashboardPage: React.FC = () => {
                           ) : loading ? (
                             <Spin size="small" />
                           ) : connected ? (
-                            <Badge status="success" text={<Text style={{ color: "#52c41a" }}>Connected</Text>} />
+                            <Badge status="success" text={<Text type="success">Connected</Text>} />
                           ) : (
                             <Badge status="error" text={<Text type="danger">Unreachable</Text>} />
                           )}
@@ -795,7 +800,7 @@ export const DashboardPage: React.FC = () => {
                         <div style={{ textAlign: "center", padding: 24 }}><Spin /></div>
                       ) : !connected ? (
                         <Space>
-                          <CloseCircleOutlined style={{ color: "#ff4d4f" }} />
+                          <CloseCircleOutlined style={{ color: sc.tone("critical") }} />
                           <Text type="secondary">Device unreachable. Check the API URL in Settings.</Text>
                         </Space>
                       ) : (

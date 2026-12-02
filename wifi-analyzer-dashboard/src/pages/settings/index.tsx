@@ -69,6 +69,7 @@ import {
   DevicePublic,
 } from "../../services/deviceApi";
 import { DeviceInfo, WifiInterface, HoppingStatus } from "../../types/device";
+import { useSemanticColors } from "../../theme/semantic";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -89,6 +90,7 @@ const getModeColor = (mode: string) => {
 // ── Per-device control card ────────────────────────────────────────────────────
 
 const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
+  const sc = useSemanticColors();
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
   const [deviceLoading, setDeviceLoading] = useState(false);
   const [deviceError, setDeviceError] = useState<string | null>(null);
@@ -334,7 +336,7 @@ const DeviceControlCard: React.FC<{ device: DevicePublic }> = ({ device }) => {
               title="Scan Status"
               value={deviceInfo.scanning ? "Scanning" : "Idle"}
               prefix={<SyncOutlined spin={deviceInfo.scanning} />}
-              styles={{ content: { color: deviceInfo.scanning ? "#52c41a" : "#8c8c8c" } }}
+              styles={{ content: { color: sc.tone(deviceInfo.scanning ? "good" : "neutral") } }}
             />
           </Card>
         </Col>
@@ -744,7 +746,7 @@ export const SettingsPage: React.FC = () => {
         return ps.online ? (
           <Space size={4}>
             <Badge status="success" />
-            <Text style={{ color: "#52c41a" }}>Online ({ps.latency_ms} ms)</Text>
+            <Text type="success">Online ({ps.latency_ms} ms)</Text>
           </Space>
         ) : (
           <Space size={4}>

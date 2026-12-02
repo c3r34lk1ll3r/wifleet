@@ -18,6 +18,7 @@ import { authProvider } from "./services/authProvider";
 import { WebSocketProvider } from "./contexts/WebSocketContext";
 import { KbarActions } from "./components/KbarActions";
 import { AppHeader } from "./components/AppHeader";
+import { appTheme } from "./theme";
 import { AppLayout } from "./components/layout/AppLayout";
 import { NotFound } from "./components/layout/NotFound";
 import { useNotificationProvider } from "./providers/notificationProvider";
@@ -52,7 +53,7 @@ const PageFallback = () => (
 function App() {
   return (
     <BrowserRouter>
-      <ConfigProvider>
+      <ConfigProvider theme={appTheme}>
         <AntdApp notification={{ placement: "topRight", top: 60 }}>
           <RefineKbarProvider>
             <Refine

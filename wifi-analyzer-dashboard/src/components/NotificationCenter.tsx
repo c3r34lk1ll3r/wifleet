@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Empty, List, Space, Tabs, Tag, Typography, Button } from "antd";
+import { Empty, List, Space, Tabs, Tag, Typography, Button, theme } from "antd";
 import {
   WifiOutlined,
   SafetyOutlined,
@@ -11,6 +11,7 @@ import {
 import { useWebSocket } from "../contexts/WebSocketContext";
 import { LoggedNotification, NotificationCategory } from "../utils/notificationLog";
 import { RelativeTime } from "./RelativeTime";
+import { useSemanticColors } from "../theme/semantic";
 
 const { Text } = Typography;
 
@@ -25,11 +26,16 @@ const CATEGORY_LABEL: Record<NotificationCategory, string> = {
   other: "Other",
 };
 
-const CATEGORY_ICON: Record<NotificationCategory, React.ReactNode> = {
-  access_point: <WifiOutlined style={{ color: "#8c8c8c" }} />,
-  handshake: <SafetyOutlined style={{ color: "#52c41a" }} />,
-  rogue_client: <UserOutlined style={{ color: "#cf1322" }} />,
-  other: <WifiOutlined />,
+// [F2] Category icons in theme colours. A captured handshake is a success for
+// the operator; a client joining the rogue AP is the alert-worthy event.
+const CategoryIcon: React.FC<{ category: NotificationCategory }> = ({ category }) => {
+  const sc = useSemanticColors();
+  switch (category) {
+    case "access_point": return <WifiOutlined style={{ color: sc.tone("neutral") }} />;
+    case "handshake": return <SafetyOutlined style={{ color: sc.tone("good") }} />;
+    case "rogue_client": return <UserOutlined style={{ color: sc.tone("critical") }} />;
+    default: return <WifiOutlined />;
+  }
 };
 
 const routeFor = (n: LoggedNotification): string | null => {
@@ -47,17 +53,19 @@ const routeFor = (n: LoggedNotification): string | null => {
   }
 };
 
-const Row: React.FC<{ item: LoggedNotification; onClick: () => void }> = ({ item, onClick }) => (
+const Row: React.FC<{ item: LoggedNotification; onClick: () => void }> = ({ item, onClick }) => {
+  const { token } = theme.useToken();
+  return (
   <List.Item
     onClick={onClick}
     style={{
       cursor: "pointer",
       padding: "8px 12px",
-      background: item.read ? undefined : "rgba(24,144,255,0.06)",
+      background: item.read ? undefined : token.colorPrimaryBg,
     }}
   >
     <List.Item.Meta
-      avatar={CATEGORY_ICON[item.category]}
+      avatar={<CategoryIcon category={item.category} />}
       title={
         <Space size={8} wrap>
           <span>{item.title}</span>
@@ -75,7 +83,8 @@ const Row: React.FC<{ item: LoggedNotification; onClick: () => void }> = ({ item
       }
     />
   </List.Item>
-);
+  );
+};
 
 export const NotificationCenter: React.FC<Props> = ({ onNavigate }) => {
   const navigate = useNavigate();

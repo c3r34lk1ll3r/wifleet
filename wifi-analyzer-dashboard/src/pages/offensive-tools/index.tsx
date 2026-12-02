@@ -63,6 +63,7 @@ import {
   updateAttackHistory,
 } from "../../utils/attackHistory";
 import { RelativeTime } from "../../components/RelativeTime";
+import { useSemanticColors } from "../../theme/semantic";
 
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
@@ -78,6 +79,7 @@ const VALID_ATTACK_TABS = new Set(["deauth", "beacon_flood", "auth_flood", "jam"
 const ROGUE_AP_FAMILY: ReadonlySet<string> = new Set(["mana", "evil_twin", "dhcp_server"]);
 
 export const OffensiveToolsPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
@@ -759,7 +761,7 @@ export const OffensiveToolsPage: React.FC = () => {
           >
             <div>
               <Title level={2} style={{ margin: 0 }}>
-                <ThunderboltOutlined style={{ marginRight: 8, color: "#ff4d4f" }} />
+                <ThunderboltOutlined style={{ marginRight: 8, color: sc.accent("red") }} />
                 Offensive Tools
               </Title>
               <Text type="secondary">
@@ -818,7 +820,7 @@ export const OffensiveToolsPage: React.FC = () => {
                   title="Active Attacks"
                   value={activeAttacksList.length}
                   prefix={<ThunderboltOutlined />}
-                  styles={{ content: { color: activeAttacksList.length > 0 ? "#ff4d4f" : undefined } }}
+                  styles={{ content: { color: activeAttacksList.length > 0 ? sc.tone("critical") : undefined } }}
                 />
               </Card>
             </Col>

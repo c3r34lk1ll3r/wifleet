@@ -34,9 +34,6 @@ import {
   EyeOutlined,
   SafetyCertificateOutlined,
   ThunderboltOutlined,
-  WarningOutlined,
-  ExclamationCircleOutlined,
-  ClockCircleOutlined,
 } from "@ant-design/icons";
 import {
   LineChart,
@@ -65,22 +62,12 @@ import { listDevices, DevicePublic } from "../../services/deviceApi";
 import { RelativeTime } from "../../components/RelativeTime";
 import { AuthUser } from "../../services/authProvider";
 import { AccessPointDetail, AccessPointDetailResponse, ConnectedClient } from "../../types/accessPoint";
-import { getSignalColor, getSignalHexColor, formatBytes, formatDuration } from "../../utils/formatters";
+import { getSignalColor, formatBytes, formatDuration } from "../../utils/formatters";
+import { severityTone, SIGNAL_THRESHOLDS, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
+import { SeverityIcon } from "../../components/SeverityIcon";
 
 const { Title, Text } = Typography;
 
-const DEVICE_COLORS = ['#1890ff', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2'];
-
-const SEVERITY_COLOR: Record<string, string> = {
-  high: "#ff4d4f",
-  medium: "#fa8c16",
-  low: "#faad14",
-};
-const SEVERITY_ICON: Record<string, React.ReactNode> = {
-  high: <ExclamationCircleOutlined style={{ color: "#ff4d4f" }} />,
-  medium: <WarningOutlined style={{ color: "#fa8c16" }} />,
-  low: <ClockCircleOutlined style={{ color: "#faad14" }} />,
-};
 const ALERT_TYPE_LABEL: Partial<Record<AlertType, string>> = {
   evil_twin: "Evil Twin",
   downgrade_attack: "Downgrade",
@@ -115,6 +102,7 @@ const MapCenterControl: React.FC<{ center: [number, number] }> = ({ center }) =>
 };
 
 export const AccessPointDetailPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { bssid } = useParams<{ bssid: string }>();
   const navigate = useNavigate();
   const { data: user } = useGetIdentity<AuthUser>();
@@ -205,9 +193,9 @@ export const AccessPointDetailPage: React.FC = () => {
   const getSecurityIcon = (security: string) => {
     const lowerSec = security.toLowerCase();
     if (lowerSec.includes("open") || lowerSec.includes("none")) {
-      return <UnlockOutlined style={{ color: "#ff4d4f" }} />;
+      return <UnlockOutlined style={{ color: sc.tone("critical") }} />;
     }
-    return <LockOutlined style={{ color: "#52c41a" }} />;
+    return <LockOutlined style={{ color: sc.tone("good") }} />;
   };
 
   const getCircleRadius = (signal: number): number => {
@@ -346,7 +334,7 @@ export const AccessPointDetailPage: React.FC = () => {
               icon={<SafetyCertificateOutlined />}
               onClick={handleAddToWhitelist}
               loading={addingToWhitelist}
-              style={{ color: "#52c41a", borderColor: "#52c41a" }}
+              style={{ color: sc.token.colorSuccessText, borderColor: sc.tone("good") }}
             >
               Add to Whitelist
             </Button>
@@ -386,7 +374,7 @@ export const AccessPointDetailPage: React.FC = () => {
                     value={apDetail.signal_strength}
                     suffix="dBm"
                     prefix={<SignalFilled />}
-                    styles={{ content: { color: getSignalHexColor(apDetail.signal_strength) } }}
+                    styles={{ content: { color: sc.signal(apDetail.signal_strength) } }}
                   />
                 </Card>
               </Col>
@@ -506,7 +494,7 @@ export const AccessPointDetailPage: React.FC = () => {
                   <Descriptions.Item label="Detected by devices" span={3}>
                     <Space wrap>
                       {detectedBy.map((id, i) => (
-                        <Tag key={id} color="blue" style={{ borderLeft: `4px solid ${DEVICE_COLORS[i % DEVICE_COLORS.length]}` }}>
+                        <Tag key={id} color="blue" style={{ borderLeft: `4px solid ${sc.series(i)}` }}>
                           {getDeviceName(id)}
                         </Tag>
                       ))}
@@ -538,13 +526,19 @@ export const AccessPointDetailPage: React.FC = () => {
               <ResponsiveContainer width="100%" height={300}>
                 <LineChart data={signalChartData}>
                   <CartesianGrid strokeDasharray="3 3" />
-                  <ReferenceArea y1={-30} y2={-50} fill="#3f8600" fillOpacity={0.06} />
-                  <ReferenceArea y1={-50} y2={-67} fill="#d46b08" fillOpacity={0.06} />
-                  <ReferenceArea y1={-67} y2={-80} fill="#d4380d" fillOpacity={0.06} />
-                  <ReferenceArea y1={-80} y2={-100} fill="#cf1322" fillOpacity={0.06} />
-                  <ReferenceLine y={-50} stroke="#3f8600" strokeDasharray="4 4" label={{ value: "Excellent", position: "right", fill: "#3f8600", fontSize: 11 }} />
-                  <ReferenceLine y={-67} stroke="#d46b08" strokeDasharray="4 4" label={{ value: "Good", position: "right", fill: "#d46b08", fontSize: 11 }} />
-                  <ReferenceLine y={-80} stroke="#cf1322" strokeDasharray="4 4" label={{ value: "Weak", position: "right", fill: "#cf1322", fontSize: 11 }} />
+                  {/* [F2] Quality bands in neutral ink — the lines below are
+                      coloured per device, so status hues here would collide.
+                      The text labels carry the meaning. */}
+                  <ReferenceArea y1={-80} y2={-100} fill={sc.token.colorFillSecondary} fillOpacity={1} />
+                  {SIGNAL_THRESHOLDS.map(th => (
+                    <ReferenceLine
+                      key={th.dbm}
+                      y={th.dbm}
+                      stroke={sc.token.colorTextQuaternary}
+                      strokeDasharray="4 4"
+                      label={{ value: th.label, position: "right", fill: sc.token.colorTextSecondary, fontSize: 11 }}
+                    />
+                  ))}
                   <XAxis dataKey="time" />
                   <YAxis domain={[-100, -30]} unit=" dBm" />
                   <Tooltip formatter={(value: any, name: string | undefined) => [`${value} dBm`, name ?? ""]} />
@@ -554,7 +548,7 @@ export const AccessPointDetailPage: React.FC = () => {
                       key={deviceId}
                       type="monotone"
                       dataKey={`signal_${deviceId}`}
-                      stroke={DEVICE_COLORS[i % DEVICE_COLORS.length]}
+                      stroke={sc.series(i)}
                       name={getDeviceName(deviceId)}
                       strokeWidth={2}
                       dot={{ r: 3 }}
@@ -615,7 +609,7 @@ export const AccessPointDetailPage: React.FC = () => {
 
                         {heatmapData.map((point, index) => {
                           const colorIndex = signalDeviceIds.indexOf(point.deviceId);
-                          const color = DEVICE_COLORS[colorIndex >= 0 ? colorIndex % DEVICE_COLORS.length : 0];
+                          const color = sc.series(colorIndex >= 0 ? colorIndex : 0);
                           return (
                             <Circle
                               key={`circle-${index}`}
@@ -655,7 +649,7 @@ export const AccessPointDetailPage: React.FC = () => {
                                 <p style={{ margin: "4px 0" }}>
                                   <strong>Longitude:</strong> {point.lng.toFixed(6)}
                                 </p>
-                                <p style={{ margin: "4px 0", fontSize: 11, color: "#666" }}>
+                                <p style={{ margin: "4px 0", fontSize: 11, opacity: 0.65 }}>
                                   Measurement {index + 1} of {heatmapData.length}
                                 </p>
                               </div>
@@ -677,7 +671,7 @@ export const AccessPointDetailPage: React.FC = () => {
                             if (active && payload && payload.length) {
                               const data = payload[0].payload;
                               return (
-                                <div style={{ backgroundColor: "white", padding: 10, border: "1px solid #ccc" }}>
+                                <div style={{ backgroundColor: sc.token.colorBgElevated, color: sc.token.colorText, padding: 10, border: `1px solid ${sc.token.colorBorder}`, borderRadius: sc.token.borderRadiusSM }}>
                                   <p><strong>Signal:</strong> {data.signal} dBm</p>
                                   <p><strong>Device:</strong> {getDeviceName(data.deviceId)}</p>
                                   <p><strong>Lat:</strong> {data.lat}</p>
@@ -697,7 +691,7 @@ export const AccessPointDetailPage: React.FC = () => {
                               key={deviceId}
                               name={getDeviceName(deviceId)}
                               data={deviceData}
-                              fill={DEVICE_COLORS[i % DEVICE_COLORS.length]}
+                              fill={sc.series(i)}
                               fillOpacity={0.6}
                             />
                           );
@@ -734,13 +728,13 @@ export const AccessPointDetailPage: React.FC = () => {
                     pointerEvents: "none",
                   }}>
                     <div style={{
-                      background: "rgba(255, 255, 255, 0.92)",
+                      background: sc.token.colorBgElevated,
                       borderRadius: 8,
                       padding: "16px 32px",
                       textAlign: "center",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+                      boxShadow: sc.token.boxShadowSecondary,
                     }}>
-                      <EnvironmentOutlined style={{ fontSize: 32, color: "#bfbfbf", display: "block", marginBottom: 8 }} />
+                      <EnvironmentOutlined style={{ fontSize: 32, color: sc.token.colorTextQuaternary, display: "block", marginBottom: 8 }} />
                       <Text type="secondary" style={{ fontSize: 14 }}>
                         No GPS data available for this access point.
                       </Text>
@@ -792,8 +786,8 @@ export const AccessPointDetailPage: React.FC = () => {
                     dataIndex: "severity",
                     key: "severity",
                     width: 110,
-                    render: (sev: string) => (
-                      <Tag color={SEVERITY_COLOR[sev] || "default"} icon={SEVERITY_ICON[sev]}>
+                    render: (sev: Severity) => (
+                      <Tag color={toneTagColor(severityTone(sev))} icon={<SeverityIcon severity={sev} />}>
                         {sev.toUpperCase()}
                       </Tag>
                     ),

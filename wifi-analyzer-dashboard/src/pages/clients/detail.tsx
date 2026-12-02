@@ -55,13 +55,13 @@ import { listDevices, DevicePublic } from "../../services/deviceApi";
 import { startDeauthAttack } from "../../services/attackApi";
 import { AuthUser } from "../../services/authProvider";
 import { ClientDetail, ClientDetailResponse, AssociatedAP } from "../../types/probe";
-import { getSignalColor, getSignalHexColor, formatBytes, formatDuration } from "../../utils/formatters";
+import { getSignalColor, formatBytes, formatDuration } from "../../utils/formatters";
 import { DeviceInfo } from "../../types/device";
+import { useSemanticColors } from "../../theme/semantic";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
 
-const DEVICE_COLORS = ['#1890ff', '#52c41a', '#fa8c16', '#722ed1', '#eb2f96', '#13c2c2'];
 
 const MapCenterControl: React.FC<{ center: [number, number] }> = ({ center }) => {
   const map = useMap();
@@ -72,6 +72,7 @@ const MapCenterControl: React.FC<{ center: [number, number] }> = ({ center }) =>
 };
 
 export const ClientDetailPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { clientMac } = useParams<{ clientMac: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -356,7 +357,7 @@ export const ClientDetailPage: React.FC = () => {
                     value={clientDetail.avg_signal_strength}
                     suffix="dBm"
                     prefix={<SignalFilled />}
-                    styles={{ content: { color: getSignalHexColor(clientDetail.avg_signal_strength) } }}
+                    styles={{ content: { color: sc.signal(clientDetail.avg_signal_strength) } }}
                   />
                 </Card>
               </Col>
@@ -431,7 +432,7 @@ export const ClientDetailPage: React.FC = () => {
                   <Descriptions.Item label="Detected by devices" span={3}>
                     <Space wrap>
                       {detectedBy.map((id, i) => (
-                        <Tag key={id} color="blue" style={{ borderLeft: `4px solid ${DEVICE_COLORS[i % DEVICE_COLORS.length]}` }}>
+                        <Tag key={id} color="blue" style={{ borderLeft: `4px solid ${sc.series(i)}` }}>
                           {getDeviceName(id)}
                         </Tag>
                       ))}
@@ -508,7 +509,7 @@ export const ClientDetailPage: React.FC = () => {
                       key={deviceId}
                       type="monotone"
                       dataKey={`signal_${deviceId}`}
-                      stroke={DEVICE_COLORS[i % DEVICE_COLORS.length]}
+                      stroke={sc.series(i)}
                       name={getDeviceName(deviceId)}
                       strokeWidth={2}
                       dot={{ r: 3 }}
@@ -561,7 +562,7 @@ export const ClientDetailPage: React.FC = () => {
                         />
 
                         {[...locationByDevice.entries()].map(([deviceId, points], i) => {
-                          const color = DEVICE_COLORS[i % DEVICE_COLORS.length];
+                          const color = sc.series(i);
                           const coords: [number, number][] = points.map(p => [p.latitude!, p.longitude!]);
                           return (
                             <React.Fragment key={deviceId}>
@@ -624,7 +625,7 @@ export const ClientDetailPage: React.FC = () => {
                               width: 12,
                               height: 12,
                               borderRadius: '50%',
-                              backgroundColor: DEVICE_COLORS[i % DEVICE_COLORS.length],
+                              backgroundColor: sc.series(i),
                             }} />
                             <Text>{getDeviceName(deviceId)}</Text>
                           </Space>

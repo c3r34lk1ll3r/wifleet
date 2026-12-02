@@ -24,9 +24,6 @@ import {
   DeleteOutlined,
   EyeInvisibleOutlined,
   LinkOutlined,
-  ClockCircleOutlined,
-  ExclamationCircleOutlined,
-  WarningOutlined,
   CheckCircleOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
@@ -44,19 +41,12 @@ import { ALERT_TYPE_INFO } from "../../data/alertTypeInfo";
 
 dayjs.extend(relativeTime);
 
+import { severityTone, toneTagColor, useSemanticColors, type SemanticColors, type Severity } from "../../theme/semantic";
+import { SeverityIcon } from "../../components/SeverityIcon";
 const { Title, Text, Paragraph } = Typography;
 
-const SEVERITY_COLOR: Record<string, string> = {
-  high: "#ff4d4f",
-  medium: "#fa8c16",
-  low: "#faad14",
-};
-
-const SEVERITY_ICON: Record<string, React.ReactNode> = {
-  high: <ExclamationCircleOutlined style={{ color: "#ff4d4f" }} />,
-  medium: <WarningOutlined style={{ color: "#fa8c16" }} />,
-  low: <ClockCircleOutlined style={{ color: "#faad14" }} />,
-};
+// [F2] Severity colours/icons come from the theme (theme/semantic.ts).
+const severityTag = (s: Severity) => toneTagColor(severityTone(s));
 
 interface ConsolidatedAlert extends RogueAlert {
   _device_names: string[];
@@ -74,6 +64,7 @@ interface APDetail {
 }
 
 export const AlertDetailPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { alertId } = useParams<{ alertId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -284,7 +275,7 @@ export const AlertDetailPage: React.FC = () => {
   }
 
   const typeInfo = ALERT_TYPE_INFO[alert.alert_type];
-  const severity = alert.severity || "low";
+  const severity: Severity = alert.severity || "low";
   const extra = alert.extra || {};
 
   return (
@@ -292,7 +283,7 @@ export const AlertDetailPage: React.FC = () => {
       {/* Header with severity accent */}
       <div
         style={{
-          borderLeft: `4px solid ${SEVERITY_COLOR[severity]}`,
+          borderLeft: `4px solid ${sc.severity(severity)}`,
           paddingLeft: 16,
           marginBottom: 24,
         }}
@@ -321,12 +312,12 @@ export const AlertDetailPage: React.FC = () => {
                 flexWrap: "wrap",
               }}
             >
-              {SEVERITY_ICON[severity]}
+              <SeverityIcon severity={severity} />
               <Title level={3} style={{ margin: 0 }}>
                 {typeInfo?.label || alert.alert_type}
               </Title>
               <Tag
-                color={SEVERITY_COLOR[severity]}
+                color={severityTag(severity)}
                 style={{
                   textTransform: "uppercase",
                   fontSize: 11,
@@ -415,7 +406,7 @@ export const AlertDetailPage: React.FC = () => {
               {typeInfo?.label || alert.alert_type}
             </Descriptions.Item>
             <Descriptions.Item label="Severity">
-              <Tag color={SEVERITY_COLOR[severity]}>{severity.toUpperCase()}</Tag>
+              <Tag color={severityTag(severity)}>{severity.toUpperCase()}</Tag>
             </Descriptions.Item>
             <Descriptions.Item label="BSSID">
               <Text code>{alert.bssid}</Text>
@@ -469,7 +460,7 @@ export const AlertDetailPage: React.FC = () => {
               style={{
                 marginTop: 16,
                 padding: "10px 14px",
-                background: "#f5f5f5",
+                background: sc.token.colorFillTertiary,
                 borderRadius: 6,
                 fontSize: 13,
               }}
@@ -486,7 +477,7 @@ export const AlertDetailPage: React.FC = () => {
         {/* Section 2: Attack Metrics */}
         {Object.keys(extra).length > 0 && (
           <Card title="Attack Metrics" size="small">
-            {renderMetrics(alert.alert_type, extra, typeInfo)}
+            {renderMetrics(alert.alert_type, extra, sc, typeInfo)}
           </Card>
         )}
 
@@ -495,7 +486,7 @@ export const AlertDetailPage: React.FC = () => {
           <Card
             title="Recommended Mitigations"
             size="small"
-            style={{ borderLeft: "3px solid #52c41a" }}
+            style={{ borderLeft: `3px solid ${sc.tone("good")}` }}
           >
             <ul style={{ margin: 0, paddingLeft: 20 }}>
               {typeInfo.mitigations.map((m, i) => (
@@ -537,9 +528,9 @@ export const AlertDetailPage: React.FC = () => {
                   title: "Severity",
                   dataIndex: "severity",
                   width: 90,
-                  render: (s: string) => (
+                  render: (s: Severity) => (
                     <Tag
-                      color={SEVERITY_COLOR[s]}
+                      color={severityTag(s)}
                       style={{ textTransform: "uppercase", fontSize: 10 }}
                     >
                       {s}
@@ -611,6 +602,7 @@ function formatMetricValue(_key: string, value: any): React.ReactNode {
 function renderMetrics(
   alertType: string,
   extra: Record<string, any>,
+  sc: SemanticColors,
   typeInfo?: { extraFieldLabels: Record<string, string> }
 ) {
   const labels = typeInfo?.extraFieldLabels || {};
@@ -650,7 +642,7 @@ function renderMetrics(
             styles={{
               content: {
                 color:
-                  Math.abs(extra.deviation_dbm) >= 15 ? "#ff4d4f" : undefined,
+                  Math.abs(extra.deviation_dbm) >= 15 ? sc.tone("critical") : undefined,
               },
             }}
           />
@@ -667,7 +659,7 @@ function renderMetrics(
             title="Deviation"
             value={extra.deviation_dbm}
             suffix="dBm"
-            styles={{ content: { color: "#ff4d4f" } }}
+            styles={{ content: { color: sc.tone("critical") } }}
           />
         </Col>
         <Col span={6}>
@@ -687,15 +679,15 @@ function renderMetrics(
           <Card
             size="small"
             style={{
-              background: "#f6ffed",
-              borderColor: "#b7eb8f",
+              background: sc.toneBg("good"),
+              borderColor: sc.toneBorder("good"),
               textAlign: "center",
             }}
           >
             <Text type="secondary" style={{ fontSize: 11 }}>
               Expected
             </Text>
-            <div style={{ fontSize: 18, fontWeight: 600, color: "#52c41a" }}>
+            <div style={{ fontSize: 18, fontWeight: 600, color: sc.token.colorSuccessText }}>
               {extra.expected_security}
             </div>
           </Card>
@@ -704,15 +696,15 @@ function renderMetrics(
           <Card
             size="small"
             style={{
-              background: "#fff2f0",
-              borderColor: "#ffa39e",
+              background: sc.toneBg("critical"),
+              borderColor: sc.toneBorder("critical"),
               textAlign: "center",
             }}
           >
             <Text type="secondary" style={{ fontSize: 11 }}>
               Observed
             </Text>
-            <div style={{ fontSize: 18, fontWeight: 600, color: "#ff4d4f" }}>
+            <div style={{ fontSize: 18, fontWeight: 600, color: sc.token.colorErrorText }}>
               {extra.observed_security}
             </div>
           </Card>
@@ -728,15 +720,15 @@ function renderMetrics(
           <Card
             size="small"
             style={{
-              background: "#f6ffed",
-              borderColor: "#b7eb8f",
+              background: sc.toneBg("good"),
+              borderColor: sc.toneBorder("good"),
               textAlign: "center",
             }}
           >
             <Text type="secondary" style={{ fontSize: 11 }}>
               Expected Channel
             </Text>
-            <div style={{ fontSize: 24, fontWeight: 600, color: "#52c41a" }}>
+            <div style={{ fontSize: 24, fontWeight: 600, color: sc.token.colorSuccessText }}>
               {extra.expected_channel}
             </div>
           </Card>
@@ -745,15 +737,15 @@ function renderMetrics(
           <Card
             size="small"
             style={{
-              background: "#fff2f0",
-              borderColor: "#ffa39e",
+              background: sc.toneBg("critical"),
+              borderColor: sc.toneBorder("critical"),
               textAlign: "center",
             }}
           >
             <Text type="secondary" style={{ fontSize: 11 }}>
               Observed Channel
             </Text>
-            <div style={{ fontSize: 24, fontWeight: 600, color: "#ff4d4f" }}>
+            <div style={{ fontSize: 24, fontWeight: 600, color: sc.token.colorErrorText }}>
               {extra.observed_channel}
             </div>
           </Card>
@@ -791,7 +783,7 @@ function renderMetrics(
                   styles={{
                     content:
                       key.includes("count") || key.includes("attempt")
-                        ? { color: "#ff4d4f" }
+                        ? { color: sc.tone("critical") }
                         : undefined,
                   }}
                   suffix={key === "window_secs" ? "s" : undefined}

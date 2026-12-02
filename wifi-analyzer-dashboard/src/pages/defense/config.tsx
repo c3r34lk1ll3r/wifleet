@@ -21,6 +21,7 @@ import {
   Modal,
   Dropdown,
   Tooltip,
+  theme,
 } from "antd";
 import {
   ReloadOutlined,
@@ -54,6 +55,7 @@ import {
   RogueDetectionConfig,
 } from "../../services/rogueDetectionApi";
 
+import { useSemanticColors, type Accent } from "../../theme/semantic";
 const { Title, Text } = Typography;
 
 const DEFAULT_CONFIG: RogueDetectionConfig = {
@@ -131,7 +133,7 @@ interface DetectionCategory {
   key: string;
   label: string;
   icon: React.ReactNode;
-  color: string;
+  accent: Accent;
   description: string;
   items: DetectionItem[];
 }
@@ -141,7 +143,7 @@ const CATEGORIES: DetectionCategory[] = [
     key: "impersonation",
     label: "Impersonation Attacks",
     icon: <SafetyCertificateOutlined />,
-    color: "#cf1322",
+    accent: "red",
     description: "Detect APs masquerading as legitimate networks",
     items: [
       {
@@ -189,7 +191,7 @@ const CATEGORIES: DetectionCategory[] = [
     key: "flood",
     label: "Flood / DoS Attacks",
     icon: <ThunderboltOutlined />,
-    color: "#fa541c",
+    accent: "volcano",
     description: "Detect frame flooding and denial-of-service attacks",
     items: [
       {
@@ -279,7 +281,7 @@ const CATEGORIES: DetectionCategory[] = [
     key: "recon",
     label: "Reconnaissance & Harvesting",
     icon: <EyeOutlined />,
-    color: "#722ed1",
+    accent: "purple",
     description: "Detect network probing, credential harvesting, and enumeration",
     items: [
       {
@@ -336,16 +338,17 @@ const DetectionRow: React.FC<{
   config: RogueDetectionConfig;
   updateConfig: (key: keyof RogueDetectionConfig, value: any) => void;
 }> = ({ item, config, updateConfig }) => {
+  const { token } = theme.useToken();
   const enabled = config[item.key] as boolean;
 
   return (
     <div
       style={{
         borderRadius: 6,
-        border: "1px solid #f0f0f0",
+        border: `1px solid ${token.colorBorderSecondary}`,
         padding: "12px 16px",
         marginBottom: 8,
-        background: enabled ? "#fff" : "#fafafa",
+        background: enabled ? token.colorBgContainer : token.colorFillQuaternary,
         transition: "all 0.2s",
       }}
     >
@@ -372,7 +375,7 @@ const DetectionRow: React.FC<{
         <div style={{
           marginTop: 10,
           paddingTop: 10,
-          borderTop: "1px dashed #e8e8e8",
+          borderTop: `1px dashed ${token.colorBorder}`,
           display: "flex",
           gap: 16,
           flexWrap: "wrap",
@@ -398,6 +401,7 @@ const DetectionRow: React.FC<{
 
 // --- Main Page ---
 export const DefenseConfigPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
 
   const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
@@ -877,7 +881,7 @@ export const DefenseConfigPage: React.FC = () => {
         <Card>
           <div>
             <Title level={2} style={{ margin: 0 }}>
-              <ToolOutlined style={{ marginRight: 8, color: "#1890ff" }} />
+              <ToolOutlined style={{ marginRight: 8, color: sc.token.colorPrimary }} />
               Defense Configuration
             </Title>
             <Text type="secondary">
@@ -933,11 +937,11 @@ export const DefenseConfigPage: React.FC = () => {
                     }
                   >
                     {detectedAPs.length === 0 && !apsLoading ? (
-                      <div style={{ textAlign: "center", padding: "16px 0", color: "#8c8c8c", fontSize: 13 }}>
+                      <div style={{ textAlign: "center", padding: "16px 0", color: sc.token.colorTextTertiary, fontSize: 13 }}>
                         No detected access points available. Start a scan to discover nearby APs.
                       </div>
                     ) : availableAPs.length === 0 && detectedAPs.length > 0 ? (
-                      <div style={{ textAlign: "center", padding: "16px 0", color: "#8c8c8c", fontSize: 13 }}>
+                      <div style={{ textAlign: "center", padding: "16px 0", color: sc.token.colorTextTertiary, fontSize: 13 }}>
                         {apSearch ? "No matching APs found." : "All detected APs are already whitelisted."}
                       </div>
                     ) : (
@@ -951,9 +955,9 @@ export const DefenseConfigPage: React.FC = () => {
                               alignItems: "center",
                               padding: "8px 12px",
                               borderRadius: 6,
-                              border: "1px solid #f0f0f0",
+                              border: `1px solid ${sc.token.colorBorderSecondary}`,
                               marginBottom: 6,
-                              background: "#fff",
+                              background: sc.token.colorBgContainer,
                             }}
                           >
                             <div style={{ flex: 1, minWidth: 0 }}>
@@ -1202,10 +1206,10 @@ export const DefenseConfigPage: React.FC = () => {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    background: "#f6f8fa",
+                    background: sc.token.colorFillQuaternary,
                     borderRadius: 8,
                     padding: "10px 16px",
-                    border: "1px solid #e8e8e8",
+                    border: `1px solid ${sc.token.colorBorderSecondary}`,
                     marginBottom: 16,
                   }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1264,10 +1268,10 @@ export const DefenseConfigPage: React.FC = () => {
                       const { total, enabled } = getCategoryCounts(cat);
                       return {
                         key: cat.key,
-                        style: { marginBottom: 12, borderRadius: 8, border: "1px solid #f0f0f0", overflow: "hidden" },
+                        style: { marginBottom: 12, borderRadius: 8, border: `1px solid ${sc.token.colorBorderSecondary}`, overflow: "hidden" },
                         label: (
                           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                            <span style={{ color: cat.color, fontSize: 16 }}>{cat.icon}</span>
+                            <span style={{ color: sc.accent(cat.accent), fontSize: 16 }}>{cat.icon}</span>
                             <div>
                               <Text strong>{cat.label}</Text>
                               <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
@@ -1312,9 +1316,9 @@ export const DefenseConfigPage: React.FC = () => {
                   <div style={{
                     position: "sticky",
                     bottom: 0,
-                    background: "#fff",
+                    background: sc.token.colorBgContainer,
                     padding: "12px 0",
-                    borderTop: "1px solid #f0f0f0",
+                    borderTop: `1px solid ${sc.token.colorBorderSecondary}`,
                     marginTop: 16,
                     zIndex: 10,
                   }}>

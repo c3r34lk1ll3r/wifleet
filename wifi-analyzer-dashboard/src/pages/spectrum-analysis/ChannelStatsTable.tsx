@@ -9,7 +9,8 @@ import type { ColumnsType } from "antd/es/table";
 import type { ChannelStats, BandwidthMix, SecurityMix } from "../../types/spectrum";
 import type { AccessPoint, AccessPointsResponse } from "../../types/accessPoint";
 import { fetchAccessPoints } from "../../services/apiService";
-import { congestionColor, congestionLabel } from "./constants";
+import { congestionTone, congestionLabel } from "./constants";
+import { toneTagColor } from "../../theme/semantic";
 import { getSignalColor } from "../../utils/formatters";
 
 const { Text } = Typography;
@@ -180,7 +181,7 @@ export const ChannelStatsTable: React.FC<Props> = ({ channels, selectedChannel }
       sorter: (a, b) => a.congestion_score - b.congestion_score,
       defaultSortOrder: 'descend',
       render: (v: number) => (
-        <Tag color={congestionColor(v)}>
+        <Tag color={toneTagColor(congestionTone(v))}>
           {congestionLabel(v)} · {v.toFixed(0)}
         </Tag>
       ),

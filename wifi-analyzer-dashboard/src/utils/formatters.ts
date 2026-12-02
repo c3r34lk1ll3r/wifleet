@@ -6,16 +6,8 @@ export const getSignalColor = (signal: number): string => {
   return "red";
 };
 
-// Hex equivalents of the AntD preset names returned by getSignalColor, for
-// places that need a hex value (e.g. Statistic `valueStyle`, recharts strokes).
-// Keep the buckets in sync with getSignalColor.
-export const getSignalHexColor = (signal: number): string => {
-  if (signal >= -60) return "#389e0d"; // green
-  if (signal >= -70) return "#7cb305"; // lime
-  if (signal >= -80) return "#d48806"; // gold
-  if (signal >= -90) return "#d46b08"; // orange
-  return "#cf1322"; // red
-};
+// Colour (not preset name) for a signal value: theme/semantic.ts#signalColor
+// via useSemanticColors().signal — keep its buckets in sync with getSignalColor.
 
 export const formatBytes = (bytes: number): string => {
   if (bytes === 0) return "0 Bytes";

@@ -21,7 +21,7 @@ export const RogueApEmptyState: React.FC<Props> = ({
   <Card>
     <div style={{ textAlign: 'center', padding: '32px 16px' }}>
       {/* Large themed glyph — not interactive, purely decorative */}
-      <div style={{ fontSize: 64, color: '#bfbfbf', marginBottom: 12 }}>
+      <div style={{ fontSize: 64, opacity: 0.25, marginBottom: 12 }}>
         <WifiOutlined aria-hidden="true" />
       </div>
       <Title level={4} style={{ marginBottom: 4 }}>{title}</Title>

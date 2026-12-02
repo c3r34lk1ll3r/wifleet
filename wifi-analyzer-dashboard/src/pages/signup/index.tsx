@@ -1,12 +1,14 @@
 import React from "react";
 import { useRegister } from "@refinedev/core";
-import { Form, Input, Button, Card, Typography, message } from "antd";
+import { Form, Input, Button, Card, Typography, message, theme } from "antd";
 import { UserOutlined, LockOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
+import { AUTH_BACKGROUND } from "../../theme";
 
 const { Title, Text } = Typography;
 
 export const SignupPage: React.FC = () => {
+  const { token } = theme.useToken();
   const { mutate: register } = useRegister();
 
   const onFinish = (values: { email: string; password: string; confirmPassword: string }) => {
@@ -31,9 +33,9 @@ export const SignupPage: React.FC = () => {
       justifyContent: "center", 
       alignItems: "center", 
       minHeight: "100vh",
-      background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
+      background: AUTH_BACKGROUND
     }}>
-      <Card style={{ width: 400, boxShadow: "0 4px 6px rgba(0,0,0,0.1)" }}>
+      <Card style={{ width: 400, boxShadow: token.boxShadow }}>
         <div style={{ textAlign: "center", marginBottom: 24 }}>
           <Title level={2}>WiFleet</Title>
           <Text type="secondary">Create your account</Text>

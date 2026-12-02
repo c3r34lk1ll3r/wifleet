@@ -28,11 +28,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
 } from "recharts";
 import { fetchProbes } from "../../services/apiService";
 import { AuthUser } from "../../services/authProvider";
@@ -43,9 +39,11 @@ import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelect
 
 const { Title, Text } = Typography;
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D', '#FFC658', '#FF6B9D'];
+
+import { useSemanticColors } from "../../theme/semantic";
 
 export const ProbesPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   const [loading, setLoading] = useState(false);
   const [probes, setProbes] = useState<Probe[]>([]);
@@ -312,7 +310,7 @@ export const ProbesPage: React.FC = () => {
                   title="Avg Signal"
                   value={avgSignal}
                   suffix="dBm"
-                  styles={{ content: { color: avgSignal >= -60 ? '#3f8600' : '#cf1322' } }}
+                  styles={{ content: { color: sc.signal(avgSignal) } }}
                 />
               </Card>
             </Col>
@@ -344,9 +342,11 @@ export const ProbesPage: React.FC = () => {
         </Card>
 
         {ssidDistribution.length > 0 && (
+          // [F2] One chart: the pie that used to sit beside it repeated this
+          // data with cycled colours and percentages of the top 8 only.
           <Row gutter={16}>
-            <Col span={12}>
-              <Card title="Most Searched Networks (SSID Distribution)">
+            <Col span={24}>
+              <Card title="Most Searched Networks (top 8 SSIDs)">
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={ssidDistribution}>
                     <CartesianGrid strokeDasharray="3 3" />
@@ -357,38 +357,15 @@ export const ProbesPage: React.FC = () => {
                       height={100}
                     />
                     <YAxis allowDecimals={false} />
-                    <Tooltip />
-                    <Legend />
-                    <Bar 
-                      dataKey="value" 
-                      fill="#1890ff" 
+                    <Tooltip cursor={{ fill: sc.token.colorFillTertiary }} />
+                    <Bar
+                      dataKey="value"
+                      fill={sc.token.colorPrimary}
                       name="Probe Requests"
-                      radius={[8, 8, 0, 0]}
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={48}
                     />
                   </BarChart>
-                </ResponsiveContainer>
-              </Card>
-            </Col>
-            <Col span={12}>
-              <Card title="Network Search Distribution">
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                      data={ssidDistribution}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={true}
-                      label={({ name, percent }) => `${name}: ${((percent || 0) * 100).toFixed(0)}%`}
-                      outerRadius={100}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {ssidDistribution.map((_entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
                 </ResponsiveContainer>
               </Card>
             </Col>

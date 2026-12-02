@@ -60,11 +60,13 @@ import { DeviceInfo } from "../../types/device";
 import { AccessPoint } from "../../types/accessPoint";
 import { ManaStatus, ManaAttackParams, ActiveAttack, HostapdCertInfo, EapCredential, EventLogEntry } from "../../types/attack";
 import type { DHCPInterfaceInfo } from "./components/types";
+import { useSemanticColors } from "../../theme/semantic";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
 
 export const RogueAPPage: React.FC = () => {
+  const sc = useSemanticColors();
   const { data: user } = useGetIdentity<AuthUser>();
   const [allDevices, setAllDevices] = useState<DevicePublic[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<number | undefined>(undefined);
@@ -802,7 +804,7 @@ export const RogueAPPage: React.FC = () => {
         }}>
           <div style={{ minWidth: 0 }}>
             <Title level={isMobile ? 3 : 2} style={{ margin: 0 }}>
-              <WifiOutlined style={{ marginRight: 8, color: '#ff7a45' }} />
+              <WifiOutlined style={{ marginRight: 8, color: sc.accent("volcano") }} />
               Rogue Access Point
             </Title>
             <Space wrap size={[8, 4]}>

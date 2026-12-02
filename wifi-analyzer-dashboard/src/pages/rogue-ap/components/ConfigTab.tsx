@@ -2,8 +2,7 @@
 import React from "react";
 import {
   Card, Typography, Form, Input, InputNumber, Select, Switch, Row, Col,
-  Divider, Space, Tooltip, Button, Badge, AutoComplete, Alert, Table,
-} from "antd";
+  Divider, Space, Tooltip, Button, Badge, AutoComplete, Alert, Table, theme } from "antd";
 import type { Rule, RuleRender } from "antd/es/form";
 import {
   PlayCircleOutlined, StopOutlined, UserOutlined, InfoCircleOutlined, DeleteOutlined,
@@ -111,6 +110,7 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
   dhcpForm, dhcpInterfaceInfo, handleStartDhcp, handleStopDhcp, isDhcpRunning,
   selectedInterface, selectedDeviceId,
 }) => {
+  const { token } = theme.useToken();
   // AutoComplete options for the BSSID picker — same shape as offensive-tools
   // so the two pages offer a consistent target-picker experience.
   const apOptions = React.useMemo(
@@ -229,7 +229,7 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
               <Switch onChange={handleKarmaChange} aria-label="Enable Karma mode" />
               <Text strong>Karma</Text>
               <Tooltip title={TOOLTIP_KARMA}>
-                <InfoCircleOutlined style={{ color: '#999' }} />
+                <InfoCircleOutlined style={{ color: token.colorTextTertiary }} />
               </Tooltip>
             </Space>
           </Form.Item>
@@ -240,7 +240,7 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
               <Switch onChange={handleLoudModeChange} disabled={!karmaEnabled} aria-label="Enable loud mode" />
               <Text>Loud Mode</Text>
               <Tooltip title={TOOLTIP_LOUD_MODE}>
-                <InfoCircleOutlined style={{ color: '#999' }} />
+                <InfoCircleOutlined style={{ color: token.colorTextTertiary }} />
               </Tooltip>
             </Space>
           </Form.Item>
@@ -250,7 +250,7 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
             <Space size={4}>
               <span>Loud Interval (ms)</span>
               <Tooltip title={TOOLTIP_LOUD_INTERVAL}>
-                <InfoCircleOutlined style={{ color: '#999' }} />
+                <InfoCircleOutlined style={{ color: token.colorTextTertiary }} />
               </Tooltip>
             </Space>
           } style={{ marginBottom: 8 }}>
@@ -330,7 +330,7 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
             <Text strong style={{ display: 'block', marginBottom: 8 }}>
               <UserOutlined /> Valid EAP Users
               <Tooltip title="Add username/password pairs for clients that should authenticate successfully. Unknown users will still have their credentials captured for offline cracking.">
-                <InfoCircleOutlined style={{ marginLeft: 6, color: '#999' }} />
+                <InfoCircleOutlined style={{ marginLeft: 6, color: token.colorTextTertiary }} />
               </Tooltip>
             </Text>
             {eapUsers.map((user, idx) => (

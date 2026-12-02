@@ -97,10 +97,45 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     its body and repeats the inline Alert. The old provider did exactly the same, so it is kept
     for parity. Suggest making `authProvider` error names human-readable, or dropping the toast
     for auth errors.
-- [ ] **F2 — Theme and design tokens (M).** Add `src/theme/`: a `ConfigProvider` theme (brand
+- [x] **F2 — Theme and design tokens (M).** Add `src/theme/`: a `ConfigProvider` theme (brand
   colour, radius, font) and semantic helpers: `statusColor('online'|'offline'|'hopping')`,
   `severityColor()`, `securityColor()`, `signalColor(dbm)`. Make the header and sider one colour
   scheme. Replace hex literals as each file is touched (track the count; target 0).
+  **Done (2026-12-01):** hard-coded colours outside `src/theme/` **214 → 0** (and no `rgba()`).
+  - `src/theme/index.ts`: the `ConfigProvider` theme (primary unified on antd 6's `#1677ff`;
+    the code also mixed in antd 4's `#1890ff`), plus brand constants (auth gradient, terminal
+    log colours).
+  - `src/theme/semantic.ts`: `Tone` (good/warning/serious/critical/info/neutral) →
+    color/bg/border/Tag-preset, `Accent` for category identity, and domain mappings:
+    `severityTone`, `securityTone` + `classifySecurity` (moved from the dashboard),
+    `signalColor` (replaces `formatters.getSignalHexColor`), `congestionTone`,
+    `SIGNAL_THRESHOLDS`, `seriesColor`. Exposed through the `useSemanticColors()` hook.
+    Everything resolves through antd tokens (only numbered palette steps like `orange6`, which
+    the dark algorithm regenerates), so F3 is mostly a toggle.
+  - Header now follows the theme (was fixed navy `#001529` beside a light sider). New shared
+    `components/SeverityIcon.tsx` replaces three copies.
+  - **Charts (per the dataviz rules, palettes checked with its validator):**
+    - Dashboard *Security posture*: the 5-slice green→red pie failed: the lightness band,
+      plus a normal-vision ΔE of 14.0 between Open and WEP; with antd steps, lime/gold
+      collapsed to ΔE 0.9 under deuteranopia. It is now labelled horizontal bars in a fixed
+      WPA3→Open order with count and %. The status tone only reinforces.
+    - Dashboard *Channel distribution*: the current channel was highlighted in **red**
+      (reads as an error). It is now a darker primary step with a "current" text label.
+    - AP/client detail signal charts: per-device lines use the validated categorical palette
+      (`series(i)`; adjacent CVD ΔE ≥ 11.8 light / 10.1 dark; series 9+ fold to grey instead of
+      cycling). The quality zones/thresholds are now neutral with text labels, because status
+      hues beside categorical lines collided (old palette had green and orange in both).
+    - Probes: removed the pie that duplicated the SSID bar chart with cycled recharts-default
+      colours and percentages of the top 8 only. The bar chart is now full width, without the
+      one-series legend.
+    - Spectrum congestion: status tones, always shown with the `congestionLabel` text.
+  - Stat tiles: numbers stay in text colour, and the accent moves to the icon. "Clients" no
+    longer uses success-green (it read as status).
+  - Verified in the browser with a mock agent serving sample data (dashboard, threats,
+    spectrum): zero `[antd:` warnings. `tsc` clean, build OK, `npm test` 15/15.
+  - *Seen, not changed:* the dashboard's 10 s refresh re-animates its charts and hides bar
+    labels mid-animation (→ T2/F5). The alert-type label map misses `deauth_flood` (shows the raw
+    key in Recent Activity / rogue alerts).
 - [ ] **F3 — Dark mode (S, after F2).** `theme.darkAlgorithm`, toggled from the user menu and
   stored in the profile. Useful for field and low-light work.
 - [x] **F4 — Clear antd v6 deprecations (S).** `direction`→`orientation`,
@@ -294,3 +329,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   `127.0.0.1:8080`. Committed one item per commit (`7bbdddd`..`3561554`).
 - **2026-12-01 — F1.** `@refinedev/antd` replaced by an in-house antd 6 shell; a single antd
   version; bundle −21% gzip; zero dev-mode antd warnings. `tsc` clean, build OK, `npm test` 15/15.
+- **2026-12-01 — F2.** Theme module + semantic colours; 214 → 0 hard-coded colours outside
+  `src/theme/`; charts reworked to pass the dataviz validator; header follows the theme.

@@ -67,6 +67,13 @@ Key layers:
 
 **UI roadmap**: `../docs/roadmaps/UI_UX_ROADMAP.md` tracks usability/UI work — tick items there when done.
 
+### Colours (theme)
+No hex/rgba colours in pages or components: they all live in `src/theme/` (a check: `grep -rnE "#[0-9a-fA-F]{3,6}\b" src --include=*.tsx` should only hit `src/theme/`). Use, in order:
+1. antd semantics — Tag/Badge presets (`color="blue"`, `"success"`), `Text type="danger"`, `Alert type`.
+2. `useSemanticColors()` from `src/theme/semantic.ts` for meaning — `tone("good"|"warning"|"serious"|"critical"|"info"|"neutral")`, `toneBg`/`toneBorder`, `severity()`, `security()`/`securityTone()`, `signal(dbm)`, `accent()` for category identity, `series(i)` for per-device chart series, `toneTagColor()` for Tag presets.
+3. `theme.useToken()` for neutrals (borders, fills, secondary text).
+Status colours always sit next to a text label or icon. Chart series use `series(i)` (validated categorical palette, never cycled; scatter/map views are only validated for 3 series). Everything resolves through antd tokens, so it follows dark mode.
+
 ### TypeScript config
 - Frontend (`tsconfig.json`): strict mode, `noEmit: true` (Vite handles bundling), `moduleResolution: bundler`
 - Backend (`server/tsconfig.json`): separate config, emits to `dist/server/`

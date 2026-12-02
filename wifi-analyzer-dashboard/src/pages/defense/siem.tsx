@@ -40,6 +40,7 @@ import {
   SiemConnectorStatus,
   SiemConnectorConfig,
 } from "../../services/siemApi";
+import { useSemanticColors } from "../../theme/semantic";
 
 dayjs.extend(relativeTime);
 
@@ -70,6 +71,7 @@ const SIEM_TYPE_CONFIG: Record<string, { label: string; color: string; placehold
 };
 
 export const SiemConnectorsPage: React.FC = () => {
+  const sc = useSemanticColors();
   const [connectors, setConnectors] = useState<SiemConnectorStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -315,9 +317,9 @@ export const SiemConnectorsPage: React.FC = () => {
                     {c.last_push_at && (
                       <Space>
                         {statusOk ? (
-                          <CheckCircleOutlined style={{ color: "#52c41a" }} />
+                          <CheckCircleOutlined style={{ color: sc.tone("good") }} />
                         ) : (
-                          <CloseCircleOutlined style={{ color: "#ff4d4f" }} />
+                          <CloseCircleOutlined style={{ color: sc.tone("critical") }} />
                         )}
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           {c.last_push_status} — {dayjs(c.last_push_at).fromNow()}

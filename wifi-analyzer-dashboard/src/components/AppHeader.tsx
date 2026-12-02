@@ -19,6 +19,7 @@ import { ActiveAttack } from "../types/attack";
 import { useWebSocket } from "../contexts/WebSocketContext";
 import { NotificationCenter } from "./NotificationCenter";
 import { useAppLayout } from "./layout/AppLayout";
+import { useSemanticColors } from "../theme/semantic";
 
 const { Text } = Typography;
 
@@ -62,10 +63,13 @@ const headerButtonReset: React.CSSProperties = {
 };
 
 const DevicePill: React.FC<{ status: DeviceStatus; onClick: () => void }> = ({ status, onClick }) => {
+  const { token } = theme.useToken();
+  const sc = useSemanticColors();
   const { device, info, hopping, online, latencyMs } = status;
   const chan = info?.current_channel ?? null;
   const isHopping = hopping?.is_hopping ?? false;
-  const dotColor = !online ? "#ff4d4f" : isHopping ? "#52c41a" : "#1890ff";
+  // Offline = critical; hopping = good (actively scanning); fixed channel = info.
+  const dotColor = sc.tone(!online ? "critical" : isHopping ? "good" : "info");
   const latencyLabel =
     latencyMs !== null && online ? `${latencyMs.toFixed(0)}ms` : online ? "—" : "offline";
 
@@ -96,11 +100,11 @@ const DevicePill: React.FC<{ status: DeviceStatus; onClick: () => void }> = ({ s
           display: "inline-flex",
           alignItems: "center",
           gap: 6,
-          background: "rgba(255,255,255,0.08)",
-          border: "1px solid rgba(255,255,255,0.15)",
+          background: token.colorFillTertiary,
+          border: `1px solid ${token.colorBorder}`,
           borderRadius: 16,
           padding: "2px 10px",
-          color: "#fff",
+          color: token.colorText,
           fontSize: 12,
           lineHeight: 1.6,
           whiteSpace: "nowrap",
@@ -176,13 +180,13 @@ export const AppHeader: React.FC = () => {
   return (
     <Layout.Header
       style={{
-        backgroundColor: "#001529",
+        backgroundColor: token.colorBgContainer,
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
         padding: "0 16px",
         height: 56,
-        borderBottom: "1px solid #434343",
+        borderBottom: `1px solid ${token.colorBorderSecondary}`,
         gap: 12,
         flexWrap: "wrap",
       }}
@@ -193,7 +197,7 @@ export const AppHeader: React.FC = () => {
           type="button"
           aria-label="Open navigation menu"
           onClick={() => setMobileSiderOpen(true)}
-          style={{ ...headerButtonReset, color: "#fff", fontSize: 18, display: "flex" }}
+          style={{ ...headerButtonReset, fontSize: 18, display: "flex" }}
         >
           <MenuOutlined />
         </button>
@@ -218,7 +222,7 @@ export const AppHeader: React.FC = () => {
           ))
         )}
         {orderedStatuses.some((s) => s.loading) && (
-          <LoadingOutlined style={{ color: "#fff" }} />
+          <LoadingOutlined />
         )}
       </div>
 
@@ -232,7 +236,7 @@ export const AppHeader: React.FC = () => {
             style={{ ...headerButtonReset, display: "flex", alignItems: "center", gap: 6 }}
           >
             <Badge count={activeAttacks.length} offset={[5, 0]}>
-              <ThunderboltOutlined style={{ color: "#fff", fontSize: 16 }} />
+              <ThunderboltOutlined style={{ fontSize: 16 }} />
             </Badge>
             <Tag color={activeAttacks.length > 0 ? "error" : "default"} style={{ margin: 0 }}>
               {activeAttacks.length} attack{activeAttacks.length === 1 ? "" : "s"}
@@ -253,13 +257,13 @@ export const AppHeader: React.FC = () => {
             style={headerButtonReset}
           >
             <Badge count={unreadCount} offset={[5, 0]} overflowCount={99}>
-              <BellOutlined style={{ color: "#fff", fontSize: 18 }} />
+              <BellOutlined style={{ fontSize: 18 }} />
             </Badge>
           </button>
         </Popover>
 
         {user?.email && (
-          <Text style={{ color: "#fff" }}>
+          <Text>
             <WifiOutlined style={{ marginRight: 6, color: token.colorPrimary }} />
             {user.email}
           </Text>

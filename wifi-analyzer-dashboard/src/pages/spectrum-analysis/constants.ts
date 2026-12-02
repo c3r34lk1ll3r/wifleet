@@ -1,5 +1,7 @@
 // [D29] Shared constants for the spectrum analysis page.
 
+import type { Tone } from '../../theme/semantic';
+
 // Poll interval matches other live pages (access-points, rogue-ap status).
 export const SPECTRUM_POLL_INTERVAL_MS = 5000;
 
@@ -19,19 +21,14 @@ export const CHANNELS_5GHZ: number[] = [
   149, 153, 157, 161, 165,
 ];
 
-// Colour ramp — green → yellow → orange → red, matches Ant Design semantic palette.
-export const CONGESTION_COLORS = {
-  low: '#52c41a',
-  medium: '#faad14',
-  high: '#fa8c16',
-  critical: '#f5222d',
-} as const;
-
-export function congestionColor(score: number): string {
-  if (score < CONGESTION_LOW) return CONGESTION_COLORS.low;
-  if (score < CONGESTION_MEDIUM) return CONGESTION_COLORS.medium;
-  if (score < CONGESTION_HIGH) return CONGESTION_COLORS.high;
-  return CONGESTION_COLORS.critical;
+// [F2] Congestion is a status reading: resolve the tone with
+// useSemanticColors().tone() / toneTagColor(), and always show congestionLabel()
+// next to it.
+export function congestionTone(score: number): Tone {
+  if (score < CONGESTION_LOW) return 'good';
+  if (score < CONGESTION_MEDIUM) return 'warning';
+  if (score < CONGESTION_HIGH) return 'serious';
+  return 'critical';
 }
 
 export function congestionLabel(score: number): string {

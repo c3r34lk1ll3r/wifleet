@@ -10,7 +10,8 @@
 import React, { useMemo } from "react";
 import { Typography, Empty } from "antd";
 import type { ChannelStats } from "../../types/spectrum";
-import { congestionColor } from "./constants";
+import { congestionTone } from "./constants";
+import { useSemanticColors } from "../../theme/semantic";
 
 const { Text } = Typography;
 
@@ -68,17 +69,18 @@ function buildCurvePath(channel: number, peakDbm: number): string {
 }
 
 export const SignalOverlayChart: React.FC<Props> = ({ channels }) => {
+  const sc = useSemanticColors();
   const curves = useMemo(() => {
     return channels
       .filter(c => c.band === '2.4GHz' && c.channel >= MIN_CH && c.channel <= MAX_CH && c.ap_count > 0)
       .map(c => ({
         channel: c.channel,
         peak: c.max_signal,
-        colour: congestionColor(c.congestion_score),
+        colour: sc.tone(congestionTone(c.congestion_score)),
         apCount: c.ap_count,
         ssids: c.ssids,
       }));
-  }, [channels]);
+  }, [channels, sc]);
 
   if (curves.length === 0) {
     return <Empty description="No 2.4 GHz APs detected" />;
@@ -98,14 +100,14 @@ export const SignalOverlayChart: React.FC<Props> = ({ channels }) => {
               x2={WIDTH - PADDING_RIGHT}
               y1={dbmToY(dbm)}
               y2={dbmToY(dbm)}
-              stroke="#f0f0f0"
+              stroke={sc.token.colorBorderSecondary}
               strokeWidth={1}
             />
             <text
               x={PADDING_LEFT - 6}
               y={dbmToY(dbm) + 4}
               fontSize={10}
-              fill="#8c8c8c"
+              fill={sc.token.colorTextTertiary}
               textAnchor="end"
             >
               {dbm}
@@ -121,14 +123,14 @@ export const SignalOverlayChart: React.FC<Props> = ({ channels }) => {
               x2={channelToX(ch)}
               y1={PADDING_TOP}
               y2={HEIGHT - PADDING_BOTTOM}
-              stroke="#fafafa"
+              stroke={sc.token.colorFillQuaternary}
               strokeWidth={1}
             />
             <text
               x={channelToX(ch)}
               y={HEIGHT - PADDING_BOTTOM + 14}
               fontSize={11}
-              fill="#595959"
+              fill={sc.token.colorTextSecondary}
               textAnchor="middle"
             >
               {ch}
@@ -141,7 +143,7 @@ export const SignalOverlayChart: React.FC<Props> = ({ channels }) => {
           x={PADDING_LEFT - 30}
           y={PADDING_TOP + CHART_H / 2}
           fontSize={10}
-          fill="#8c8c8c"
+          fill={sc.token.colorTextTertiary}
           textAnchor="middle"
           transform={`rotate(-90 ${PADDING_LEFT - 30} ${PADDING_TOP + CHART_H / 2})`}
         >
@@ -151,7 +153,7 @@ export const SignalOverlayChart: React.FC<Props> = ({ channels }) => {
           x={PADDING_LEFT + CHART_W / 2}
           y={HEIGHT - 4}
           fontSize={10}
-          fill="#8c8c8c"
+          fill={sc.token.colorTextTertiary}
           textAnchor="middle"
         >
           2.4 GHz channel

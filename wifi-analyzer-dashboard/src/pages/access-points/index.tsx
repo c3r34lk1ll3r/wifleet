@@ -32,10 +32,12 @@ import { AccessPoint, AccessPointsResponse } from "../../types/accessPoint";
 import { signalColumn } from "../../utils/tableColumns";
 import { RelativeTime } from "../../components/RelativeTime";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
+import { useSemanticColors } from "../../theme/semantic";
 
 const { Title, Text } = Typography;
 
 export const AccessPointsPage: React.FC = () => {
+  const sc = useSemanticColors();
   const navigate = useNavigate();
   const { data: user } = useGetIdentity<AuthUser>();
   const [loading, setLoading] = useState(false);
@@ -134,9 +136,9 @@ export const AccessPointsPage: React.FC = () => {
   const getSecurityIcon = (security: string) => {
     const lowerSec = security.toLowerCase();
     if (lowerSec.includes("open") || lowerSec.includes("none")) {
-      return <UnlockOutlined style={{ color: "#ff4d4f" }} />;
+      return <UnlockOutlined style={{ color: sc.tone("critical") }} />;
     }
-    return <LockOutlined style={{ color: "#52c41a" }} />;
+    return <LockOutlined style={{ color: sc.tone("good") }} />;
   };
 
   const columns = [

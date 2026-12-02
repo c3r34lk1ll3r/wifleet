@@ -22,6 +22,8 @@ import type { ClientsTabProps } from "./types";
 import type { ManaLogsResponse, ManaHandshake, SsidProbeLogEntry } from "../../../types/attack";
 import { RogueApEmptyState } from "./RogueApEmptyState";
 import { ROGUE_AP_POLL_INTERVAL_MS } from "../constants";
+import { useSemanticColors } from "../../../theme/semantic";
+import { TERMINAL_BG, TERMINAL_FG } from "../../../theme";
 
 const { Text, Paragraph } = Typography;
 
@@ -36,6 +38,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
   manaStatus, allClients, eapCredentials, hostapdAlive, clientColumns,
   selectedInterface, selectedDeviceId, onNavigateToConfig,
 }) => {
+  const sc = useSemanticColors();
   // [A1] Pull the rich logs payload (handshakes parsed from mana_wpa.hccapx,
   // raw mana_creds.txt lines, SSID probe-response timeline) from the new
   // /api/attack/mana/{iface}/logs endpoint. We still rely on manaStatus for
@@ -197,42 +200,42 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
             <Statistic
               title="Connected"
               value={connectedClients.length}
-              prefix={<UserOutlined style={{ color: '#52c41a' }} />}
+              prefix={<UserOutlined style={{ color: sc.tone("good") }} />}
             />
           </Col>
           <Col xs={12} sm={8} md={4}>
             <Statistic
               title="Historical"
               value={offlineClients.length}
-              prefix={<UserOutlined style={{ color: '#8c8c8c' }} />}
+              prefix={<UserOutlined style={{ color: sc.tone("neutral") }} />}
             />
           </Col>
           <Col xs={12} sm={8} md={4}>
             <Statistic
               title="Handshakes"
               value={handshakes.length}
-              prefix={<SafetyCertificateOutlined style={{ color: '#722ed1' }} />}
+              prefix={<SafetyCertificateOutlined style={{ color: sc.accent("purple") }} />}
             />
           </Col>
           <Col xs={12} sm={8} md={4}>
             <Statistic
               title="EAP Creds"
               value={eapCredentials.length}
-              prefix={<KeyOutlined style={{ color: '#fa8c16' }} />}
+              prefix={<KeyOutlined style={{ color: sc.accent("volcano") }} />}
             />
           </Col>
           <Col xs={12} sm={8} md={4}>
             <Statistic
               title="Probed SSIDs"
               value={(manaStatus?.captured_data?.probed_ssids || []).length}
-              prefix={<WifiOutlined style={{ color: '#13c2c2' }} />}
+              prefix={<WifiOutlined style={{ color: sc.accent("cyan") }} />}
             />
           </Col>
           <Col xs={12} sm={8} md={4}>
             <Statistic
               title="Probe Events"
               value={(logs?.ssid_probe_log || []).length}
-              prefix={<WifiOutlined style={{ color: '#1677ff' }} />}
+              prefix={<WifiOutlined style={{ color: sc.accent("blue") }} />}
             />
           </Col>
         </Row>
@@ -407,7 +410,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
                 render: (v: string) => <Tag color="geekblue">{v}</Tag> },
               { title: 'Probes', dataIndex: 'probe_count', key: 'probe_count', width: 90,
                 render: (n: number) => n > 0
-                  ? <Badge count={n} overflowCount={999} style={{ backgroundColor: '#1677ff' }} />
+                  ? <Badge count={n} overflowCount={999} style={{ backgroundColor: sc.token.colorPrimary }} />
                   : <Text type="secondary">-</Text> },
               { title: 'Requesting Clients', dataIndex: 'client_macs', key: 'client_macs',
                 render: (macs: string[]) => macs.length > 0 ? (
@@ -479,7 +482,7 @@ export const ClientsTab: React.FC<ClientsTabProps> = ({
           <Paragraph style={{ marginBottom: 0 }}>
             <pre style={{
               maxHeight: 320, overflow: 'auto', margin: 0, padding: 12,
-              background: '#1f1f1f', color: '#e6e6e6', fontSize: 12,
+              background: TERMINAL_BG, color: TERMINAL_FG, fontSize: 12,
               borderRadius: 4,
             }}>
               {rawCreds.join('\n')}

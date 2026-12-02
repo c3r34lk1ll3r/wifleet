@@ -13,9 +13,10 @@ import {
   Cell,
   LabelList,
 } from "recharts";
-import { Typography, Space, Tag } from "antd";
+import { Typography, Space, Tag, theme } from "antd";
 import type { ChannelStats } from "../../types/spectrum";
-import { congestionColor, congestionLabel } from "./constants";
+import { congestionTone, congestionLabel } from "./constants";
+import { toneTagColor, useSemanticColors } from "../../theme/semantic";
 
 const { Text } = Typography;
 
@@ -27,24 +28,25 @@ interface Props {
 
 // Custom tooltip: shows the full ChannelStats for the hovered bar.
 const ChannelTooltip: React.FC<any> = ({ active, payload }) => {
+  const { token } = theme.useToken();
   if (!active || !payload?.length) return null;
   const c: ChannelStats = payload[0].payload;
   return (
     <div
       style={{
-        background: 'rgba(255,255,255,0.97)',
-        border: '1px solid #d9d9d9',
+        background: token.colorBgElevated,
+        border: `1px solid ${token.colorBorder}`,
         borderRadius: 4,
         padding: 10,
         minWidth: 220,
-        boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+        boxShadow: token.boxShadowSecondary,
       }}
     >
       <Space orientation="vertical" size={2} style={{ width: '100%' }}>
         <Text strong>Channel {c.channel} ({c.frequency} MHz)</Text>
         <Text type="secondary" style={{ fontSize: 11 }}>{c.band}</Text>
         <div>
-          <Tag color={congestionColor(c.congestion_score)} style={{ marginRight: 4 }}>
+          <Tag color={toneTagColor(congestionTone(c.congestion_score))} style={{ marginRight: 4 }}>
             {congestionLabel(c.congestion_score)} · {c.congestion_score.toFixed(0)}
           </Tag>
         </div>
@@ -67,6 +69,7 @@ export const ChannelOccupancyChart: React.FC<Props> = ({
   onSelectChannel,
   selectedChannel,
 }) => {
+  const sc = useSemanticColors();
   // Recharts categoric axis wants sorted channel numbers, and an explicit
   // data array keeps tooltip payloads stable.
   const data = [...channels].sort((a, b) => a.channel - b.channel);
@@ -96,20 +99,20 @@ export const ChannelOccupancyChart: React.FC<Props> = ({
           tick={{ fontSize: 11 }}
           label={{ value: 'APs', angle: -90, position: 'insideLeft', fontSize: 11 }}
         />
-        <Tooltip content={<ChannelTooltip />} cursor={{ fill: 'rgba(24,144,255,0.08)' }} />
+        <Tooltip content={<ChannelTooltip />} cursor={{ fill: sc.token.colorFillTertiary }} />
         <Bar dataKey="ap_count" onClick={handleBarClick} cursor="pointer">
           <LabelList
             dataKey="ap_count"
             position="top"
-            style={{ fontSize: 10, fill: '#595959' }}
+            style={{ fontSize: 10, fill: sc.token.colorTextSecondary }}
           />
           {data.map((entry) => {
             const isSelected = selectedChannel === entry.channel;
             return (
               <Cell
                 key={`cell-${entry.channel}`}
-                fill={congestionColor(entry.congestion_score)}
-                stroke={isSelected ? '#1677ff' : undefined}
+                fill={sc.tone(congestionTone(entry.congestion_score))}
+                stroke={isSelected ? sc.token.colorText : undefined}
                 strokeWidth={isSelected ? 2 : 0}
                 opacity={selectedChannel != null && !isSelected ? 0.45 : 1}
               />
