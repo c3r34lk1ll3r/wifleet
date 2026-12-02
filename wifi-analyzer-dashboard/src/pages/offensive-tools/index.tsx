@@ -180,13 +180,12 @@ export const OffensiveToolsPage: React.FC = () => {
 
   const selectedDeviceName = allDevices.find(d => d.id === selectedDeviceId)?.name;
 
-  // Why attacks can't be started right now (null = they can). [U2]
-  const startBlockedReason: string | null =
-    selectedDeviceId === undefined
-      ? "No device selected — add or enable one in Settings"
-      : deviceUnreachable
-        ? `${selectedDeviceName ?? "Device"} is unreachable — check that the agent is running`
-        : null;
+  // Why attacks can't be started right now (null = they can). [U2] The page-wide
+  // DeviceHealthBanner explains the outage and offers Retry; the buttons only
+  // need the reason in their tooltip.
+  const startBlockedReason: string | null = deviceUnreachable
+    ? `${selectedDeviceName ?? "Device"} is unreachable — check that the agent is running`
+    : null;
 
   const renderStartButton = (attack: AttackType, label: string, onClick: () => void) => (
     <Tooltip title={startBlockedReason ?? ""}>
@@ -757,24 +756,6 @@ export const OffensiveToolsPage: React.FC = () => {
             </Col>
           </Row>
 
-          {startBlockedReason && (
-            <Alert
-              style={{ marginTop: 16 }}
-              type="warning"
-              showIcon
-              title={startBlockedReason}
-              description="Attacks can't be started until the device responds."
-              action={
-                selectedDeviceId !== undefined ? (
-                  <Button size="small" onClick={() => refreshDeviceInfo()} loading={deviceLoading}>
-                    Retry
-                  </Button>
-                ) : (
-                  <Link to="/settings"><Button size="small">Open Settings</Button></Link>
-                )
-              }
-            />
-          )}
         </PageHeader>
 
         {/* Authorization warning */}

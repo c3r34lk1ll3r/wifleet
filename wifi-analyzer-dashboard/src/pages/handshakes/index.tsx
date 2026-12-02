@@ -35,6 +35,7 @@ import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag } from "../../components/DeviceScope";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
 const { Text } = Typography;
 
@@ -235,6 +236,12 @@ export const HandshakesPage: React.FC = () => {
     return acc;
   }, []);
 
+  // [U2] Say why the table is empty: offline device(s), a filter, or nothing yet.
+  const health = useScopeHealth();
+  const emptyText =
+    offlineEmptyText(health, "handshakes") ??
+    "No handshakes captured yet. They appear when a client joins a WPA network the device can hear.";
+
   return (
     <PageContainer>
         <PageHeader
@@ -313,6 +320,7 @@ export const HandshakesPage: React.FC = () => {
           }
         >
           <Table
+              locale={{ emptyText }}
               loading={handshakesQuery.isLoading}
               dataSource={handshakes}
               columns={columns}

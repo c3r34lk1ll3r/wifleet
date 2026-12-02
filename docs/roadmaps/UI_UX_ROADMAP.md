@@ -360,8 +360,7 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   - **Not covered (separate pickers on purpose):** Spectrum compares several devices, Defense
     Config edits one device's whitelist and config, and client detail's deauth device.
     Kbar searches every device.
-- [ ] **U2 — Distinguish "offline" from "empty" (M).** *Partly done (2026-12-01): start
-  buttons are gated on the Offensive Tools page and the client-detail Deauth; see below.* Add a `DeviceHealthBanner` with
+- [x] **U2 — Distinguish "offline" from "empty" (M).** *Done (2026-12-02); see below.* Add a `DeviceHealthBanner` with
   "*Sensor A unreachable · last seen 3 min ago* [Retry] [Edit device]".
   - Stat tiles show "—" with a tooltip, not `0`, when a contributing device failed. The proxy's
     `buildWarnings` already reports which devices failed.
@@ -375,7 +374,39 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     The client-detail **Deauth Attack** button is gated on its `_best_device_id` sensor.
     Verified live: unreachable → disabled + banner; mock agent starts → re-enabled in <1 s
     with no refresh; agent stops → disabled again in ~7.5 s.
-  - [ ] The banner and "—" tiles for the other pages (Dashboard, list tables) are still open.
+  - [x] **Banner, tiles and empty states (2026-12-02).** `components/DeviceHealth.tsx`.
+    - `useDevicesHealth(ids)` (hooks/queries.ts) reads the header's shared ping and info
+      queries, so it adds no requests. The server's ping decides online; "last seen" is the
+      last successful info fetch, which the cache keeps while later fetches fail.
+      `useScopeHealth()` covers the devices in the global scope (U1).
+    - `DeviceHealthBanner`, rendered by `PageContainer` on every page:
+      - amber "Some devices are unreachable: totals and lists only include the devices that
+        answered", red when none answers;
+      - one line per device: "Sensor B unreachable · last seen a minute ago";
+      - **Retry** re-checks those devices and refetches the data they feed; **Edit device**
+        opens Settings.
+      - Offensive Tools' own unreachable alert is gone (it duplicated the banner); its Start
+        buttons stay disabled with the reason in the tooltip.
+    - Dashboard tiles come from the stats response's per-device `online`: "—" when no device
+      in scope answered (Detected Attacks turns neutral instead of a green 0), the number plus
+      a warning icon with "Partial: Sensor B didn't answer…" when some did.
+    - Tables (APs, clients, probes, handshakes) explain their emptiness:
+      - "Can't load access points: Sensor A, Sensor B are offline.";
+      - "No access points match the search." when a filter hides rows;
+      - otherwise a hint for the first capture.
+    - **Verified** with two mock agents:
+      - Both up: no banner.
+      - B stopped: amber banner after ~2 s, tiles 15/2/2 with partial icons.
+      - Both stopped: red banner listing both with last-seen times, every tile "—", the AP
+        table says both are offline.
+      - A restarted + Retry: back to amber (B only) and 15 rows within 1.5 s, without
+        waiting for the 15 s poll.
+      - Console: only failed network calls and WS reconnect backoff.
+      - `tsc` clean, build OK, `npm test` 35/35.
+    - *Limit:* when every device is offline the proxy answers lists with 200 + empty +
+      `_warnings`, so the last rows aren't kept on screen; the banner and empty state explain
+      why. Keeping stale rows would need the proxy to answer 502 when no device answered
+      (as the detail routes do).
   - [x] **Detail pages: error states instead of endless spinners (2026-12-02).**
     - The proxy's AP/client detail routes now tell apart **404** "no device knows it" and
       **502** "no device answered", via `proxyHelpers.classifyLookup` (5 tests).
@@ -549,3 +580,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   lists; list routes now honour `?device_id` (device picker and Threats totals fixed).
 - **2026-12-02 — U1.** Global device scope in the header; per-page device pickers removed;
   device-only pages ask for a device in "All"; scope-aware deletes; probe merge tags devices.
+- **2026-12-02 — U2.** Offline-device banner on every page (Retry / Edit device, last seen),
+  "—" / partial dashboard tiles, offline-aware table empty states.

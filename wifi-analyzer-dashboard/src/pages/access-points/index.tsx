@@ -33,6 +33,7 @@ import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } from "../../components/DeviceScope";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
 const { Text } = Typography;
 
@@ -217,6 +218,12 @@ export const AccessPointsPage: React.FC = () => {
     onChange: (keys: React.Key[]) => setSelectedRowKeys(keys),
   };
 
+  // [U2] Say why the table is empty: offline device(s), a filter, or nothing yet.
+  const health = useScopeHealth();
+  const emptyText =
+    offlineEmptyText(health, "access points") ??
+    (accessPoints.length > 0 ? "No access points match the search." : "No access points captured yet. Start a scan on a device to discover networks.");
+
   return (
     <PageContainer>
       <PageHeader
@@ -282,6 +289,7 @@ export const AccessPointsPage: React.FC = () => {
               <Skeleton active paragraph={{ rows: 8 }} />
             ) : (
             <Table
+              locale={{ emptyText }}
               dataSource={filteredAccessPoints}
               columns={columns}
               rowKey="bssid"

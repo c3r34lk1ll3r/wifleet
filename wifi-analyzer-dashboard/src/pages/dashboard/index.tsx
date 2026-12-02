@@ -27,6 +27,7 @@ import {
   ReloadOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
+  ExclamationCircleOutlined,
   ApiOutlined,
   GlobalOutlined,
   ClockCircleOutlined,
@@ -183,6 +184,27 @@ export const DashboardPage: React.FC = () => {
     rogueAlertActive: alertsQuery.data?.active ?? 0,
   };
   const statsLoading = statsQuery.isLoading;
+
+  // [U2] Offline is not zero: with no device answering the tiles show "—";
+  // with some answering they keep the number and flag it as partial.
+  const statDevices = statsQuery.data?.devices ?? [];
+  const failedNames = statDevices.filter(d => !d.online).map(d => d.device_name);
+  const countsUnavailable =
+    statsQuery.isError || (statDevices.length > 0 && failedNames.length === statDevices.length);
+  const countNote = countsUnavailable
+    ? `No count: ${failedNames.join(", ") || "the devices"} didn't answer.`
+    : failedNames.length > 0
+      ? `Partial: ${failedNames.join(", ")} didn't answer, so this only counts the other devices.`
+      : undefined;
+  const countValue = (n: number | string) => (countsUnavailable ? "—" : n);
+  const countSuffix = countNote ? (
+    <Tooltip title={countNote}>
+      <ExclamationCircleOutlined
+        aria-label={countNote}
+        style={{ fontSize: 14, marginLeft: 4, color: sc.tone("warning") }}
+      />
+    </Tooltip>
+  ) : undefined;
   const statsFetching = statQueries.some(q => q.isFetching);
 
   // ── Data loaders ──────────────────────────────────────────────────────────
@@ -460,7 +482,8 @@ export const DashboardPage: React.FC = () => {
                 <Card hoverable onClick={() => navigate("/access-points")}>
                   <Statistic
                     title="Access Points"
-                    value={stats.apCount}
+                    value={countValue(stats.apCount)}
+                    suffix={countSuffix}
                     prefix={<WifiOutlined style={{ color: sc.accent("blue") }} />}
                   />
                 </Card>
@@ -469,7 +492,8 @@ export const DashboardPage: React.FC = () => {
                 <Card hoverable onClick={() => navigate("/clients")}>
                   <Statistic
                     title="Clients"
-                    value={stats.clientCount}
+                    value={countValue(stats.clientCount)}
+                    suffix={countSuffix}
                     prefix={<UserOutlined style={{ color: sc.accent("magenta") }} />}
                   />
                 </Card>
@@ -478,7 +502,8 @@ export const DashboardPage: React.FC = () => {
                 <Card hoverable onClick={() => navigate("/probes")}>
                   <Statistic
                     title="Probe Requests"
-                    value={stats.probeCount}
+                    value={countValue(stats.probeCount)}
+                    suffix={countSuffix}
                     prefix={<RadarChartOutlined style={{ color: sc.accent("cyan") }} />}
                   />
                 </Card>
@@ -487,7 +512,8 @@ export const DashboardPage: React.FC = () => {
                 <Card hoverable onClick={() => navigate("/handshakes")}>
                   <Statistic
                     title="Handshakes"
-                    value={stats.handshakeCount}
+                    value={countValue(stats.handshakeCount)}
+                    suffix={countSuffix}
                     prefix={<SafetyOutlined style={{ color: sc.accent("purple") }} />}
                   />
                 </Card>
@@ -500,9 +526,10 @@ export const DashboardPage: React.FC = () => {
                 >
                   <Statistic
                     title="Detected Attacks"
-                    value={stats.rogueAlertActive}
-                    prefix={stats.rogueAlertActive > 0 ? <WarningOutlined /> : <CheckCircleOutlined />}
-                    styles={{ content: { color: sc.tone(stats.rogueAlertActive > 0 ? "critical" : "good") } }}
+                    value={countValue(stats.rogueAlertActive)}
+                    suffix={countSuffix}
+                    prefix={countsUnavailable ? <SafetyOutlined /> : stats.rogueAlertActive > 0 ? <WarningOutlined /> : <CheckCircleOutlined />}
+                    styles={{ content: { color: sc.tone(countsUnavailable ? "neutral" : stats.rogueAlertActive > 0 ? "critical" : "good") } }}
                   />
                 </Card>
               </Col>
@@ -510,7 +537,8 @@ export const DashboardPage: React.FC = () => {
                 <Card>
                   <Statistic
                     title="2.4 GHz / 5 GHz"
-                    value={`${band24Count} / ${band5Count}`}
+                    value={countValue(`${band24Count} / ${band5Count}`)}
+                    suffix={countSuffix}
                     prefix={<WifiOutlined />}
                     styles={{ content: { fontSize: 20 } }}
                   />

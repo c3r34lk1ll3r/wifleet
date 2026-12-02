@@ -31,6 +31,7 @@ import { RelativeTime } from "../../components/RelativeTime";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } from "../../components/DeviceScope";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
 const { Text } = Typography;
 
@@ -193,6 +194,12 @@ export const ClientsPage: React.FC = () => {
       : []),
   ];
 
+  // [U2] Say why the table is empty: offline device(s), a filter, or nothing yet.
+  const health = useScopeHealth();
+  const emptyText =
+    offlineEmptyText(health, "clients") ??
+    (clients.length > 0 ? "No clients match the filters." : "No clients seen yet. Clients appear as devices send probes or join access points.");
+
   return (
     <PageContainer>
       <PageHeader
@@ -256,6 +263,7 @@ export const ClientsPage: React.FC = () => {
             <Skeleton active paragraph={{ rows: 8 }} />
           ) : (
           <Table
+            locale={{ emptyText }}
             dataSource={filteredClients}
             columns={clientColumns}
             rowKey="client_mac"

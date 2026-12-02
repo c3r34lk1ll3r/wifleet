@@ -3,6 +3,7 @@
 // PageContainer — the page root. No padding of its own (the app shell's
 //   .app-content already pads 24px, 12px on phones; pages used to add another
 //   24px on top). Stacks its children with a consistent vertical gap.
+//   [U2] Also renders the offline-device banner first (DeviceHealthBanner).
 // PageHeader — the title card every page opens with: icon + title, subtitle,
 //   actions that always wrap on narrow screens, an optional back link, and
 //   optional extra content (stat rows, notices) inside the same card.
@@ -10,6 +11,7 @@
 import React from "react";
 import { Button, Card, Space, Typography } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
+import { DeviceHealthBanner } from "../DeviceHealth";
 
 const { Title, Text } = Typography;
 
@@ -17,8 +19,11 @@ export const PageContainer: React.FC<{
   children: React.ReactNode;
   /** Cap the content width (e.g. reading-oriented detail pages). */
   maxWidth?: number;
-}> = ({ children, maxWidth }) => (
+  /** [U2] Show the offline-device banner above the page (default true). */
+  health?: boolean;
+}> = ({ children, maxWidth, health = true }) => (
   <div className="page-container" style={maxWidth ? { maxWidth } : undefined}>
+    {health && <DeviceHealthBanner />}
     {children}
   </div>
 );

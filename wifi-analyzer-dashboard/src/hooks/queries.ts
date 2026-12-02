@@ -251,3 +251,42 @@ export const NO_APS: AccessPoint[] = [];
 export const NO_CLIENTS: Client[] = [];
 export const NO_PROBES: Probe[] = [];
 export const NO_HANDSHAKES: Handshake[] = [];
+
+// ── Device health ([U2]) ───────────────────────────────────────────────────
+
+export interface DeviceHealth {
+  id: number;
+  /** true / false once known; undefined while the first check is in flight. */
+  online: boolean | undefined;
+  /** When the device last answered (ms epoch), if it has this session. */
+  lastSeen: number | undefined;
+}
+
+/**
+ * Reachability for several devices, from the same ping and info queries the
+ * header pills poll (no extra requests). The server's ping is authoritative;
+ * before it answers, a failed info request means offline. "Last seen" is the
+ * last successful info fetch (the cache keeps it while later fetches fail).
+ */
+export const useDevicesHealth = (ids: number[]): DeviceHealth[] => {
+  const pings = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: qk.ping(id),
+      queryFn: () => pingDevice(id),
+      refetchInterval: POLL.deviceStatus,
+    })),
+  });
+  const infos = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: qk.deviceInfo(id),
+      queryFn: () => fetchDeviceInfoById(id),
+      refetchInterval: POLL.deviceStatus,
+    })),
+  });
+  return ids.map((id, i) => {
+    const ping = pings[i];
+    const info = infos[i];
+    const online = ping?.data ? ping.data.online : info?.isError ? false : info?.data ? true : undefined;
+    return { id, online, lastSeen: info?.data && info.dataUpdatedAt ? info.dataUpdatedAt : undefined };
+  });
+};

@@ -38,6 +38,7 @@ const { Text } = Typography;
 
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
 export const ProbesPage: React.FC = () => {
   const sc = useSemanticColors();
@@ -186,6 +187,12 @@ export const ProbesPage: React.FC = () => {
     ? Math.round(probes.reduce((sum, p) => sum + p.signal_strength, 0) / probes.length)
     : 0;
 
+  // [U2] Say why the table is empty: offline device(s), a filter, or nothing yet.
+  const health = useScopeHealth();
+  const emptyText =
+    offlineEmptyText(health, "probe requests") ??
+    (probes.length > 0 ? "No probe requests match the search." : "No probe requests captured yet.");
+
   return (
     <PageContainer>
         <PageHeader
@@ -254,6 +261,7 @@ export const ProbesPage: React.FC = () => {
             style={{ maxWidth: 400, marginBottom: 16 }}
           />
           <Table
+              locale={{ emptyText }}
               loading={probesQuery.isLoading}
               dataSource={filteredProbes}
               columns={probeColumns}
