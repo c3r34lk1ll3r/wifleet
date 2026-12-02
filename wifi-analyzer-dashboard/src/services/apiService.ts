@@ -1,6 +1,7 @@
 import { getToken } from './authApi';
 import { API_BASE, authHeaders, getJson, postJson, deleteJson, buildProxyUrl } from './fetchClient';
 import { DeviceInfo, ScanConfig, ChannelConfig, HoppingConfig, HoppingStatus } from '../types/device';
+import type { StatsResponse } from '../types/stats';
 
 const get = getJson;
 const post = postJson;
@@ -19,6 +20,10 @@ export const fetchClients = async (deviceId?: number) =>
 
 export const fetchHandshakes = async (deviceId?: number) =>
   get(buildProxyUrl('/proxy/handshakes', deviceId));
+
+// [F5] Counts only (dashboard). Scoped like the lists: one device, or all.
+export const fetchStats = async (deviceId?: number): Promise<StatsResponse> =>
+  get(buildProxyUrl('/proxy/stats', deviceId));
 
 export const downloadHandshake = async (handshakeId: string, deviceId?: number) => {
   const token = getToken();

@@ -170,6 +170,8 @@ async fn main() {
             get(web::get_capture_config).post(web::update_capture_config),
         )
         .route("/api/info", get(web::get_system_info))
+        // [F5] Counts without the lists (?keys=true adds de-duplication keys).
+        .route("/api/stats", get(web::get_stats))
         .route("/api/interface/mode", post(web::set_interface_mode))
         .route("/api/scan/start", post(web::start_scan))
         .route("/api/scan/stop", post(web::stop_scan))

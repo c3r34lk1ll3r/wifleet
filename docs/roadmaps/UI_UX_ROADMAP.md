@@ -173,7 +173,7 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   `@refinedev/antd` → fixed by **F1**.
   *Still deprecated but no runtime warning (kept for M1):* ~120 `<Descriptions.Item>` children
   (antd 6 wants `items`) and `List` (3 uses; deprecated, to be removed in antd 7).
-- [ ] **F5 — Shared query layer (L).** *Steps 1–2 of 3 done (2026-12-02), see below.* Wrap the app in `QueryClientProvider` and add hooks in
+- [x] **F5 — Shared query layer (L).** *Done (2026-12-02), in three steps, see below.* Wrap the app in `QueryClientProvider` and add hooks in
   `src/hooks/`: `useDevices()`, `useDeviceStatus(id)`, `useAccessPoints(scope)`,
   `useClients(scope)`, `useActiveAttacks()`, … All of them key on `device_id` (or `'all'`).
   - Header, Dashboard, Kbar and pages then share one cache and one poll per resource.
@@ -238,11 +238,48 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     Threats showed a new alert without reload. Kbar: 0 list requests while closed, 1 each when
     opened, event-added APs searchable. Sign-out → sign-in as another user: no devices or
     alerts from the first user, 0 sockets left open. `tsc` clean, build OK, `npm test` 26/26.
-  - **Next:** step 3, an agent `GET /api/stats` counts endpoint with proxy fan-out, so the
-    dashboard polls counts instead of whole lists. Still direct: Rogue AP (info, active
-    attacks), Settings device-control card, client detail deauth info, spectrum hopping, AP /
-    alert detail alert lookups. `rogue_alert_detected` isn't logged to the notification bell
-    (no category for it).
+  **Step 3, counts endpoint (2026-12-02):**
+  - **Agent:** `GET /api/stats` (`src/web/stats.rs`) returns AP / client / probe / handshake /
+    alert counts. The client count is the same set `GET /api/client` lists. With
+    `?keys=true` it adds the IDs the proxy merges on: `[bssid, channel]`, client MAC,
+    `[mac, ssid]`. Counting is a pure function with 3 unit tests; the agent suite passes 60/60.
+  - **Proxy:** `GET /api/proxy/stats`. Across devices, APs / clients / probes are counted as
+    the union of keys, the same as the merged lists. The key functions
+    (`apKey` / `clientKey` / `probeKey`) are now shared by the list merges and the stats merge,
+    so the two can't drift. Handshakes and alerts are summed, and each device's counts are
+    listed in `devices`.
+    - **Older agents:** an agent without `/api/stats` (404) is counted from its lists. The
+      result is cached 25 s so such an agent costs what it did before.
+  - **Bug fixed along the way (multi-device):** `/access-points`, `/clients`, `/probes`,
+    `/handshakes` and `/rogue/alerts` ignored `?device_id` and always merged every device.
+    - The list pages' device picker had no effect.
+    - Threats asked each device for its alerts and got all of them each time, so totals were
+      multiplied by the device count.
+    - Alert detail could label an alert with the wrong device.
+    - All of these routes, and `/stats`, now use `readScope` → `scopeDevices`. An unknown or
+      disabled `device_id` gets 404.
+  - **Dashboard:** counts come from `useStats` (every 10 s, plus live events: AP, handshake and
+    alert events also invalidate `stats`). The client and probe lists are no longer downloaded
+    at all. The AP / handshake / alert lists stay at 30 s: the charts, top-5 and activity feed
+    need them.
+  - **Verified** with two mock agents seeing the same 15 APs and overlapping probes, A with
+    `/api/stats` and B without:
+    - Merged stats: 15 / 3 / 3, equal to the merged list lengths (a sum would give 30 / 5 / 5).
+    - `?device_id=2` scopes both stats and lists (clients `_detected_by` = {2}); an unknown id
+      returns 404. With B offline: A's counts plus a warning.
+    - The real agent binary serves `/api/stats` (and `?keys=true`).
+    - Dashboard over 35 s: device A served 4 `/api/stats` calls and 0 client or probe list
+      downloads. With the cache, old agent B gets the fallback about every 25 s.
+    - The cards showed 16 APs (15 shared plus 1 from a live event).
+    - `npm test` 35/35, `tsc` clean, build OK.
+  - **Later (not F5):**
+    - Still loading on their own: Rogue AP (info, active attacks), the Settings
+      device-control card, client detail's deauth info, spectrum hopping, and the alert lookups
+      on AP / alert detail.
+    - `rogue_alert_detected` isn't logged to the notification bell.
+    - The list merge doesn't de-duplicate the same alert seen by two devices (it keys on
+      bssid + type + timestamp).
+    - SIEM forwarding only runs when someone loads `/rogue/alerts`.
 - [x] **F6 — `PageContainer` / `PageHeader` components (S).**
   **Done (2026-12-02):** `src/components/layout/PageContainer.tsx`.
   - `PageContainer`: page root, a column with a 24px gap (12px on phones) and no padding of
@@ -468,3 +505,6 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 - **2026-12-02 — F5 step 2.** Capture lists are shared queries; WebSocket events invalidate
   them (coalesced 2 s); dashboard / Kbar stop re-downloading lists; Threats live updates
   fixed; query cache cleared on sign-in/out.
+- **2026-12-02 — F5 step 3 (F5 done).** Agent `GET /api/stats` + proxy `/stats` (cross-device
+  de-duplication, fallback for older agents); dashboard stops downloading client / probe
+  lists; list routes now honour `?device_id` (device picker and Threats totals fixed).

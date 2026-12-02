@@ -23,6 +23,7 @@ import {
   fetchDeviceInfoById,
   fetchHandshakes,
   fetchProbes,
+  fetchStats,
   getHoppingStatus,
 } from "../services/apiService";
 import { getActiveAttacks } from "../services/attackApi";
@@ -50,12 +51,14 @@ export const qk = {
   /** Rogue-detection alerts; `active` = undismissed only. */
   alerts: (scope: Scope, active: boolean) => ["alerts", scope, active ? "active" : "all"] as const,
   alertsOf: (scope: Scope) => ["alerts", scope] as const,
+  /** Counts only (GET /proxy/stats). */
+  stats: (scope: Scope) => ["stats", scope] as const,
 };
 
 /** Every app query root (keys above). Removed on sign-in / sign-out, so one
  *  user never sees another's cached devices or captures in the same tab.
  *  Refine's own auth queries are left to Refine. */
-export const APP_QUERY_ROOTS = new Set<unknown>(["devices", "device", "attacks", "aps", "clients", "probes", "handshakes", "alerts"]);
+export const APP_QUERY_ROOTS = new Set<unknown>(["devices", "device", "attacks", "aps", "clients", "probes", "handshakes", "alerts", "stats"]);
 
 /** A device id, or 'all' (fan-out over every enabled device). */
 export type Scope = number | "all";
@@ -72,6 +75,8 @@ export const POLL = {
   /** Capture lists on overview pages (dashboard). List pages don't poll:
    *  WebSocket events invalidate them (see WebSocketContext). */
   lists: 30_000,
+  /** Counts (GET /proxy/stats): small, so they can refresh often. */
+  stats: 10_000,
 };
 
 /** All devices of the signed-in user (enabled and disabled). */
@@ -217,6 +222,16 @@ export const useAlertsPerDevice = (deviceIds: number[], activeOnly: boolean) =>
       queryKey: qk.alerts(id, activeOnly),
       queryFn: () => getAlerts(activeOnly, id),
     })),
+  });
+
+/** Counts of APs / clients / probes / handshakes / alerts for one scope,
+ *  without downloading the lists. Live events invalidate it too. */
+export const useStats = (deviceId?: number, opts: ListOpts = {}) =>
+  useQuery({
+    queryKey: qk.stats(scopeOf(deviceId)),
+    queryFn: () => fetchStats(deviceId),
+    refetchInterval: opts.poll ?? POLL.stats,
+    enabled: opts.enabled ?? true,
   });
 
 /** Toasts a query's error once per failure (not on every render), keeping the

@@ -22,7 +22,20 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { getEnabledDevices, getDevice, Device } from './database.js';
 import { readCertFiles } from './certs.js';
-import { DeviceResult, extractDeviceId, stripDeviceId, buildWarnings, classifyLookup } from './proxyHelpers.js';
+import {
+  DeviceResult,
+  extractDeviceId,
+  stripDeviceId,
+  buildWarnings,
+  classifyLookup,
+  scopeDevices,
+  apKey,
+  clientKey,
+  probeKey,
+  mergeStats,
+  statsFromLists,
+  type AgentStats,
+} from './proxyHelpers.js';
 
 const router = Router();
 
@@ -132,6 +145,17 @@ async function fanOut<T>(
   );
 }
 
+// [F5] Devices a fan-out read covers: the one named by ?device_id, or every
+// enabled device. Sends 404 and returns null for an unknown / disabled id.
+function readScope(req: AuthenticatedRequest, res: Response): Device[] | null {
+  const scope = scopeDevices(extractDeviceId(req), getEnabledDevices(req.user!.id));
+  if (scope === 'not_found') {
+    res.status(404).json({ error: 'Device not found or disabled' });
+    return null;
+  }
+  return scope;
+}
+
 // Helper: forward action to one specific device
 async function forwardAction(
   device: Device,
@@ -183,7 +207,7 @@ function mergeAccessPoints(results: DeviceResult<any>[]): any[] {
       : result.data.access_points ?? result.data.aps ?? [];
 
     for (const ap of aps) {
-      const key = `${ap.bssid}::${ap.channel ?? ''}`;
+      const key = apKey(ap.bssid, ap.channel);
       const existing = map.get(key);
       if (!existing) {
         map.set(key, {
@@ -246,7 +270,7 @@ function mergeClients(results: DeviceResult<any>[]): any[] {
       : result.data.clients ?? [];
 
     for (const client of clients) {
-      const key = (client.client_mac ?? client.mac_address ?? client.mac ?? '').toLowerCase();
+      const key = clientKey(client.client_mac ?? client.mac_address ?? client.mac ?? '');
       if (!key) continue;
       const existing = map.get(key);
       if (!existing) {
@@ -297,9 +321,7 @@ function mergeProbes(results: DeviceResult<any>[]): any[] {
       : result.data.probes ?? [];
 
     for (const probe of probes) {
-      const mac = (probe.client_mac ?? probe.mac ?? '').toLowerCase();
-      const ssid = probe.ssid ?? '';
-      const key = `${mac}::${ssid}`;
+      const key = probeKey(probe.client_mac ?? probe.mac ?? '', probe.ssid);
       const existing = map.get(key);
       if (!existing) {
         map.set(key, { ...probe });
@@ -510,7 +532,8 @@ router.get('/info', async (req: AuthenticatedRequest, res: Response) => {
 });
 
 router.get('/access-points', async (req: AuthenticatedRequest, res: Response) => {
-  const devices = getEnabledDevices(req.user!.id);
+  const devices = readScope(req, res);
+  if (!devices) return;
   if (devices.length === 0) {
     res.json({ access_points: [], _warnings: ['No devices configured'] });
     return;
@@ -656,7 +679,8 @@ router.get('/channels/analysis', async (req: AuthenticatedRequest, res: Response
 });
 
 router.get('/clients', async (req: AuthenticatedRequest, res: Response) => {
-  const devices = getEnabledDevices(req.user!.id);
+  const devices = readScope(req, res);
+  if (!devices) return;
   if (devices.length === 0) {
     res.json({ clients: [], _warnings: ['No devices configured'] });
     return;
@@ -752,7 +776,8 @@ router.get('/clients/:mac', async (req: AuthenticatedRequest, res: Response) => 
 });
 
 router.get('/probes', async (req: AuthenticatedRequest, res: Response) => {
-  const devices = getEnabledDevices(req.user!.id);
+  const devices = readScope(req, res);
+  if (!devices) return;
   if (devices.length === 0) {
     res.json({ probes: [], _warnings: ['No devices configured'] });
     return;
@@ -795,7 +820,8 @@ router.get('/probe_res', async (req: AuthenticatedRequest, res: Response) => {
 });
 
 router.get('/handshakes', async (req: AuthenticatedRequest, res: Response) => {
-  const devices = getEnabledDevices(req.user!.id);
+  const devices = readScope(req, res);
+  if (!devices) return;
   if (devices.length === 0) {
     res.json({ handshakes: [], _warnings: ['No devices configured'] });
     return;
@@ -806,6 +832,52 @@ router.get('/handshakes', async (req: AuthenticatedRequest, res: Response) => {
 });
 
 // Capture config (per-data-type gates: access_points / clients / handshakes)
+// [F5] Counts for the dashboard, without the lists. Each agent answers
+// GET /api/stats; across several devices the proxy also asks for the
+// de-duplication keys so a client seen by two sensors counts once (as in the
+// merged lists). Scoped by ?device_id like the list routes.
+router.get('/stats', async (req: AuthenticatedRequest, res: Response) => {
+  const devices = readScope(req, res);
+  if (!devices) return;
+  if (devices.length === 0) {
+    res.json({ ...mergeStats([]), _warnings: ['No devices configured'] });
+    return;
+  }
+  const keys = devices.length > 1 ? '?keys=true' : '';
+  const results = await fanOut<AgentStats>(devices, `/stats${keys}`);
+  // An agent older than /api/stats answers 404: count its lists instead.
+  const filled = await Promise.all(
+    results.map((r) => (!r.ok && r.status === 404 ? statsViaLists(r.device) : Promise.resolve(r))),
+  );
+  res.json({ ...mergeStats(filled), _warnings: buildWarnings(filled) });
+});
+
+// The fallback downloads five lists, so cache its result briefly: an old agent
+// then costs what it did when the dashboard polled lists every 30 s, not that
+// times three at the stats poll rate. Keyed by device id + URL (an edited
+// device starts fresh).
+const STATS_FALLBACK_TTL_MS = 25_000;
+const statsFallbackCache = new Map<string, { at: number; result: DeviceResult<AgentStats> }>();
+
+async function statsViaLists(device: Device): Promise<DeviceResult<AgentStats>> {
+  const cacheKey = `${device.id}|${device.api_url}`;
+  const hit = statsFallbackCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < STATS_FALLBACK_TTL_MS) return { ...hit.result, device };
+  const result = await statsViaListsUncached(device);
+  if (result.ok) statsFallbackCache.set(cacheKey, { at: Date.now(), result });
+  else statsFallbackCache.delete(cacheKey);
+  return result;
+}
+
+async function statsViaListsUncached(device: Device): Promise<DeviceResult<AgentStats>> {
+  const paths = ['/ap', '/client', '/probes', '/handshakes', '/rogue/alerts'];
+  const parts = await Promise.all(paths.map((p) => fanOut<any>([device], p).then((r) => r[0]!)));
+  const failed = parts.find((p) => !p.ok);
+  if (failed) return { device, ok: false, status: failed.status, error: failed.error };
+  const [aps, clients, probes, handshakes, alerts] = parts.map((p) => p.data);
+  return { device, ok: true, status: 200, data: statsFromLists({ aps, clients, probes, handshakes, alerts }) };
+}
+
 router.get('/capture/config', async (req: AuthenticatedRequest, res: Response) => {
   const device = resolveDevice(req, res);
   if (!device) return;
@@ -822,7 +894,8 @@ router.post('/capture/config', async (req: AuthenticatedRequest, res: Response) 
 });
 
 router.get('/rogue/alerts', async (req: AuthenticatedRequest, res: Response) => {
-  const devices = getEnabledDevices(req.user!.id);
+  const devices = readScope(req, res);
+  if (!devices) return;
   if (devices.length === 0) {
     res.json({ alerts: [], total: 0, active: 0, _warnings: ['No devices configured'] });
     return;

@@ -15,6 +15,7 @@ pub mod mana;
 pub mod network;
 pub mod rogue;
 pub mod scan;
+pub mod stats;
 pub mod tcpdump;
 pub mod websocket;
 
@@ -85,6 +86,7 @@ pub use scan::start_hopping;
 pub use scan::start_scan;
 pub use scan::stop_hopping;
 pub use scan::stop_scan;
+pub use stats::get_stats;
 pub use tcpdump::{download_tcpdump, get_tcpdump_status, start_tcpdump, stop_tcpdump};
 pub use websocket::websocket_handler;
 

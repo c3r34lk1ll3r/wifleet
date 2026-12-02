@@ -55,6 +55,7 @@ This is a **WiFi security monitoring and attack agent** written in Rust. It expo
 - **`rogue.rs`** — Rogue-AP / evil-twin and attack detection: whitelist, alert store, and per-attack trackers (deauth, beacon/probe/auth/disassoc floods, WPS, rapid-BSSID), plus the configurable `DetectionConfig`.
 - **`db.rs`** — SQLite persistence (agent-side config/state) via `rusqlite`.
 - **`oui.rs`** — bundled OUI (MAC vendor) lookup database.
+- **`web/stats.rs`** — `GET /api/stats`: counts of APs / clients / probes / handshakes / alerts without the lists (the dashboard polls it). `?keys=true` adds the identifiers the dashboard proxy de-duplicates on across devices. Counting is a pure function with unit tests (`cargo test --lib stats`).
 - **`notifications.rs`** — Tokio broadcast channel for WebSocket push notifications. Event types include `NewAccessPoint`, `NewHandshake`, `RogueApClientConnected`. The WebSocket endpoint is `/api/ws/notifications`.
 
 ### Key design patterns

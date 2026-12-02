@@ -10,6 +10,8 @@ import { qk } from "../hooks/queries";
 
 export const COALESCE_MS = 2_000;
 
+const stats = (deviceId: number): QueryKey[] => [qk.stats(deviceId), qk.stats("all")];
+
 /** Query keys a notification from `deviceId` makes stale (its own scope and the
  *  fan-out scope 'all'). Events with no list behind them return []. */
 export const keysForEvent = (type: string, deviceId: number): QueryKey[] => {
@@ -17,11 +19,11 @@ export const keysForEvent = (type: string, deviceId: number): QueryKey[] => {
     case "new_access_point":
       // The clients list carries each client's associated APs, and new APs
       // usually arrive with new clients: the client page always refreshed here.
-      return [qk.aps(deviceId), qk.aps("all"), qk.clients(deviceId), qk.clients("all")];
+      return [qk.aps(deviceId), qk.aps("all"), qk.clients(deviceId), qk.clients("all"), ...stats(deviceId)];
     case "new_handshake":
-      return [qk.handshakes(deviceId), qk.handshakes("all")];
+      return [qk.handshakes(deviceId), qk.handshakes("all"), ...stats(deviceId)];
     case "rogue_alert_detected":
-      return [qk.alertsOf(deviceId), qk.alertsOf("all")];
+      return [qk.alertsOf(deviceId), qk.alertsOf("all"), ...stats(deviceId)];
     default:
       return [];
   }

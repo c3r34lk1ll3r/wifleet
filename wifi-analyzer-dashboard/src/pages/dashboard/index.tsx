@@ -66,20 +66,17 @@ import { PageContainer, PageHeader } from "../../components/layout/PageContainer
 import { useQueryClient } from "@tanstack/react-query";
 import {
   NO_APS,
-  NO_CLIENTS,
   NO_DEVICES,
   NO_HANDSHAKES,
-  NO_PROBES,
   POLL,
   qk,
   useAccessPoints,
   useAlerts,
-  useClients,
   useDeviceInfos,
   useDevices,
   useHandshakes,
   useHoppingStatus,
-  useProbes,
+  useStats,
 } from "../../hooks/queries";
 
 const NO_ALERTS: RogueAlert[] = [];
@@ -155,30 +152,33 @@ export const DashboardPage: React.FC = () => {
 
 
   // ── Stats ─────────────────────────────────────────────────────────────────
-  // [F5] Fan-out ('all') list queries shared with the list pages and the
-  // command palette. AP / handshake / alert lists also refresh on live events;
-  // clients and probes have no event, so everything polls every 30 s (was a
-  // 10 s re-download of all five lists). Paused while the tab is hidden.
-  // TODO(F5 step 3): counts from GET /api/stats instead of whole lists.
-  const listOpts = { poll: POLL.lists, enabled: !devicesLoading && allDevices.some(d => d.enabled) };
+  // [F5] Counts come from GET /proxy/stats (no lists, every 10 s, plus live
+  // events). Across devices APs / clients / probes are de-duplicated like the
+  // merged lists. The AP, handshake and alert lists are still needed for the
+  // charts, top-5 and activity feed: shared fan-out queries, polled every 30 s
+  // and refreshed by live events. Everything pauses while the tab is hidden.
+  const hasEnabledDevice = allDevices.some(d => d.enabled);
+  const listOpts = { poll: POLL.lists, enabled: !devicesLoading && hasEnabledDevice };
+  const statsQuery = useStats(undefined, { enabled: listOpts.enabled });
   const apsQuery = useAccessPoints(undefined, listOpts);
-  const clientsQuery = useClients(undefined, listOpts);
   const handshakesQuery = useHandshakes(undefined, listOpts);
-  const probesQuery = useProbes(undefined, listOpts);
   const alertsQuery = useAlerts(undefined, true, listOpts);
-  const statQueries = [apsQuery, clientsQuery, handshakesQuery, probesQuery, alertsQuery];
+  const statQueries = [statsQuery, apsQuery, handshakesQuery, alertsQuery];
 
   const accessPoints = apsQuery.data ?? NO_APS;
   const handshakes = handshakesQuery.data ?? NO_HANDSHAKES;
   const rogueAlerts = alertsQuery.data?.alerts ?? NO_ALERTS;
+  const counts = statsQuery.data;
   const stats = {
-    apCount: accessPoints.length,
-    clientCount: (clientsQuery.data ?? NO_CLIENTS).length,
+    apCount: counts?.access_points ?? accessPoints.length,
+    clientCount: counts?.clients ?? 0,
+    // Handshakes and active alerts from their merged lists, which the page
+    // loads anyway (stats sums them across devices; the lists de-duplicate).
     handshakeCount: handshakes.length,
-    probeCount: (probesQuery.data ?? NO_PROBES).length,
+    probeCount: counts?.probes ?? 0,
     rogueAlertActive: alertsQuery.data?.active ?? 0,
   };
-  const statsLoading = statQueries.some(q => q.isLoading);
+  const statsLoading = statsQuery.isLoading;
   const statsFetching = statQueries.some(q => q.isFetching);
 
   // ── Data loaders ──────────────────────────────────────────────────────────
