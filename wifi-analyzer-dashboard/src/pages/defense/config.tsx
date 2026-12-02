@@ -40,8 +40,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { AuthUser } from "../../services/authProvider";
-import { fetchAccessPoints } from "../../services/apiService";
-import { AccessPoint, AccessPointsResponse } from "../../types/accessPoint";
+import { AccessPoint } from "../../types/accessPoint";
 import {
   getWhitelist,
   addWhitelistEntry,
@@ -56,7 +55,7 @@ import {
 
 import { useSemanticColors, type Accent } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
-import { NO_DEVICES, useDevices } from "../../hooks/queries";
+import { NO_APS, NO_DEVICES, useAccessPoints, useDevices } from "../../hooks/queries";
 const { Text } = Typography;
 
 const DEFAULT_CONFIG: RogueDetectionConfig = {
@@ -415,8 +414,10 @@ export const DefenseConfigPage: React.FC = () => {
   const [addingEntry, setAddingEntry] = useState(false);
 
   // Detected APs (for quick-add)
-  const [detectedAPs, setDetectedAPs] = useState<AccessPoint[]>([]);
-  const [apsLoading, setApsLoading] = useState(false);
+  // [F5] Shared fan-out AP list; live events keep it fresh.
+  const apsQuery = useAccessPoints();
+  const detectedAPs = apsQuery.data ?? NO_APS;
+  const apsLoading = apsQuery.isFetching;
   const [apSearch, setApSearch] = useState("");
   const [quickAddNotes, setQuickAddNotes] = useState<Record<string, string>>({});
 
@@ -484,21 +485,8 @@ export const DefenseConfigPage: React.FC = () => {
     }
   }, [user?.id, configDeviceId, allDevices]);
 
-  const loadDetectedAPs = useCallback(async () => {
-    if (!user) return;
-    setApsLoading(true);
-    try {
-      const res: AccessPointsResponse = await fetchAccessPoints();
-      setDetectedAPs(res.access_points || []);
-    } catch {
-      // not critical — APs may not be available if no device is connected
-    } finally {
-      setApsLoading(false);
-    }
-  }, [user?.id]);
-
   useEffect(() => { loadDevices(); }, [loadDevices]);
-  useEffect(() => { loadWhitelist(); loadConfig(); loadDetectedAPs(); }, [loadWhitelist, loadConfig, loadDetectedAPs]);
+  useEffect(() => { loadWhitelist(); loadConfig(); }, [loadWhitelist, loadConfig]);
 
   // Whitelist actions
 
@@ -920,7 +908,7 @@ export const DefenseConfigPage: React.FC = () => {
                             icon={<ReloadOutlined />}
                             size="small"
                             aria-label="Reload detected access points"
-                            onClick={loadDetectedAPs}
+                            onClick={() => void apsQuery.refetch()}
                             loading={apsLoading}
                           />
                         </Tooltip>

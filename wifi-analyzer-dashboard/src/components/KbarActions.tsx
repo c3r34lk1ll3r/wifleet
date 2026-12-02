@@ -1,12 +1,7 @@
-import React, { useEffect, useState } from "react";
-import { useRegisterActions } from "@refinedev/kbar";
+import React from "react";
+import { useKBar, useRegisterActions, VisualState } from "@refinedev/kbar";
 import { useNavigate } from "react-router-dom";
-import { useGetIdentity } from "@refinedev/core";
-import { AuthUser } from "../services/authProvider";
-import { fetchAccessPoints, fetchClients } from "../services/apiService";
-import { AccessPoint } from "../types/accessPoint";
-
-const AP_REFRESH_MS = 30_000;
+import { NO_APS, NO_CLIENTS, useAccessPoints, useClients } from "../hooks/queries";
 
 interface ClientRow {
   mac_address?: string;
@@ -17,36 +12,13 @@ interface ClientRow {
 
 export const KbarActions: React.FC = () => {
   const navigate = useNavigate();
-  const { data: user } = useGetIdentity<AuthUser>();
-  const [aps, setAps] = useState<AccessPoint[]>([]);
-  const [clients, setClients] = useState<ClientRow[]>([]);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const apRes = await fetchAccessPoints();
-        if (!cancelled && apRes?.access_points) setAps(apRes.access_points);
-      } catch {
-        // ignore — kbar entries just won't populate
-      }
-      try {
-        const clientRes = await fetchClients();
-        if (!cancelled && clientRes?.clients) setClients(clientRes.clients);
-      } catch {
-        // ignore
-      }
-    };
-
-    load();
-    const id = setInterval(load, AP_REFRESH_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
-  }, [user?.id]);
+  // [F5] Read the shared fan-out lists only while the palette is open (it used
+  // to re-download both lists every 30 s on every page). Opening it shows the
+  // cached lists at once and refreshes them if stale; live events refresh them
+  // while it stays open.
+  const { open } = useKBar((state) => ({ open: state.visualState !== VisualState.hidden }));
+  const aps = useAccessPoints(undefined, { enabled: open }).data ?? NO_APS;
+  const clients: ClientRow[] = useClients(undefined, { enabled: open }).data ?? NO_CLIENTS;
 
   // Refine's <RefineKbar /> auto-registers a "List" action for every resource
   // with a `list` route (see App.tsx resources), so we only add dynamic

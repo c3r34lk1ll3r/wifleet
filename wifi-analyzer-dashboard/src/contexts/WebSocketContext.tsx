@@ -1,9 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { useGetIdentity } from '@refinedev/core';
-import { useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { AuthUser } from '../services/authProvider';
 import { fetchWsTicket, DevicePublic } from '../services/deviceApi';
 import { useDevices } from '../hooks/queries';
+import { createCoalescer, keysForEvent } from '../services/invalidation';
 import {
   LoggedNotification,
   appendNotification,
@@ -14,14 +15,17 @@ import {
   markAllRead,
 } from '../utils/notificationLog';
 
-// [P3.7] Every notification dispatched via the global `ws-notification`
-// CustomEvent carries `_device_id` and `_device_name` keys identifying the
-// originating sensor. Page-level listeners that scope to a single device
-// (e.g. the access-points / clients / handshakes list pages, which use
-// useSelectedDevice() from components/DeviceSelector) should filter on
-// `_device_id` before refreshing — avoids spurious refetches when a *different*
-// sensor fires an event while the user is browsing this one.
-interface WebSocketNotification {
+// [F5] Agent events reach pages in two ways:
+// - List data (APs, clients, handshakes, alerts) lives in the shared query
+//   cache: an event invalidates the keys of its device and of the 'all' scope
+//   (services/invalidation.ts, coalesced to one refetch per key per 2 s). Only
+//   queries some mounted component reads refetch; the rest are just marked
+//   stale. Pages don't listen for list events themselves.
+// - Anything else (e.g. Rogue AP's hostapd status on rogue_ap_client_connected)
+//   subscribes with useWsEvent(type, handler); the handler gets the device id.
+// (This replaces the old window 'ws-notification' CustomEvent, which was only
+// dispatched for the current route and missed rogue_alert_detected entirely.)
+export interface WebSocketNotification {
   type: string;
   timestamp: string;
   _device_id?: number;
@@ -35,7 +39,11 @@ interface WebSocketContextType {
   unreadCount: number;
   markAllNotificationsRead: () => void;
   clearAllNotifications: () => void;
+  /** Subscribe to every agent event; returns the unsubscribe function. */
+  subscribe: (listener: WsListener) => () => void;
 }
+
+type WsListener = (notif: WebSocketNotification, deviceId: number) => void;
 
 const WebSocketContext = createContext<WebSocketContextType>({
   connected: false,
@@ -43,9 +51,28 @@ const WebSocketContext = createContext<WebSocketContextType>({
   unreadCount: 0,
   markAllNotificationsRead: () => {},
   clearAllNotifications: () => {},
+  subscribe: () => () => {},
 });
 
 export const useWebSocket = () => useContext(WebSocketContext);
+
+/** Run `handler` for agent events of `type` (from any device: filter on the
+ *  device id argument when the page is scoped to one). The latest handler is
+ *  always used, so it may close over fresh state without re-subscribing. */
+export const useWsEvent = (type: string, handler: (notif: WebSocketNotification, deviceId: number) => void) => {
+  const { subscribe } = useWebSocket();
+  const handlerRef = useRef(handler);
+  useEffect(() => {
+    handlerRef.current = handler;
+  });
+  useEffect(
+    () =>
+      subscribe((notif, deviceId) => {
+        if (notif.type === type) handlerRef.current(notif, deviceId);
+      }),
+    [subscribe, type],
+  );
+};
 
 // ── Per-device connection state ───────────────────────────────────────────────
 
@@ -87,16 +114,32 @@ const buildTitleAndSummary = (
 
 export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { data: user } = useGetIdentity<AuthUser>();
-  const location = useLocation();
+  const queryClient = useQueryClient();
   const [connectedCount, setConnectedCount] = useState(0);
   const [notifications, setNotifications] = useState<LoggedNotification[]>([]);
   const connectionsRef = useRef<Map<number, DeviceConnection>>(new Map());
-  const locationRef = useRef(location.pathname);
   const devicesRef = useRef<Map<number, DevicePublic>>(new Map());
+  const listenersRef = useRef<Set<WsListener>>(new Set());
 
+  const subscribe = useCallback((listener: WsListener) => {
+    listenersRef.current.add(listener);
+    return () => {
+      listenersRef.current.delete(listener);
+    };
+  }, []);
+
+  // One coalescer for the provider's lifetime (per signed-in session).
+  const coalescerRef = useRef<ReturnType<typeof createCoalescer> | null>(null);
   useEffect(() => {
-    locationRef.current = location.pathname;
-  }, [location.pathname]);
+    const c = createCoalescer((queryKey) => {
+      void queryClient.invalidateQueries({ queryKey });
+    });
+    coalescerRef.current = c;
+    return () => {
+      c.dispose();
+      coalescerRef.current = null;
+    };
+  }, [queryClient]);
 
   useEffect(() => {
     setNotifications(loadNotifications(user?.id));
@@ -141,14 +184,13 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const handleNotification = useCallback((notif: WebSocketNotification, deviceId: number) => {
     if (notif.type === 'connected') return;
     logNotificationRef.current(notif, deviceId);
-    const currentPath = locationRef.current;
-    const shouldRefresh =
-      (notif.type === 'new_access_point' && currentPath === '/access-points') ||
-      (notif.type === 'new_handshake' && currentPath === '/handshakes') ||
-      (notif.type === 'rogue_ap_client_connected' && currentPath === '/rogue-ap') ||
-      (notif.type === 'new_access_point' && currentPath === '/clients');
-    if (shouldRefresh) {
-      window.dispatchEvent(new CustomEvent('ws-notification', { detail: { ...notif, _device_id: deviceId } }));
+    for (const key of keysForEvent(notif.type, deviceId)) coalescerRef.current?.trigger(key);
+    for (const listener of listenersRef.current) {
+      try {
+        listener(notif, deviceId);
+      } catch {
+        // A page's handler must not break delivery to the others.
+      }
     }
   }, []);
 
@@ -299,6 +341,7 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         unreadCount,
         markAllNotificationsRead,
         clearAllNotifications,
+        subscribe,
       }}
     >
       {children}

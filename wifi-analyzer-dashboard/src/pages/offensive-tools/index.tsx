@@ -39,7 +39,6 @@ import {
   DeleteOutlined,
 } from "@ant-design/icons";
 import { AuthUser } from "../../services/authProvider";
-import { fetchAccessPoints } from "../../services/apiService";
 import {
   startDeauthAttack,
   startBeaconFloodAttack,
@@ -49,7 +48,6 @@ import {
   stopAttackById,
 } from "../../services/attackApi";
 import { AttackInfo, AttackType, ActiveAttack } from "../../types/attack";
-import { AccessPoint } from "../../types/accessPoint";
 import {
   AttackHistoryEntry,
   appendAttackHistory,
@@ -62,7 +60,7 @@ import {
 import { RelativeTime } from "../../components/RelativeTime";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
-import { NO_DEVICES, POLL, useActiveAttacks, useDeviceInfo, useDevices } from "../../hooks/queries";
+import { NO_APS, NO_DEVICES, POLL, useAccessPoints, useActiveAttacks, useDeviceInfo, useDevices } from "../../hooks/queries";
 
 const { Text, Paragraph } = Typography;
 const { Option } = Select;
@@ -97,7 +95,8 @@ export const OffensiveToolsPage: React.FC = () => {
   const [manualRefresh, setManualRefresh] = useState(false);
   const deviceLoading = deviceInfoQuery.isLoading || manualRefresh;
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [accessPoints, setAccessPoints] = useState<AccessPoint[]>([]);
+  // [F5] Shared fan-out AP list (BSSID pickers); live events keep it fresh.
+  const accessPoints = useAccessPoints().data ?? NO_APS;
   const [attackHistory, setAttackHistory] = useState<AttackHistoryEntry[]>([]);
   const [activeTab, setActiveTab] = useState<string>(() => {
     const t = searchParams.get("attack");
@@ -148,23 +147,7 @@ export const OffensiveToolsPage: React.FC = () => {
     }
   }, [selectedDeviceId, deviceInfoQuery]);
 
-  const loadAccessPoints = useCallback(async () => {
-    if (!user) return;
-    try {
-      const data = await fetchAccessPoints();
-      if (data?.access_points) {
-        setAccessPoints(data.access_points);
-      }
-    } catch {
-      // AP list not critical
-    }
-  }, [user?.id]);
-
   const loadActiveAttacks = useCallback(() => { void activeAttacksQuery.refetch(); }, [activeAttacksQuery]);
-
-  useEffect(() => {
-    loadAccessPoints();
-  }, [loadAccessPoints]);
 
   // Pre-fill forms when arriving with ?bssid=&ssid=&channel=&attack=
   // Consumes the params once (replaces URL) so a refresh doesn't re-fill over user edits.

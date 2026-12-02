@@ -61,7 +61,7 @@ Tests cover the backend proxy helpers (`server/*.test.ts`); the frontend has no 
 
 - The **dashboard backend** handles authentication (bcrypt + UUID session tokens) and user settings/profile storage, and hosts the **multi-device proxy** (`server/proxy.ts`, mounted at `/api/proxy`): it resolves a `device_id` from the query or body and forwards WiFi commands to the correct agent, fanning read requests out across all enabled devices.
 
-- **WebSocket notifications** flow from agent (`/api/ws/notifications`) directly to the React frontend (`src/contexts/WebSocketContext.tsx`), which dispatches `CustomEvent('ws-notification')` on `window`.
+- **WebSocket notifications** flow from agent (`/api/ws/notifications`) directly to the React frontend (`src/contexts/WebSocketContext.tsx`), which invalidates the matching shared queries (APs, clients, handshakes, alerts; coalesced) so open pages refetch; other consumers subscribe with `useWsEvent(type, handler)`.
 
 ## Key Constraints
 

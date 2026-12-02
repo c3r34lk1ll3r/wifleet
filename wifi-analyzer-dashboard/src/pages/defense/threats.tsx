@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useGetIdentity } from "@refinedev/core";
 import { useNavigate } from "react-router-dom";
 import {
@@ -35,7 +36,6 @@ import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { AuthUser } from "../../services/authProvider";
 import {
-  getAlerts,
   dismissAlert,
   deleteAlert,
   clearAllAlerts,
@@ -49,7 +49,7 @@ dayjs.extend(relativeTime);
 import { severityTone, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
 import { SeverityIcon } from "../../components/SeverityIcon";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
-import { NO_DEVICES, useDevices } from "../../hooks/queries";
+import { NO_DEVICES, useAlertsPerDevice, useDevices } from "../../hooks/queries";
 const { Text } = Typography;
 
 
@@ -247,11 +247,8 @@ export const DefenseThreatsPage: React.FC = () => {
   // [F5] Shared device list.
   const { data: allDevices = NO_DEVICES, refetch: refetchDevices } = useDevices();
 
-  const [alerts, setAlerts] = useState<ConsolidatedAlert[]>([]);
-  const [alertsLoading, setAlertsLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [showAllAlerts, setShowAllAlerts] = useState(false);
-  const [alertTotal, setAlertTotal] = useState(0);
-  const [alertActive, setAlertActive] = useState(0);
   const [severityFilter, setSeverityFilter] = useState<Set<string>>(new Set());
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
   const [timeRangeHours, setTimeRangeHours] = useState<number | null>(null);
@@ -266,75 +263,76 @@ export const DefenseThreatsPage: React.FC = () => {
     await refetchDevices();
   }, [refetchDevices]);
 
-  const loadAlerts = useCallback(async () => {
-    if (!user || allDevices.length === 0) return;
-    setAlertsLoading(true);
-    try {
-      const enabledDevices = allDevices.filter(d => d.enabled);
-      const results = await Promise.allSettled(
-        enabledDevices.map(async (device) => {
-          const res = await getAlerts(!showAllAlerts, device.id);
-          return { device, alerts: res.alerts || [], total: res.total ?? 0, active: res.active ?? 0 };
-        })
-      );
+  // [F5] One shared query per device (same keys as useAlerts). A
+  // rogue_alert_detected event from a device invalidates that device's
+  // queries (WebSocketContext), so this page updates live. It used to listen
+  // for a window event the WebSocket context never dispatched for alerts.
+  const enabledDevices = useMemo(() => allDevices.filter(d => d.enabled), [allDevices]);
+  const enabledIds = useMemo(() => enabledDevices.map(d => d.id), [enabledDevices]);
+  const alertQueries = useAlertsPerDevice(enabledIds, !showAllAlerts);
+  const alertsLoading = alertQueries.some(q => q.isFetching);
+  const alertsFirstLoad = alertQueries.some(q => q.isLoading);
+  // Changes only when some device's data does (useQueries returns a new array per render).
+  const alertsVersion = alertQueries.map(q => q.dataUpdatedAt).join(",");
 
-      // Flatten all alerts with device info
-      const allRawAlerts: (RogueAlert & { _device_id: number; _device_name: string })[] = [];
-      let totalSum = 0;
-      let activeSum = 0;
-
-      for (const r of results) {
-        if (r.status !== "fulfilled") continue;
-        totalSum += r.value.total;
-        activeSum += r.value.active;
-        for (const a of r.value.alerts) {
-          allRawAlerts.push({ ...a, _device_id: r.value.device.id, _device_name: r.value.device.name });
-        }
+  const { alerts, alertTotal, alertActive } = useMemo(() => {
+    // Flatten all alerts with device info (devices that failed are skipped).
+    const allRawAlerts: (RogueAlert & { _device_id: number; _device_name: string })[] = [];
+    let totalSum = 0;
+    let activeSum = 0;
+    enabledDevices.forEach((device, i) => {
+      const res = alertQueries[i]?.data;
+      if (!res) return;
+      totalSum += res.total ?? 0;
+      activeSum += res.active ?? 0;
+      for (const a of res.alerts || []) {
+        allRawAlerts.push({ ...a, _device_id: device.id, _device_name: device.name });
       }
+    });
 
-      // Consolidate: group by (alert_type, bssid) — same attack on same target
-      const groups = new Map<string, ConsolidatedAlert>();
-      for (const a of allRawAlerts) {
-        const key = `${a.alert_type}::${a.bssid}`;
-        const existing = groups.get(key);
-        if (existing) {
-          // Merge into existing — keep the most recent timestamp, highest severity
-          if (!existing._device_ids.includes(a._device_id)) {
-            existing._device_ids.push(a._device_id);
-            existing._device_names.push(a._device_name);
-          }
-          existing._source_alerts.push({ id: a.id, device_id: a._device_id, device_name: a._device_name });
-          if (new Date(a.timestamp) > new Date(existing.timestamp)) {
-            existing.timestamp = a.timestamp;
-          }
-          const sevOrder = { high: 3, medium: 2, low: 1 };
-          if ((sevOrder[a.severity] || 0) > (sevOrder[existing.severity] || 0)) {
-            existing.severity = a.severity;
-          }
-          if (!existing.dismissed && a.dismissed) {
-            // keep as not dismissed if any source is active
-          } else if (existing.dismissed && !a.dismissed) {
-            existing.dismissed = false;
-          }
-        } else {
-          groups.set(key, {
-            ...a,
-            _device_names: [a._device_name],
-            _device_ids: [a._device_id],
-            _source_alerts: [{ id: a.id, device_id: a._device_id, device_name: a._device_name }],
-          });
+    // Consolidate: group by (alert_type, bssid) — same attack on same target
+    const groups = new Map<string, ConsolidatedAlert>();
+    for (const a of allRawAlerts) {
+      const key = `${a.alert_type}::${a.bssid}`;
+      const existing = groups.get(key);
+      if (existing) {
+        // Merge into existing — keep the most recent timestamp, highest severity
+        if (!existing._device_ids.includes(a._device_id)) {
+          existing._device_ids.push(a._device_id);
+          existing._device_names.push(a._device_name);
         }
+        existing._source_alerts.push({ id: a.id, device_id: a._device_id, device_name: a._device_name });
+        if (new Date(a.timestamp) > new Date(existing.timestamp)) {
+          existing.timestamp = a.timestamp;
+        }
+        const sevOrder = { high: 3, medium: 2, low: 1 };
+        if ((sevOrder[a.severity] || 0) > (sevOrder[existing.severity] || 0)) {
+          existing.severity = a.severity;
+        }
+        if (!existing.dismissed && a.dismissed) {
+          // keep as not dismissed if any source is active
+        } else if (existing.dismissed && !a.dismissed) {
+          existing.dismissed = false;
+        }
+      } else {
+        groups.set(key, {
+          ...a,
+          _device_names: [a._device_name],
+          _device_ids: [a._device_id],
+          _source_alerts: [{ id: a.id, device_id: a._device_id, device_name: a._device_name }],
+        });
       }
-
-      setAlerts(Array.from(groups.values()));
-      setAlertTotal(totalSum);
-      setAlertActive(activeSum);
-    } catch (err) {
-      message.error((err as Error).message || "Failed to load alerts");
-    } finally {
-      setAlertsLoading(false);
     }
-  }, [user, showAllAlerts, allDevices]);
+
+    return { alerts: Array.from(groups.values()), alertTotal: totalSum, alertActive: activeSum };
+    // alertQueries is a new array each render; alertsVersion tracks its data.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabledDevices, alertsVersion]);
+
+  /** After a dismiss / delete / clear: refetch every alert scope. */
+  const loadAlerts = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["alerts"] });
+  }, [queryClient]);
 
   const loadKarma = useCallback(async () => {
     if (!user) return;
@@ -362,19 +360,7 @@ export const DefenseThreatsPage: React.FC = () => {
   }, [user?.id, allDevices]);
 
   useEffect(() => { loadDevices(); }, [loadDevices]);
-  useEffect(() => { loadAlerts(); }, [loadAlerts]);
   useEffect(() => { loadKarma(); loadConfig(); }, [loadKarma, loadConfig]);
-
-  // WebSocket: reload alerts on new rogue alert event
-  useEffect(() => {
-    const handler = (event: any) => {
-      if (event.detail?.type === "rogue_alert_detected") {
-        loadAlerts();
-      }
-    };
-    window.addEventListener("ws-notification", handler);
-    return () => window.removeEventListener("ws-notification", handler);
-  }, [loadAlerts]);
 
   // Alert actions
 
@@ -684,7 +670,7 @@ export const DefenseThreatsPage: React.FC = () => {
                     )}
                   </div>
 
-                  {alertsLoading && alerts.length === 0 ? (
+                  {alertsFirstLoad && alerts.length === 0 ? (
                     <div style={{ textAlign: "center", padding: 60 }}>
                       <Spin size="large" />
                     </div>

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { useGetIdentity } from "@refinedev/core";
+import React, { useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Card,
   Table,
@@ -8,7 +8,6 @@ import {
   Button,
   Space,
   Tag,
-  Spin,
   Statistic,
   Row,
   Col,
@@ -28,9 +27,9 @@ import {
   WifiOutlined,
   UserOutlined
 } from "@ant-design/icons";
-import { fetchHandshakes, downloadHandshake, deleteHandshake } from "../../services/apiService";
-import { AuthUser } from "../../services/authProvider";
-import { Handshake, HandshakesResponse, HandshakeStats } from "../../types/handshake";
+import { downloadHandshake, deleteHandshake } from "../../services/apiService";
+import { Handshake, HandshakeStats } from "../../types/handshake";
+import { NO_HANDSHAKES, useHandshakes, useQueryErrorToast } from "../../hooks/queries";
 import { RelativeTime } from "../../components/RelativeTime";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
 import { useSemanticColors } from "../../theme/semantic";
@@ -40,85 +39,27 @@ const { Text } = Typography;
 
 export const HandshakesPage: React.FC = () => {
   const sc = useSemanticColors();
-  const { data: user } = useGetIdentity<AuthUser>();
-  const [loading, setLoading] = useState(false);
-  const [handshakes, setHandshakes] = useState<Handshake[]>([]);
-  const [stats, setStats] = useState<HandshakeStats>({
-    total: 0,
-    full_captures: 0,
-    partial_captures: 0,
-    valid_mic: 0,
-    pmkid_count: 0,
-    networks_captured: 0,
-    unique_clients: 0,
-  });
+  const queryClient = useQueryClient();
   // [P2.4] Shared device-selection hook.
   const { selectedDeviceId, setSelectedDeviceId, devices, loading: devicesLoading } =
     useSelectedDevice();
 
-  const loadHandshakes = async () => {
-    if (!user) return;
+  // [F5] Shared query: refreshed by new_handshake events from this device
+  // (WebSocketContext invalidates it), by Refresh, and after deletes.
+  const handshakesQuery = useHandshakes(selectedDeviceId, { enabled: !devicesLoading });
+  const handshakes = handshakesQuery.data ?? NO_HANDSHAKES;
+  useQueryErrorToast(handshakesQuery, "Failed to load handshakes");
+  const loadHandshakes = () => void queryClient.invalidateQueries({ queryKey: ["handshakes"] });
 
-    setLoading(true);
-    try {
-      const response: HandshakesResponse = await fetchHandshakes(selectedDeviceId);
-      const handshakeData = response.handshakes || [];
-      setHandshakes(handshakeData);
-      calculateStatistics(handshakeData);
-    } catch (error) {
-      message.error((error as Error).message || "Failed to load handshakes");
-      setHandshakes([]);
-      setStats({
-        total: 0,
-        full_captures: 0,
-        partial_captures: 0,
-        valid_mic: 0,
-        pmkid_count: 0,
-        networks_captured: 0,
-        unique_clients: 0,
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const calculateStatistics = (data: Handshake[]) => {
-    const fullCaptures = data.filter(h => h.capture_type === "full").length;
-    const partialCaptures = data.filter(h => h.capture_type === "partial").length;
-    const validMic = data.filter(h => h.mic === "valid").length;
-    const pmkidCount = data.filter(h => h.pmkid).length;
-    const uniqueNetworks = new Set(data.map(h => h.ssid)).size;
-    const uniqueClients = new Set(data.map(h => h.client_mac)).size;
-
-    setStats({
-      total: data.length,
-      full_captures: fullCaptures,
-      partial_captures: partialCaptures,
-      valid_mic: validMic,
-      pmkid_count: pmkidCount,
-      networks_captured: uniqueNetworks,
-      unique_clients: uniqueClients,
-    });
-  };
-
-  useEffect(() => {
-    loadHandshakes();
-
-    // Listen for WebSocket notifications.
-    // [P3.7] Only refresh when the captured handshake belongs to the active device.
-    const handleWsNotification = (event: any) => {
-      const notification = event.detail;
-      if (notification.type !== 'new_handshake') return;
-      if (selectedDeviceId !== undefined && notification._device_id !== selectedDeviceId) return;
-      loadHandshakes();
-    };
-
-    window.addEventListener('ws-notification', handleWsNotification);
-    return () => {
-      window.removeEventListener('ws-notification', handleWsNotification);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, selectedDeviceId]);
+  const stats = useMemo<HandshakeStats>(() => ({
+    total: handshakes.length,
+    full_captures: handshakes.filter((h) => h.capture_type === "full").length,
+    partial_captures: handshakes.filter((h) => h.capture_type === "partial").length,
+    valid_mic: handshakes.filter((h) => h.mic === "valid").length,
+    pmkid_count: handshakes.filter((h) => h.pmkid).length,
+    networks_captured: new Set(handshakes.map((h) => h.ssid)).size,
+    unique_clients: new Set(handshakes.map((h) => h.client_mac)).size,
+  }), [handshakes]);
 
   const getCaptureTypeColor = (type: string) => {
     return type === "full" ? "green" : "orange";
@@ -141,11 +82,6 @@ export const HandshakesPage: React.FC = () => {
   };
 
   const handleDownload = async (handshakeId: string, deviceId?: number) => {
-    if (!user) {
-      message.error("User not authenticated");
-      return;
-    }
-
     try {
       const result = await downloadHandshake(handshakeId, deviceId);
       message.success(`Downloaded ${result.filename}`);
@@ -306,8 +242,8 @@ export const HandshakesPage: React.FC = () => {
               <Button
                 type="primary"
                 icon={<ReloadOutlined />}
-                onClick={loadHandshakes}
-                loading={loading}
+                onClick={() => void handshakesQuery.refetch()}
+                loading={handshakesQuery.isFetching}
               >
                 Refresh
               </Button>
@@ -373,8 +309,8 @@ export const HandshakesPage: React.FC = () => {
             </Space>
           }
         >
-          <Spin spinning={loading}>
-            <Table
+          <Table
+              loading={handshakesQuery.isLoading}
               dataSource={handshakes}
               columns={columns}
               rowKey="id"
@@ -385,7 +321,6 @@ export const HandshakesPage: React.FC = () => {
               }}
               scroll={{ x: 1400 }}
             />
-          </Spin>
         </Card>
 
         {encryptionData.length > 0 && (

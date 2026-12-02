@@ -33,7 +33,9 @@ import {
 } from "./constants";
 import { AuthUser } from "../../services/authProvider";
 import { debugWarn } from "../../utils/debug";
-import { fetchDeviceInfoById, fetchAccessPoints } from "../../services/apiService";
+import { fetchDeviceInfoById } from "../../services/apiService";
+import { NO_APS, useAccessPoints } from "../../hooks/queries";
+import { useWsEvent } from "../../contexts/WebSocketContext";
 import {
   startManaAttack,
   stopManaAttack,
@@ -55,7 +57,6 @@ import {
   uploadHostapdCerts,
 } from "../../services/attackApi";
 import { DeviceInfo } from "../../types/device";
-import { AccessPoint } from "../../types/accessPoint";
 import { ManaStatus, ManaAttackParams, ActiveAttack, HostapdCertInfo, EapCredential, EventLogEntry } from "../../types/attack";
 import type { DHCPInterfaceInfo } from "./components/types";
 import { useSemanticColors } from "../../theme/semantic";
@@ -73,7 +74,8 @@ export const RogueAPPage: React.FC = () => {
   const [selectedDeviceId, setSelectedDeviceId] = useState<number | undefined>(undefined);
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
   const [deviceLoading, setDeviceLoading] = useState(false);
-  const [accessPoints, setAccessPoints] = useState<AccessPoint[]>([]);
+  // [F5] Shared fan-out AP list (target picker); live events keep it fresh.
+  const accessPoints = useAccessPoints().data ?? NO_APS;
   const [rogueApForm] = Form.useForm();
   const [dhcpForm] = Form.useForm();
   const [certForm] = Form.useForm();
@@ -174,14 +176,6 @@ export const RogueAPPage: React.FC = () => {
     }
   }, [user, selectedDeviceId]);
 
-  const loadAccessPoints = useCallback(async () => {
-    if (!user) return;
-    try {
-      const data = await fetchAccessPoints();
-      if (data?.access_points) setAccessPoints(data.access_points);
-    } catch { message.warning('Failed to load access points'); }
-  }, [user?.id]);
-
   // [B3] Polling callbacks run every few seconds; [P4.3] route their failure
   // logging through debugWarn so it is silenced in production builds.
   const loadActiveAttacks = useCallback(async () => {
@@ -259,10 +253,9 @@ export const RogueAPPage: React.FC = () => {
 
   useEffect(() => {
     loadDevices();
-    loadAccessPoints();
     loadActiveAttacks();
     loadCerts();
-  }, [loadDevices, loadAccessPoints, loadActiveAttacks, loadCerts]);
+  }, [loadDevices, loadActiveAttacks, loadCerts]);
 
   useEffect(() => {
     if (selectedDeviceId !== undefined) {
@@ -337,18 +330,14 @@ export const RogueAPPage: React.FC = () => {
     setPollGeneration(g => g + 1);
   }, []);
 
-  // [B1] WebSocket events — uses refs to avoid re-registering the listener on every render
-  useEffect(() => {
-    const handleWsNotification = (event: any) => {
-      const notification = event.detail;
-      if (notification.type === 'rogue_ap_client_connected' && selectedInterface) {
-        loadManaStatusRef.current();
-        loadDhcpInterfaceInfoRef.current();
-      }
-    };
-    window.addEventListener('ws-notification', handleWsNotification);
-    return () => window.removeEventListener('ws-notification', handleWsNotification);
-  }, [selectedInterface]);
+  // [B1] A client joined a rogue AP: refresh hostapd / DHCP status — only for
+  // the device this page controls ([F5] events come from every device).
+  useWsEvent('rogue_ap_client_connected', (_notif, deviceId) => {
+    if (!selectedInterface) return;
+    if (selectedDeviceId !== undefined && deviceId !== selectedDeviceId) return;
+    loadManaStatusRef.current();
+    loadDhcpInterfaceInfoRef.current();
+  });
 
   // ====================== Helpers ======================
 

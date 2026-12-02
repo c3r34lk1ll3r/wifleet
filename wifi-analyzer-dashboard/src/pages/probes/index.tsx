@@ -1,14 +1,11 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useGetIdentity } from "@refinedev/core";
+import React, { useState, useMemo } from "react";
 import {
   Card,
   Table,
   Typography,
-  message,
   Button,
   Space,
   Tag,
-  Spin,
   Statistic,
   Row,
   Col,
@@ -30,9 +27,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { fetchProbes } from "../../services/apiService";
-import { AuthUser } from "../../services/authProvider";
-import { Probe, ProbesResponse } from "../../types/probe";
+import { Probe } from "../../types/probe";
+import { NO_PROBES, useProbes, useQueryErrorToast } from "../../hooks/queries";
 import dayjs from "dayjs";
 import { getSignalColor } from "../../utils/formatters";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
@@ -45,49 +41,29 @@ import { PageContainer, PageHeader } from "../../components/layout/PageContainer
 
 export const ProbesPage: React.FC = () => {
   const sc = useSemanticColors();
-  const { data: user } = useGetIdentity<AuthUser>();
-  const [loading, setLoading] = useState(false);
-  const [probes, setProbes] = useState<Probe[]>([]);
   const [searchText, setSearchText] = useState("");
   // [P2.4] Shared hook supersedes the local listDevices() call; deviceMap below
   // now sources from `devices` instead of a separate state slice.
   const { selectedDeviceId, setSelectedDeviceId, devices, loading: devicesLoading } =
     useSelectedDevice();
-  const [ssidDistribution, setSsidDistribution] = useState<{ name: string; value: number }[]>([]);
+  // [F5] Shared query. The agent sends no event for probes, so this page
+  // refreshes on Refresh (and on focus / remount once the data is stale).
+  const probesQuery = useProbes(selectedDeviceId, { enabled: !devicesLoading });
+  const probes = probesQuery.data ?? NO_PROBES;
+  useQueryErrorToast(probesQuery, "Failed to load probes");
 
-  const loadProbes = async () => {
-    if (!user) return;
-
-    setLoading(true);
-    try {
-      const response: ProbesResponse = await fetchProbes(selectedDeviceId);
-      const probeData = response.probes || [];
-      setProbes(probeData);
-      calculateStatistics(probeData);
-    } catch (error) {
-      message.error((error as Error).message || "Failed to load probes");
-      setProbes([]);
-      setSsidDistribution([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const calculateStatistics = (probeData: Probe[]) => {
-    // Calculate SSID distribution
+  // Top 8 SSIDs by probe count.
+  const ssidDistribution = useMemo(() => {
     const ssidMap = new Map<string, number>();
-    probeData.forEach((probe) => {
+    probes.forEach((probe) => {
       const ssid = probe.ssid || "(Broadcast)";
       ssidMap.set(ssid, (ssidMap.get(ssid) || 0) + 1);
     });
-
-    const distribution = Array.from(ssidMap.entries())
+    return Array.from(ssidMap.entries())
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value)
-      .slice(0, 8); // Top 8 SSIDs
-
-    setSsidDistribution(distribution);
-  };
+      .slice(0, 8);
+  }, [probes]);
 
   const deviceMap = useMemo(
     () => new Map(devices.map(d => [d.id, d])),
@@ -111,13 +87,6 @@ export const ProbesPage: React.FC = () => {
     })),
     [probes]
   );
-
-  useEffect(() => {
-    loadProbes();
-    // [P2.4] Device list now arrives via useSelectedDevice(); reload triggers when
-    // the selected device changes so the probe table reflects the active sensor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, selectedDeviceId]);
 
   const formatTimestamp = (timestamp: string) => {
     return dayjs(timestamp).format("HH:mm:ss");
@@ -262,8 +231,8 @@ export const ProbesPage: React.FC = () => {
               <Button
                 type="primary"
                 icon={<ReloadOutlined />}
-                onClick={loadProbes}
-                loading={loading}
+                onClick={() => void probesQuery.refetch()}
+                loading={probesQuery.isFetching}
               >
                 Refresh
               </Button>
@@ -319,8 +288,8 @@ export const ProbesPage: React.FC = () => {
             onChange={(e) => setSearchText(e.target.value)}
             style={{ maxWidth: 400, marginBottom: 16 }}
           />
-          <Spin spinning={loading}>
-            <Table
+          <Table
+              loading={probesQuery.isLoading}
               dataSource={filteredProbes}
               columns={probeColumns}
               rowKey={(record) => `${record.client_mac}-${record.timestamp}-${record.sequence_number}`}
@@ -331,7 +300,6 @@ export const ProbesPage: React.FC = () => {
               }}
               scroll={{ x: 1000 }}
             />
-          </Spin>
         </Card>
 
         {ssidDistribution.length > 0 && (

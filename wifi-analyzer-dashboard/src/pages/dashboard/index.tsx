@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import {
   Typography,
@@ -48,16 +48,9 @@ import {
 import { useNavigate } from "react-router-dom";
 import { AuthUser } from "../../services/authProvider";
 import { getProfileApi } from "../../services/authApi";
-import {
-  fetchAccessPoints,
-  fetchClients,
-  fetchHandshakes,
-  fetchProbes,
-} from "../../services/apiService";
-import { getAlerts, RogueAlert } from "../../services/rogueDetectionApi";
+import { RogueAlert } from "../../services/rogueDetectionApi";
 import { WifiInterface } from "../../types/device";
 import { AccessPoint } from "../../types/accessPoint";
-import { Handshake } from "../../types/handshake";
 import { getSignalColor, formatDuration } from "../../utils/formatters";
 import { RelativeTime } from "../../components/RelativeTime";
 import { GenerateReportModal } from "../reports/GenerateReportModal";
@@ -71,7 +64,25 @@ import {
 } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { useQueryClient } from "@tanstack/react-query";
-import { NO_DEVICES, qk, useDeviceInfos, useDevices, useHoppingStatus } from "../../hooks/queries";
+import {
+  NO_APS,
+  NO_CLIENTS,
+  NO_DEVICES,
+  NO_HANDSHAKES,
+  NO_PROBES,
+  POLL,
+  qk,
+  useAccessPoints,
+  useAlerts,
+  useClients,
+  useDeviceInfos,
+  useDevices,
+  useHandshakes,
+  useHoppingStatus,
+  useProbes,
+} from "../../hooks/queries";
+
+const NO_ALERTS: RogueAlert[] = [];
 
 const { Title, Text } = Typography;
 
@@ -144,20 +155,31 @@ export const DashboardPage: React.FC = () => {
 
 
   // ── Stats ─────────────────────────────────────────────────────────────────
-  const [statsLoading, setStatsLoading] = useState(true);
-  const [accessPoints, setAccessPoints] = useState<AccessPoint[]>([]);
-  const [handshakes, setHandshakes] = useState<Handshake[]>([]);
-  const [rogueAlerts, setRogueAlerts] = useState<RogueAlert[]>([]);
-  const [stats, setStats] = useState({
-    apCount: 0,
-    clientCount: 0,
-    handshakeCount: 0,
-    probeCount: 0,
-    rogueAlertActive: 0,
-  });
+  // [F5] Fan-out ('all') list queries shared with the list pages and the
+  // command palette. AP / handshake / alert lists also refresh on live events;
+  // clients and probes have no event, so everything polls every 30 s (was a
+  // 10 s re-download of all five lists). Paused while the tab is hidden.
+  // TODO(F5 step 3): counts from GET /api/stats instead of whole lists.
+  const listOpts = { poll: POLL.lists, enabled: !devicesLoading && allDevices.some(d => d.enabled) };
+  const apsQuery = useAccessPoints(undefined, listOpts);
+  const clientsQuery = useClients(undefined, listOpts);
+  const handshakesQuery = useHandshakes(undefined, listOpts);
+  const probesQuery = useProbes(undefined, listOpts);
+  const alertsQuery = useAlerts(undefined, true, listOpts);
+  const statQueries = [apsQuery, clientsQuery, handshakesQuery, probesQuery, alertsQuery];
 
-  // ── Request generation counters (prevent stale response overwriting newer data) ──
-  const statsGenRef = useRef(0);
+  const accessPoints = apsQuery.data ?? NO_APS;
+  const handshakes = handshakesQuery.data ?? NO_HANDSHAKES;
+  const rogueAlerts = alertsQuery.data?.alerts ?? NO_ALERTS;
+  const stats = {
+    apCount: accessPoints.length,
+    clientCount: (clientsQuery.data ?? NO_CLIENTS).length,
+    handshakeCount: handshakes.length,
+    probeCount: (probesQuery.data ?? NO_PROBES).length,
+    rogueAlertActive: alertsQuery.data?.active ?? 0,
+  };
+  const statsLoading = statQueries.some(q => q.isLoading);
+  const statsFetching = statQueries.some(q => q.isFetching);
 
   // ── Data loaders ──────────────────────────────────────────────────────────
 
@@ -167,48 +189,9 @@ export const DashboardPage: React.FC = () => {
     void queryClient.invalidateQueries({ queryKey: ["device"] });
   }, [queryClient]);
 
-  const loadStats = useCallback(async () => {
-    if (!user?.id) return;
-    const gen = ++statsGenRef.current;
-    setStatsLoading(true);
-    try {
-      // All five calls fan out to every enabled device and aggregate results
-      const [apData, clientData, hsData, probeData, alertData] = await Promise.all([
-        fetchAccessPoints().catch(() => ({ access_points: [] as AccessPoint[] })),
-        fetchClients().catch(() => ({ clients: [] })),
-        fetchHandshakes().catch(() => ({ handshakes: [] as Handshake[] })),
-        fetchProbes().catch(() => ({ probes: [] })),
-        getAlerts(true).catch(() => ({ alerts: [] as RogueAlert[], total: 0, active: 0 })),
-      ]);
-
-      if (statsGenRef.current !== gen) return;
-
-      const aps = apData.access_points ?? [];
-      const hs = hsData.handshakes ?? [];
-      const alerts = alertData.alerts ?? [];
-
-      setAccessPoints(aps);
-      setHandshakes(hs);
-      setRogueAlerts(alerts);
-      setStats({
-        apCount: aps.length,
-        clientCount: clientData.clients?.length ?? 0,
-        handshakeCount: hs.length,
-        probeCount: probeData.probes?.length ?? 0,
-        rogueAlertActive: alertData.active ?? 0,
-      });
-    } finally {
-      if (statsGenRef.current === gen) setStatsLoading(false);
-    }
-  }, [user?.id]);
-
-  useEffect(() => {
-    loadStats();
-    const interval = setInterval(() => {
-      if (!document.hidden) loadStats();
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [loadStats]);
+  const loadStats = () => {
+    for (const q of statQueries) void q.refetch();
+  };
 
   // Default the control device to the first enabled one (keep an existing valid selection).
   useEffect(() => {
@@ -428,7 +411,7 @@ export const DashboardPage: React.FC = () => {
               <Button
                 icon={<ReloadOutlined />}
                 onClick={() => { loadDevice(); loadStats(); }}
-                loading={devicesLoading || statsLoading}
+                loading={devicesLoading || statsFetching}
               >
                 Refresh
               </Button>

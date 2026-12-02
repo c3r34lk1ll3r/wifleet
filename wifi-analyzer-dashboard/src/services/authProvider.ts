@@ -7,6 +7,13 @@ import {
   checkAuthApi, 
   getIdentityApi 
 } from "./authApi";
+import { queryClient } from "./queryClient";
+import { APP_QUERY_ROOTS } from "../hooks/queries";
+
+// [F5] The query cache outlives a session (one QueryClient per tab): drop the
+// app's cached data whenever the signed-in user may change.
+const dropUserData = () =>
+  queryClient.removeQueries({ predicate: (q) => APP_QUERY_ROOTS.has(q.queryKey[0]) });
 
 export interface AuthUser {
   id: number;
@@ -16,6 +23,7 @@ export interface AuthUser {
 export const authProvider: AuthProvider = {
   login: async ({ email, password }: { email: string; password: string }) => {
     try {
+      dropUserData();
       await loginApi(email, password);
       return {
         success: true,
@@ -34,6 +42,7 @@ export const authProvider: AuthProvider = {
 
   register: async ({ email, password }: { email: string; password: string }) => {
     try {
+      dropUserData();
       await registerApi(email, password);
       return {
         success: true,
@@ -51,7 +60,11 @@ export const authProvider: AuthProvider = {
   },
 
   logout: async () => {
-    await logoutApi();
+    try {
+      await logoutApi();
+    } finally {
+      dropUserData();
+    }
     return {
       success: true,
       redirectTo: "/login",

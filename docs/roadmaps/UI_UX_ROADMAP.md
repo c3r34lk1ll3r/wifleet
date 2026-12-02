@@ -173,7 +173,7 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   `@refinedev/antd` → fixed by **F1**.
   *Still deprecated but no runtime warning (kept for M1):* ~120 `<Descriptions.Item>` children
   (antd 6 wants `items`) and `List` (3 uses; deprecated, to be removed in antd 7).
-- [ ] **F5 — Shared query layer (L).** *Step 1 of 3 done (2026-12-02), see below.* Wrap the app in `QueryClientProvider` and add hooks in
+- [ ] **F5 — Shared query layer (L).** *Steps 1–2 of 3 done (2026-12-02), see below.* Wrap the app in `QueryClientProvider` and add hooks in
   `src/hooks/`: `useDevices()`, `useDeviceStatus(id)`, `useAccessPoints(scope)`,
   `useClients(scope)`, `useActiveAttacks()`, … All of them key on `device_id` (or `'all'`).
   - Header, Dashboard, Kbar and pages then share one cache and one poll per resource.
@@ -205,11 +205,44 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     was ~5), device info **2** (was ~5), hopping / ping / attacks 2 each. Adding a device in
     Settings shows it in the header immediately, with status. Offensive Tools: agent stopped →
     Start disabled after 11.5 s; agent back → re-enabled after 7 s.
-  - **Next:** step 2, the list resources (APs, clients, probes, handshakes, alerts), with
-    WebSocket events invalidating queries (coalesced) instead of `window` events; dashboard and
-    Kbar stop re-downloading the lists. Step 3, the agent `GET /api/stats` counts endpoint.
-    Still direct: Rogue AP (info, attacks), Settings device-control card, client detail
-    deauth info, spectrum hopping.
+  **Step 2, capture lists + live invalidation (2026-12-02):**
+  - `hooks/queries.ts`: `useAccessPoints` / `useClients` / `useProbes` / `useHandshakes`
+    (key `[resource, scope]`, scope = device id or `'all'`), `useAlerts` /
+    `useAlertsPerDevice`, `useQueryErrorToast` (one toast per failure, last data kept).
+  - **WebSocket → cache.** `services/invalidation.ts#keysForEvent` maps `new_access_point` →
+    APs + clients, `new_handshake` → handshakes, `rogue_alert_detected` → alerts, each for the
+    sending device's scope and `'all'`. A coalescer refetches at most once per key per 2 s
+    (leading + one trailing). Only queries some mounted component reads refetch. The `window`
+    `ws-notification` event is gone; other consumers use `useWsEvent(type, handler)` (Rogue AP's
+    hostapd refresh, now filtered to the device it controls).
+  - Migrated: AP / client / probe / handshake lists, dashboard stats, Kbar, threats, defense
+    config's detected APs, Rogue AP and Offensive Tools AP pickers, the spectrum channel table.
+  - **Calmer tables:** a skeleton only on a scope's first load; live refreshes update rows in
+    place (no spinner over the table); the Refresh button shows progress.
+  - **Dashboard:** five fan-out lists every 10 s → shared queries polled every 30 s (paused when
+    hidden), plus live updates for APs, handshakes and alerts. Clients / probes counts now
+    lag up to 30 s (no agent event for them) until step 3.
+  - **Kbar** fetched both lists every 30 s on every page; it now reads the cache only while the
+    palette is open.
+  - **Bugs fixed along the way:**
+    - Threats never live-updated: it listened for `rogue_alert_detected`, which the WebSocket
+      context never forwarded. It now updates on the event.
+    - Since step 1 the cache outlived the session: a second user signing in in the same tab
+      could briefly see the first user's devices. App query roots (`APP_QUERY_ROOTS`) are now
+      removed on sign-in, register and sign-out.
+    - `useSelectedDevice` resolves the default device during render, so a list page no longer
+      fires a wasted `'all'` fetch before snapping to a device.
+  - **Verified** with a mock agent that streams events (`/api/ws/notifications`): 1 AP event →
+    1 refetch; 30 events in 3 s → 3 refetches, table 15 → 46 rows, no spinner. Dashboard, 35 s:
+    each list fetched once (was ~4 × 5 lists), handshake / alert counts updated on their events.
+    Threats showed a new alert without reload. Kbar: 0 list requests while closed, 1 each when
+    opened, event-added APs searchable. Sign-out → sign-in as another user: no devices or
+    alerts from the first user, 0 sockets left open. `tsc` clean, build OK, `npm test` 26/26.
+  - **Next:** step 3, an agent `GET /api/stats` counts endpoint with proxy fan-out, so the
+    dashboard polls counts instead of whole lists. Still direct: Rogue AP (info, active
+    attacks), Settings device-control card, client detail deauth info, spectrum hopping, AP /
+    alert detail alert lookups. `rogue_alert_detected` isn't logged to the notification bell
+    (no category for it).
 - [x] **F6 — `PageContainer` / `PageHeader` components (S).**
   **Done (2026-12-02):** `src/components/layout/PageContainer.tsx`.
   - `PageContainer`: page root, a column with a 24px gap (12px on phones) and no padding of
@@ -432,3 +465,6 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   `DetailLoadError` replaces the endless spinner; refresh failures keep data.
 - **2026-12-02 — F5 step 1.** Shared QueryClient; device list / info / hopping / ping / active
   attacks are shared queries; listDevices() 15 → 1 caller; WS follows device changes.
+- **2026-12-02 — F5 step 2.** Capture lists are shared queries; WebSocket events invalidate
+  them (coalesced 2 s); dashboard / Kbar stop re-downloading lists; Threats live updates
+  fixed; query cache cleared on sign-in/out.

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useGetIdentity } from "@refinedev/core";
+import React, { useState, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   Table,
@@ -8,7 +8,6 @@ import {
   Button,
   Space,
   Tag,
-  Spin,
   Skeleton,
   Popconfirm,
   Input,
@@ -23,9 +22,9 @@ import {
   SearchOutlined,
   ClearOutlined,
 } from "@ant-design/icons";
-import { fetchClients, deleteClient, deleteAllClients, bulkDeleteClients } from "../../services/apiService";
-import { AuthUser } from "../../services/authProvider";
-import { Client, ClientsResponse } from "../../types/client";
+import { deleteClient, deleteAllClients, bulkDeleteClients } from "../../services/apiService";
+import { Client } from "../../types/client";
+import { NO_CLIENTS, useClients, useQueryErrorToast } from "../../hooks/queries";
 import { signalColumn } from "../../utils/tableColumns";
 import { lookupVendor } from "../../utils/oui";
 import { RelativeTime } from "../../components/RelativeTime";
@@ -36,9 +35,7 @@ const { Text } = Typography;
 
 export const ClientsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { data: user } = useGetIdentity<AuthUser>();
-  const [loading, setLoading] = useState(false);
-  const [clients, setClients] = useState<Client[]>([]);
+  const queryClient = useQueryClient();
   const [searchText, setSearchText] = useState("");
   const [onlyAssociated, setOnlyAssociated] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -48,34 +45,12 @@ export const ClientsPage: React.FC = () => {
   // [T4] Name the device in destructive confirmations — deletes are per-device.
   const selectedDeviceName = devices.find((d) => d.id === selectedDeviceId)?.name;
 
-  const loadClientData = async () => {
-    if (!user) return;
-
-    setLoading(true);
-    try {
-      const response: ClientsResponse = await fetchClients(selectedDeviceId);
-      setClients(response.clients || []);
-    } catch (error) {
-      message.error((error as Error).message || "Failed to load client data");
-      setClients([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadClientData();
-
-    // [P3.7] Only refresh when the notification belongs to the active device.
-    const handleWsNotification = (event: any) => {
-      const n = event.detail;
-      if (selectedDeviceId !== undefined && n?._device_id !== undefined && n._device_id !== selectedDeviceId) return;
-      loadClientData();
-    };
-    window.addEventListener('ws-notification', handleWsNotification);
-    return () => window.removeEventListener('ws-notification', handleWsNotification);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, selectedDeviceId]);
+  // [F5] Shared query: refreshed by new_access_point events from this device
+  // (WebSocketContext invalidates it), by Refresh, and after deletes.
+  const clientsQuery = useClients(selectedDeviceId, { enabled: !devicesLoading });
+  const clients = clientsQuery.data ?? NO_CLIENTS;
+  useQueryErrorToast(clientsQuery, "Failed to load client data");
+  const loadClientData = () => void queryClient.invalidateQueries({ queryKey: ["clients"] });
 
   const filteredClients = useMemo(() => {
     let result = clients;
@@ -239,7 +214,7 @@ export const ClientsPage: React.FC = () => {
                 Delete All
               </Button>
             </Popconfirm>
-            <Button type="primary" icon={<ReloadOutlined />} onClick={loadClientData} loading={loading}>
+            <Button type="primary" icon={<ReloadOutlined />} onClick={() => void clientsQuery.refetch()} loading={clientsQuery.isFetching}>
               Refresh
             </Button>
         </>}
@@ -273,8 +248,8 @@ export const ClientsPage: React.FC = () => {
           )}
         </div>
 
-        <Spin spinning={loading && clients.length > 0}>
-          {loading && clients.length === 0 ? (
+        {/* Skeleton only for a scope's first load; refreshes update rows in place. */}
+        {clientsQuery.isLoading ? (
             <Skeleton active paragraph={{ rows: 8 }} />
           ) : (
           <Table
@@ -294,7 +269,6 @@ export const ClientsPage: React.FC = () => {
             scroll={{ x: 900 }}
           />
           )}
-        </Spin>
       </PageHeader>
     </PageContainer>
   );

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useGetIdentity } from "@refinedev/core";
+import React, { useState, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
   Table,
@@ -8,7 +8,6 @@ import {
   Button,
   Space,
   Tag,
-  Spin,
   Skeleton,
   Popconfirm,
   Input,
@@ -25,9 +24,9 @@ import {
   SearchOutlined,
   ClearOutlined
 } from "@ant-design/icons";
-import { fetchAccessPoints, deleteAccessPoint, deleteAllAccessPoints, bulkDeleteAccessPoints } from "../../services/apiService";
-import { AuthUser } from "../../services/authProvider";
-import { AccessPoint, AccessPointsResponse } from "../../types/accessPoint";
+import { deleteAccessPoint, deleteAllAccessPoints, bulkDeleteAccessPoints } from "../../services/apiService";
+import { AccessPoint } from "../../types/accessPoint";
+import { NO_APS, useAccessPoints, useQueryErrorToast } from "../../hooks/queries";
 import { signalColumn } from "../../utils/tableColumns";
 import { RelativeTime } from "../../components/RelativeTime";
 import { DeviceSelector, useSelectedDevice } from "../../components/DeviceSelector";
@@ -39,9 +38,7 @@ const { Text } = Typography;
 export const AccessPointsPage: React.FC = () => {
   const sc = useSemanticColors();
   const navigate = useNavigate();
-  const { data: user } = useGetIdentity<AuthUser>();
-  const [loading, setLoading] = useState(false);
-  const [accessPoints, setAccessPoints] = useState<AccessPoint[]>([]);
+  const queryClient = useQueryClient();
   const [searchText, setSearchText] = useState("");
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   // [P2.4] Shared device-selection hook (persisted to localStorage).
@@ -50,42 +47,13 @@ export const AccessPointsPage: React.FC = () => {
   // [T4] Name the device in destructive confirmations — deletes are per-device.
   const selectedDeviceName = devices.find((d) => d.id === selectedDeviceId)?.name;
 
-  const loadAccessPoints = async () => {
-    if (!user) return;
-
-    setLoading(true);
-    try {
-      const response: AccessPointsResponse = await fetchAccessPoints(selectedDeviceId);
-      setAccessPoints(response.access_points || []);
-    } catch (error) {
-      message.error((error as Error).message || "Failed to load access points");
-      setAccessPoints([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadAccessPoints();
-
-    // Listen for WebSocket notifications.
-    // [P3.7] The WS context tags every notification with `_device_id`. Refresh only
-    // when the notification originates from the currently-selected device — avoids
-    // refetching the same view when other sensors fire events.
-    const handleWsNotification = (event: any) => {
-      const notification = event.detail;
-      if (notification.type !== 'new_access_point') return;
-      if (selectedDeviceId !== undefined && notification._device_id !== selectedDeviceId) return;
-      loadAccessPoints();
-    };
-
-    window.addEventListener('ws-notification', handleWsNotification);
-    return () => {
-      window.removeEventListener('ws-notification', handleWsNotification);
-    };
-    // Re-fetch when the selected device changes so the table reflects the new sensor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, selectedDeviceId]);
+  // [F5] Shared query: refreshed by new_access_point events from this device
+  // (WebSocketContext invalidates it), by Refresh, and after deletes.
+  const apsQuery = useAccessPoints(selectedDeviceId, { enabled: !devicesLoading });
+  const accessPoints = apsQuery.data ?? NO_APS;
+  useQueryErrorToast(apsQuery, "Failed to load access points");
+  // Deletes change the 'all' scope (and the dashboard) too: invalidate every scope.
+  const loadAccessPoints = () => void queryClient.invalidateQueries({ queryKey: ["aps"] });
 
   const filteredAccessPoints = useMemo(() => {
     if (!searchText) return accessPoints;
@@ -274,8 +242,8 @@ export const AccessPointsPage: React.FC = () => {
               <Button
                 type="primary"
                 icon={<ReloadOutlined />}
-                onClick={loadAccessPoints}
-                loading={loading}
+                onClick={() => void apsQuery.refetch()}
+                loading={apsQuery.isFetching}
               >
                 Refresh
               </Button>
@@ -306,8 +274,9 @@ export const AccessPointsPage: React.FC = () => {
             )}
           </div>
 
-          <Spin spinning={loading && accessPoints.length > 0}>
-            {loading && accessPoints.length === 0 ? (
+          {/* Skeleton only for the first load of a scope; background refreshes
+              (live events) update the rows in place. */}
+            {apsQuery.isLoading ? (
               <Skeleton active paragraph={{ rows: 8 }} />
             ) : (
             <Table
@@ -327,7 +296,6 @@ export const AccessPointsPage: React.FC = () => {
               scroll={{ x: 1000 }}
             />
             )}
-          </Spin>
 
         </Space>
       </PageHeader>

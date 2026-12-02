@@ -59,7 +59,17 @@ export function useSelectedDevice(): UseSelectedDevice {
 
   const reload = useCallback(() => { void refetch(); }, [refetch]);
 
-  return { selectedDeviceId, setSelectedDeviceId, devices, loading: isLoading, reload };
+  // [F5] Resolve the snap during render too: the effect above runs after the
+  // first render, and a list query keyed on a stale (or undefined = 'all') id
+  // would fire one wasted fetch before it.
+  const resolvedId =
+    isLoading || isError
+      ? selectedDeviceId
+      : selectedDeviceId !== undefined && devices.some((d) => d.enabled && d.id === selectedDeviceId)
+        ? selectedDeviceId
+        : devices.find((d) => d.enabled)?.id;
+
+  return { selectedDeviceId: resolvedId, setSelectedDeviceId, devices, loading: isLoading, reload };
 }
 
 interface DeviceSelectorProps {

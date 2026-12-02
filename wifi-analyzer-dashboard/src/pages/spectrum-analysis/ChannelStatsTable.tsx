@@ -1,14 +1,14 @@
 // [D29] Per-channel detail table. Each row shows one channel; expanding a
-// row reveals the individual APs on that channel, fetched once from
-// /api/access-points and joined in memory. Clicking an AP navigates to its
+// row reveals the individual APs on that channel, from the shared AP list
+// joined in memory. Clicking an AP navigates to its
 // detail page, matching the rest of the dashboard.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { Table, Tag, Typography, Space, Progress, Tooltip } from "antd";
 import { useNavigate } from "react-router-dom";
 import type { ColumnsType } from "antd/es/table";
 import type { ChannelStats, BandwidthMix, SecurityMix } from "../../types/spectrum";
-import type { AccessPoint, AccessPointsResponse } from "../../types/accessPoint";
-import { fetchAccessPoints } from "../../services/apiService";
+import type { AccessPoint } from "../../types/accessPoint";
+import { NO_APS, useAccessPoints } from "../../hooks/queries";
 import { congestionTone, congestionLabel } from "./constants";
 import { toneTagColor } from "../../theme/semantic";
 import { getSignalColor } from "../../utils/formatters";
@@ -56,22 +56,10 @@ function SecurityMixTags({ mix }: { mix: SecurityMix }) {
 
 export const ChannelStatsTable: React.FC<Props> = ({ channels, selectedChannel }) => {
   const navigate = useNavigate();
-  const [allAps, setAllAps] = useState<AccessPoint[]>([]);
-
-  // Fetch the AP list once; the spectrum polling cycle will keep aggregate
-  // counters fresh via /channels/analysis, but the expanded row needs the
-  // individual BSSIDs, which only /api/access-points provides.
-  useEffect(() => {
-    let cancelled = false;
-    fetchAccessPoints()
-      .then((resp: AccessPointsResponse) => {
-        if (!cancelled) setAllAps(resp.access_points ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setAllAps([]);
-      });
-    return () => { cancelled = true; };
-  }, []);
+  // [F5] The expanded row needs individual BSSIDs, which only the AP list has
+  // (the spectrum poll returns per-channel aggregates). Shared fan-out query,
+  // kept fresh by live events.
+  const allAps = useAccessPoints().data ?? NO_APS;
 
   // Index APs by channel for O(1) lookup on expand.
   const apsByChannel = useMemo(() => {
