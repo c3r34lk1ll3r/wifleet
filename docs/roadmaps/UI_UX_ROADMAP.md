@@ -716,9 +716,30 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     - 3 new APs → "+3 new · Show", table still at 15; Show → 18.
     - Paused, 2 more → still 18 with "+2 new"; resumed → 20, no pill.
     - 1 more then Refresh → 21, no pill.
-- [ ] **T3 — Consistent cells (S).** Signal bars with dBm, MAC address with OUI vendor
+- [x] **T3 — Consistent cells (S).** Signal bars with dBm, MAC address with OUI vendor
   (`utils/oui.ts` exists) and copy button, band tag, and relative time with an absolute-time
   tooltip. Move the Actions column to the end, and make icon-only actions a ⋯ menu.
+  **Done (2026-12-03):** `components/cells.tsx`.
+  - `SignalCell`: four bars (by the shared signal scale) + "-63 dBm", with an accessible label
+    ("-63 dBm, good signal").
+  - `MacCell`: MAC with a copy button (it doesn't open the row), and the vendor (agent's, else
+    the bundled OUI table) or "Randomized MAC" underneath.
+  - `BandTag`: 2.4 / 5 / 6 GHz with the MHz on hover.
+  - Times use `RelativeTime` (absolute time on hover) and sort; probes switched from "HH:mm:ss"
+    to relative times, newest first.
+  - **Applied:**
+    - APs: BSSID cell, Band replaces Frequency, signal bars.
+    - Clients: one Client cell (MAC + vendor / randomized) replaces the MAC, Vendor and
+      Randomized columns.
+    - Probes: client cell, signal, band, relative time.
+    - Handshakes: AP and client MAC cells.
+  - **Actions:** last in every table, in a ⋯ menu (APs / clients since W1; handshakes now
+    Download capture / Delete…, with confirmation naming the device). Identity columns have
+    widths, and long SSIDs ellipsize with a tooltip.
+  - **Verified:**
+    - All four tables render the new cells; the handshake ⋯ menu shows Download / Delete.
+    - BSSIDs stay on one line with their copy button.
+    - Console clean.
 - [x] **T4 — Scope-aware destructive actions (S).** "Delete All" names the device ("Delete all
   APs on *Sensor A*"). When the scope is "All", it requires picking one device or confirming
   each.
@@ -822,3 +843,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   lists.
 - **2026-12-03 — T2.** Calm live updates: "+N new · Show" pill and Live / Paused switch on the
   AP, client and probe tables.
+- **2026-12-03 — T3.** Consistent cells (signal bars, MAC + vendor + copy, band tag,
+  relative time) on the four capture tables; handshake actions in a ⋯ menu.

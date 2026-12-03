@@ -2,10 +2,8 @@ import React, { useState, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
-  Typography,
   message,
   Button,
-  Space,
   Tag,
   Popconfirm,
 } from "antd";
@@ -19,16 +17,15 @@ import { deleteClient, deleteAllClients, bulkDeleteClients } from "../../service
 import { Client } from "../../types/client";
 import { NO_CLIENTS, useClients, useQueryErrorToast } from "../../hooks/queries";
 import { signalColumn } from "../../utils/tableColumns";
-import { lookupVendor } from "../../utils/oui";
 import { RelativeTime } from "../../components/RelativeTime";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } from "../../components/DeviceScope";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { ClientActionsMenu } from "../../components/EntityActions";
+import { MacCell } from "../../components/cells";
 import { DataTable, type ChipFilter } from "../../components/DataTable";
 import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
-const { Text } = Typography;
 
 export const ClientsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -102,23 +99,15 @@ export const ClientsPage: React.FC = () => {
 
   const clientColumns = [
     {
-      title: "Client MAC",
+      // [T3] MAC with copy button and vendor (or "Randomized MAC") underneath.
+      title: "Client",
       dataIndex: "client_mac",
       key: "client_mac",
-      render: (text: string) => (
-        <Space>
-          <UserOutlined />
-          <Text code>{text}</Text>
-        </Space>
+      width: 220,
+      render: (mac: string, record: Client) => (
+        <MacCell mac={mac} vendor={record.vendor} randomized={record.randomized_mac} />
       ),
-    },
-    {
-      title: "Vendor",
-      key: "vendor",
-      render: (_: any, record: Client) => {
-        const v = record.vendor || lookupVendor(record.client_mac);
-        return v ? <Tag color="geekblue">{v}</Tag> : <Text type="secondary">—</Text>;
-      },
+      sorter: (a: Client, b: Client) => a.client_mac.localeCompare(b.client_mac),
     },
     {
       title: "Associated APs",
@@ -132,26 +121,19 @@ export const ClientsPage: React.FC = () => {
     },
     signalColumn<Client>("Signal"),
     {
-      title: "Randomized MAC",
-      dataIndex: "randomized_mac",
-      key: "randomized_mac",
-      render: (randomized: boolean) => (
-        <Tag color={randomized ? "orange" : "green"}>
-          {randomized ? "Yes" : "No"}
-        </Tag>
-      ),
-    },
-    {
       title: "First Seen",
       dataIndex: "first_seen",
       key: "first_seen",
       render: (timestamp: string) => <RelativeTime value={timestamp} />,
+      sorter: (a: Client, b: Client) => new Date(a.first_seen).getTime() - new Date(b.first_seen).getTime(),
     },
     {
       title: "Last Seen",
       dataIndex: "last_seen",
       key: "last_seen",
       render: (timestamp: string) => <RelativeTime value={timestamp} />,
+      sorter: (a: Client, b: Client) => new Date(a.last_seen).getTime() - new Date(b.last_seen).getTime(),
+      defaultSortOrder: "descend" as const,
     },
     // [U1] Which sensors saw the client — only meaningful when merging devices.
     ...(targets.all

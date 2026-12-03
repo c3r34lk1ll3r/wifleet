@@ -12,8 +12,8 @@ import {
   Row,
   Col,
   Badge,
-  Tooltip,
-  Popconfirm,
+  Dropdown,
+  Modal,
 } from "antd";
 import {
   ReloadOutlined,
@@ -25,7 +25,8 @@ import {
   DownloadOutlined,
   DeleteOutlined,
   WifiOutlined,
-  UserOutlined
+  UserOutlined,
+  MoreOutlined,
 } from "@ant-design/icons";
 import { downloadHandshake, deleteHandshake } from "../../services/apiService";
 import { Handshake, HandshakeStats } from "../../types/handshake";
@@ -34,6 +35,7 @@ import { RelativeTime } from "../../components/RelativeTime";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag } from "../../components/DeviceScope";
 import { DataTable, type ChipFilter } from "../../components/DataTable";
+import { MacCell } from "../../components/cells";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
@@ -111,9 +113,7 @@ export const HandshakesPage: React.FC = () => {
             <WifiOutlined />
             <Text strong>{text}</Text>
           </Space>
-          <Text type="secondary" code style={{ fontSize: "12px" }}>
-            AP: {record.ap_mac}
-          </Text>
+          <MacCell mac={record.ap_mac} />
         </Space>
       ),
       sorter: (a: Handshake, b: Handshake) => a.ssid.localeCompare(b.ssid),
@@ -122,12 +122,7 @@ export const HandshakesPage: React.FC = () => {
       title: "Client",
       dataIndex: "client_mac",
       key: "client_mac",
-      render: (text: string) => (
-        <Space>
-          <UserOutlined />
-          <Text code>{text}</Text>
-        </Space>
-      ),
+      render: (mac: string) => <MacCell mac={mac} />,
     },
     {
       title: "Capture Status",
@@ -203,26 +198,37 @@ export const HandshakesPage: React.FC = () => {
           ),
         }]
       : []),
+    // [T3] Actions last, in a ⋯ menu (download the capture, delete it).
     {
-      title: "Actions",
+      title: <span className="sr-only">Actions</span>,
       key: "actions",
-      render: (_: any, record: Handshake) => (
-        <Space>
-          <Tooltip title="Download capture file">
-            <Button
-              icon={<DownloadOutlined />}
-              size="small"
-              onClick={() => handleDownload(record.id, record._device_id)}
-            >
-              Download
-            </Button>
-          </Tooltip>
-          <Popconfirm title="Delete this handshake and its capture file?" onConfirm={() => handleDelete(record.id, record._device_id)}>
-            <Tooltip title="Delete">
-              <Button icon={<DeleteOutlined />} size="small" danger aria-label="Delete handshake" />
-            </Tooltip>
-          </Popconfirm>
-        </Space>
+      width: 48,
+      fixed: "right" as const,
+      render: (_: unknown, record: Handshake) => (
+        <Dropdown
+          trigger={["click"]}
+          placement="bottomRight"
+          menu={{
+            items: [
+              { key: "download", icon: <DownloadOutlined />, label: "Download capture (.pcap)" },
+              { type: "divider" },
+              { key: "delete", icon: <DeleteOutlined />, label: "Delete…", danger: true },
+            ],
+            onClick: ({ key }) => {
+              if (key === "download") void handleDownload(record.id, record._device_id);
+              else
+                Modal.confirm({
+                  title: "Delete this handshake and its capture file?",
+                  content: record._device_id !== undefined ? `From ${deviceName(record._device_id)}.` : undefined,
+                  okText: "Delete",
+                  okButtonProps: { danger: true },
+                  onOk: () => handleDelete(record.id, record._device_id),
+                });
+            },
+          }}
+        >
+          <Button type="text" size="small" icon={<MoreOutlined />} aria-label={`Actions for handshake ${record.id}`} />
+        </Dropdown>
       ),
     },
   ];

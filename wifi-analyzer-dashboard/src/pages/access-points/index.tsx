@@ -28,6 +28,7 @@ import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } 
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { ApActionsMenu } from "../../components/EntityActions";
+import { BandTag, MacCell } from "../../components/cells";
 import { DataTable, type ChipFilter } from "../../components/DataTable";
 import { BAND_LABEL, bandOf, type Band } from "../../utils/formatters";
 import { SECURITY_LEVELS, classifySecurity } from "../../theme/semantic";
@@ -116,11 +117,12 @@ export const AccessPointsPage: React.FC = () => {
       title: "SSID",
       dataIndex: "ssid",
       key: "ssid",
+      width: 240,
       render: (text: string, record: AccessPoint) => (
-        <Space>
+        <Space size={6} wrap>
           <WifiOutlined />
           {text ? (
-            <strong>{text}</strong>
+            <Text strong ellipsis={{ tooltip: text }} style={{ maxWidth: 170 }}>{text}</Text>
           ) : (
             <Text type="secondary" italic>Hidden Network</Text>
           )}
@@ -135,16 +137,19 @@ export const AccessPointsPage: React.FC = () => {
       sorter: (a: AccessPoint, b: AccessPoint) => a.ssid.localeCompare(b.ssid),
     },
     {
+      // [T3] BSSID with copy button and vendor (OUI) underneath.
       title: "BSSID",
       dataIndex: "bssid",
       key: "bssid",
-      render: (text: string) => <Text code>{text}</Text>,
+      width: 200,
+      render: (bssid: string) => <MacCell mac={bssid} />,
     },
     {
-      title: "Frequency",
+      title: "Band",
       dataIndex: "frequency",
-      key: "frequency",
-      render: (freq: number) => `${freq} MHz`,
+      key: "band",
+      width: 100,
+      render: (freq: number) => <BandTag mhz={freq} />,
       sorter: (a: AccessPoint, b: AccessPoint) => a.frequency - b.frequency,
     },
     {
@@ -285,7 +290,7 @@ export const AccessPointsPage: React.FC = () => {
             onClick: () => navigate(`/access-points/${encodeURIComponent(record.bssid)}`),
             style: { cursor: "pointer" },
           })}
-          scrollX={1100}
+          scrollX={1280}
           toolbar={selectedRowKeys.length > 0 && (
             <Popconfirm
               title={`Delete ${selectedRowKeys.length} selected access points from ${targets.all ? "every device that saw them" : targets.label}?`}

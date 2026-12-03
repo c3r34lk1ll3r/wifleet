@@ -26,10 +26,10 @@ import {
 } from "recharts";
 import { Probe } from "../../types/probe";
 import { NO_PROBES, useProbes, useQueryErrorToast } from "../../hooks/queries";
-import dayjs from "dayjs";
-import { getSignalColor } from "../../utils/formatters";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DataTable, type ChipFilter } from "../../components/DataTable";
+import { BandTag, MacCell, SignalCell } from "../../components/cells";
+import { RelativeTime } from "../../components/RelativeTime";
 import { BAND_LABEL, bandOf, type Band } from "../../utils/formatters";
 import { DevicesTag, rowDevices } from "../../components/DeviceScope";
 
@@ -95,21 +95,14 @@ export const ProbesPage: React.FC = () => {
     [probes]
   );
 
-  const formatTimestamp = (timestamp: string) => {
-    return dayjs(timestamp).format("HH:mm:ss");
-  };
-
   const probeColumns = [
     {
-      title: "Client MAC",
+      // [T3] Consistent cells: MAC + vendor + copy, signal bars, band, relative time.
+      title: "Client",
       dataIndex: "client_mac",
       key: "client_mac",
-      render: (text: string) => (
-        <Space>
-          <UserOutlined />
-          <Text code>{text}</Text>
-        </Space>
-      ),
+      width: 220,
+      render: (mac: string) => <MacCell mac={mac} />,
     },
     {
       title: "Target SSID",
@@ -129,16 +122,14 @@ export const ProbesPage: React.FC = () => {
       title: "Signal",
       dataIndex: "signal_strength",
       key: "signal_strength",
-      render: (signal: number) => (
-        <Tag color={getSignalColor(signal)}>{signal} dBm</Tag>
-      ),
+      render: (signal: number) => <SignalCell dbm={signal} />,
       sorter: (a: Probe, b: Probe) => b.signal_strength - a.signal_strength,
     },
     {
-      title: "Frequency",
+      title: "Band",
       dataIndex: "frequency",
-      key: "frequency",
-      render: (freq: number) => `${freq} MHz`,
+      key: "band",
+      render: (freq: number) => <BandTag mhz={freq} />,
       sorter: (a: Probe, b: Probe) => a.frequency - b.frequency,
     },
     {
@@ -170,7 +161,8 @@ export const ProbesPage: React.FC = () => {
       title: "Time",
       dataIndex: "timestamp",
       key: "timestamp",
-      render: (timestamp: string) => formatTimestamp(timestamp),
+      render: (timestamp: string) => <RelativeTime value={timestamp} />,
+      defaultSortOrder: "descend" as const,
       sorter: (a: Probe, b: Probe) =>
         new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
     },
