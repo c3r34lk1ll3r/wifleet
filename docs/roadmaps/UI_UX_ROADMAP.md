@@ -529,13 +529,42 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 
 ## Phase 2 — Workflows and navigation
 
-- [ ] **W1 — Act from where the data is (M).** The AP detail page already deep-links to
+- [x] **W1 — Act from where the data is (M).** The AP detail page already deep-links to
   `/offensive-tools?bssid=&ssid=&channel=&attack=`. Extend that pattern:
   - A row action menu (⋯) on the AP and Client tables: *Deauth*, *Clone as Rogue AP*,
     *Watch for handshakes*, *Copy MAC*.
   - Rogue AP accepts the same prefill query (this is the entry point for roadmap U1/U2
     "Quick Start").
   - The deep link carries the row's `_device_id` so the attack targets the sensor that saw the AP.
+  **Done (2026-12-03):**
+  - **⋯ row menu** on the AP and Client tables (`components/EntityActions.tsx`), in an
+    Actions column that moved to the end of the row (part of T3).
+    - AP rows: View details, *Deauth clients…*, *Clone as rogue AP…*, *Watch for handshakes*,
+      Copy BSSID, Delete… (confirmation names the devices).
+    - Client rows: View details, *Deauth from its AP…* (disabled when the client isn't
+      associated), Copy MAC, Delete….
+  - **Acting device:** the scoped device or, in "All", the row's `_best_device_id` (the sensor
+    that hears it best). Each item names it ("… on Sensor B").
+  - **Deep links** (`utils/deepLinks.ts`) carry `device_id`; Offensive Tools and Rogue AP switch
+    the global scope to it on arrival (with a toast), then fill their forms once a device is
+    chosen, and clear the query string.
+    - Offensive Tools also takes `client=` (the deauth client MAC).
+    - Rogue AP now takes `bssid / ssid / channel / security` (clone): it opens the Config tab
+      with SSID, channel and mapped security. The security mapper moved to `deepLinks.ts`.
+    - AP detail's "Launch attack" now carries the best device too.
+  - **Watch for handshakes** asks first ("Sensor B will stay on channel 36 … hopping stops"),
+    then stops hopping and locks the device's monitor interface to the AP's channel (and
+    band), and opens Handshakes filtered to that AP (`?bssid=`, a removable tag).
+  - **Fixed along the way:** the deep link filled forms of attack tabs that weren't mounted
+    yet (antd warned "useForm is not connected"); the attack tabs now render up front.
+  - **Verified** with two mock agents (B 5 dB stronger, so "best"):
+    - Watch on HomeNetwork_5G: B received `hopping/stop` then `channel 36 / 5GHz`, A nothing;
+      Handshakes opened filtered, and a handshake event from B appeared in it live.
+    - Clone OfficeWiFi: scope switched to Sensor B; Rogue AP Config showed BSSID, SSID,
+      channel 6, WPA3-SAE.
+    - Client deauth: Offensive Tools Deauthentication with the AP BSSID and client MAC.
+    - A full link (`attack=wps … device_id=1`) opened the WPS tab prefilled on Sensor A.
+    - Console clean.
 - [ ] **W2 — Rework the Offensive Tools layout (M).**
   - Put the launcher first: a vertical list of attack types with a one-line description and the
     required interface mode, and the form beside it.
@@ -667,3 +696,6 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   Operations drawer with per-type Stop, avatar menu (Profile / Theme / Logout).
 - **2026-12-02 — U4.** `/devices` + `/devices/:id` split from Settings; Test connection with
   specific hints (server `deviceProbe.ts`, shared with ping); agent reports `agent_version`.
+- **2026-12-03 — W1.** ⋯ row menus on AP / client tables (deauth, clone as rogue AP, watch
+  for handshakes, copy, delete) acting on the best or scoped device; deep links carry
+  `device_id`; Rogue AP accepts clone links; Handshakes `?bssid=` filter.

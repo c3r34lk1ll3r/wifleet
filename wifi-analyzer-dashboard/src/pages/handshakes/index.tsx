@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Card,
@@ -238,9 +239,24 @@ export const HandshakesPage: React.FC = () => {
 
   // [U2] Say why the table is empty: offline device(s), a filter, or nothing yet.
   const health = useScopeHealth();
+  // [W1] ?bssid= (from "Watch for handshakes"): only that AP's captures.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const apFilter = searchParams.get("bssid")?.toLowerCase() ?? null;
+  const shownHandshakes = useMemo(
+    () => (apFilter ? handshakes.filter((h) => h.ap_mac?.toLowerCase() === apFilter) : handshakes),
+    [handshakes, apFilter],
+  );
+  const clearApFilter = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("bssid");
+    setSearchParams(next, { replace: true });
+  };
+
   const emptyText =
     offlineEmptyText(health, "handshakes") ??
-    "No handshakes captured yet. They appear when a client joins a WPA network the device can hear.";
+    (apFilter
+      ? `No handshake from ${apFilter.toUpperCase()} yet. It appears when a client (re)connects to that AP while the device listens on its channel.`
+      : "No handshakes captured yet. They appear when a client joins a WPA network the device can hear.");
 
   return (
     <PageContainer>
@@ -318,11 +334,18 @@ export const HandshakesPage: React.FC = () => {
               <span>Captured Handshakes</span>
             </Space>
           }
+          extra={
+            apFilter && (
+              <Tag closable onClose={clearApFilter} color="blue">
+                AP {apFilter.toUpperCase()}
+              </Tag>
+            )
+          }
         >
           <Table
               locale={{ emptyText }}
               loading={handshakesQuery.isLoading}
-              dataSource={handshakes}
+              dataSource={shownHandshakes}
               columns={columns}
               rowKey="id"
               pagination={{

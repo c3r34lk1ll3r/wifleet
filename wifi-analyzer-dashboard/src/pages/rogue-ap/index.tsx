@@ -62,6 +62,8 @@ import type { DHCPInterfaceInfo } from "./components/types";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { deviceIdParam, mapApSecurityToFormValue } from "../../utils/deepLinks";
+import { useSearchParams } from "react-router-dom";
 import { ChooseDevice } from "../../components/DeviceScope";
 import { useDevices } from "../../hooks/queries";
 
@@ -74,7 +76,8 @@ export const RogueAPPage: React.FC = () => {
   const { refetch: refetchDevices, isError: devicesError } = useDevices();
   // [U1] The rogue AP runs on the header's scoped device; with "All" the page
   // asks for one (ChooseDevice) instead of keeping its own selector.
-  const { deviceId: selectedDeviceId, device: selectedDevice } = useDeviceScope();
+  const { deviceId: selectedDeviceId, device: selectedDevice, setScope, deviceName } = useDeviceScope();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null);
   const [deviceLoading, setDeviceLoading] = useState(false);
   // [F5] Shared fan-out AP list (target picker); live events keep it fresh.
@@ -148,6 +151,44 @@ export const RogueAPPage: React.FC = () => {
       setEapEnabled(false);
     }
   };
+
+  // [W1] "Clone as rogue AP" deep link: /rogue-ap?bssid=&ssid=&channel=&security=&device_id=
+  // First switch the scope to the device that saw the AP, then (once the
+  // config form is on screen) fill it in. Consumed once, like Offensive Tools.
+  useEffect(() => {
+    const linked = deviceIdParam(searchParams);
+    if (linked === undefined) return;
+    if (linked !== selectedDeviceId) {
+      setScope(linked);
+      message.info(`Switched to ${deviceName(linked)}, the device that saw this AP`);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('device_id');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, selectedDeviceId, setScope, deviceName]);
+
+  useEffect(() => {
+    if (selectedDeviceId === undefined || searchParams.has('device_id')) return;
+    const bssid = searchParams.get('bssid');
+    const ssid = searchParams.get('ssid');
+    if (!bssid && !ssid) return;
+    const channel = Number(searchParams.get('channel'));
+    const security = mapApSecurityToFormValue(searchParams.get('security'));
+    setActiveTab('config');
+    rogueApForm.setFieldsValue({
+      ...(bssid ? { bssid } : {}),
+      ...(ssid ? { ssid } : {}),
+      ...(Number.isInteger(channel) && channel > 0 ? { channel } : {}),
+      ...(security ? { security } : {}),
+    });
+    if (security) handleSecurityChange(security);
+    message.info(`Pre-filled a clone of ${ssid || bssid}: pick the interface, review and start`);
+    const next = new URLSearchParams(searchParams);
+    ['bssid', 'ssid', 'channel', 'security'].forEach((k) => next.delete(k));
+    setSearchParams(next, { replace: true });
+    // handleSecurityChange only sets state; it needn't be a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, setSearchParams, selectedDeviceId, rogueApForm]);
 
   // ====================== Data Loading ======================
 

@@ -62,6 +62,7 @@ import { RelativeTime } from "../../components/RelativeTime";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { deviceIdParam } from "../../utils/deepLinks";
 import { ChooseDevice } from "../../components/DeviceScope";
 import { NO_APS, NO_DEVICES, POLL, useAccessPoints, useActiveAttacks, useDeviceInfo, useDevices } from "../../hooks/queries";
 
@@ -84,7 +85,7 @@ export const OffensiveToolsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   // [U1] Attacks run on the header's scoped device; with "All" the page asks
   // for one (ChooseDevice) instead of keeping its own selector.
-  const { deviceId: selectedDeviceId } = useDeviceScope();
+  const { deviceId: selectedDeviceId, setScope, deviceName } = useDeviceScope();
   // [F5] Shared queries: device list, the selected device's info (polled every
   // 15 s — this is also the reachability re-check) and active attacks (5 s here;
   // the header shares the same query).
@@ -149,18 +150,35 @@ export const OffensiveToolsPage: React.FC = () => {
 
   const loadActiveAttacks = useCallback(() => { void activeAttacksQuery.refetch(); }, [activeAttacksQuery]);
 
-  // Pre-fill forms when arriving with ?bssid=&ssid=&channel=&attack=
-  // Consumes the params once (replaces URL) so a refresh doesn't re-fill over user edits.
+  // [W1] A deep link names the device that saw the target (?device_id=):
+  // switch the global scope to it first, so the attack runs there.
   useEffect(() => {
+    const linked = deviceIdParam(searchParams);
+    if (linked === undefined) return;
+    if (linked !== selectedDeviceId) {
+      setScope(linked);
+      message.info(`Switched to ${deviceName(linked)}, the device that saw this target`);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("device_id");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, selectedDeviceId, setScope, deviceName]);
+
+  // Pre-fill forms when arriving with ?bssid=&ssid=&channel=&attack=[&client=]
+  // Consumes the params once (replaces URL) so a refresh doesn't re-fill over user edits.
+  // Waits for a device: until one is chosen the forms aren't on screen.
+  useEffect(() => {
+    if (selectedDeviceId === undefined || searchParams.has("device_id")) return;
     const bssid = searchParams.get("bssid");
     const ssid = searchParams.get("ssid");
     const channelStr = searchParams.get("channel");
     const attack = searchParams.get("attack");
+    const client = searchParams.get("client");
     if (!bssid && !ssid && !channelStr && !attack) return;
 
     const channel = channelStr ? Number(channelStr) : undefined;
     if (bssid) {
-      deauthForm.setFieldsValue({ bssid });
+      deauthForm.setFieldsValue({ bssid, ...(client ? { client_mac: client } : {}) });
       authFloodForm.setFieldsValue({ bssid });
       if (channel !== undefined && !Number.isNaN(channel)) {
         authFloodForm.setFieldsValue({ channel });
@@ -170,12 +188,12 @@ export const OffensiveToolsPage: React.FC = () => {
     }
     if (attack && VALID_ATTACK_TABS.has(attack)) setActiveTab(attack);
 
-    message.info(`Pre-filled ${attack ?? "deauth"} target: ${ssid || bssid || ""}`);
+    message.info(`Pre-filled ${attack ?? "deauth"} target: ${client ? `${client} on ` : ""}${ssid || bssid || ""}`);
 
     const next = new URLSearchParams(searchParams);
-    ["bssid", "ssid", "channel", "attack"].forEach((k) => next.delete(k));
+    ["bssid", "ssid", "channel", "attack", "client"].forEach((k) => next.delete(k));
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams, deauthForm, authFloodForm, beaconFloodForm, wpsForm]);
+  }, [searchParams, setSearchParams, selectedDeviceId, deauthForm, authFloodForm, beaconFloodForm, wpsForm]);
 
 
   const selectedDeviceName = allDevices.find(d => d.id === selectedDeviceId)?.name;
@@ -901,26 +919,36 @@ export const OffensiveToolsPage: React.FC = () => {
               key: "deauth",
               label: <span><DisconnectOutlined /> Deauthentication</span>,
               children: renderDeauthAttack(),
+              // Mounted up front so deep links can fill any attack's form.
+              forceRender: true,
             },
             {
               key: "beacon_flood",
               label: <span><WifiOutlined /> Beacon Flood</span>,
               children: renderBeaconFloodAttack(),
+              // Mounted up front so deep links can fill any attack's form.
+              forceRender: true,
             },
             {
               key: "auth_flood",
               label: <span><ThunderboltOutlined /> Auth Flood</span>,
               children: renderAuthFloodAttack(),
+              // Mounted up front so deep links can fill any attack's form.
+              forceRender: true,
             },
             {
               key: "jam",
               label: <span><StopOutlined /> Channel Jamming</span>,
               children: renderJamAttack(),
+              // Mounted up front so deep links can fill any attack's form.
+              forceRender: true,
             },
             {
               key: "wps",
               label: <span><KeyOutlined /> WPS Bruteforce</span>,
               children: renderWpsAttack(),
+              // Mounted up front so deep links can fill any attack's form.
+              forceRender: true,
             },
           ]}
         />

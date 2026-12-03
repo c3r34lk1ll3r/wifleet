@@ -63,6 +63,7 @@ import { AccessPointDetail, AccessPointDetailResponse, ConnectedClient } from ".
 import { getSignalColor, formatBytes, formatDuration } from "../../utils/formatters";
 import { severityTone, SIGNAL_THRESHOLDS, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
 import { SeverityIcon } from "../../components/SeverityIcon";
+import { attackLink } from "../../utils/deepLinks";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { DetailLoadError } from "../../components/DetailLoadError";
 import { getErrorMessage } from "../../utils/errors";
@@ -162,15 +163,11 @@ export const AccessPointDetailPage: React.FC = () => {
     loadRelatedAlerts();
   }, [user, bssid]);
 
+  // [W1] Carry the sensor that hears the AP best, so the attack runs there.
   const handleLaunchAttack = () => {
     if (!apDetail) return;
-    const params = new URLSearchParams({
-      bssid: apDetail.bssid,
-      attack: "deauth",
-    });
-    if (apDetail.ssid) params.set("ssid", apDetail.ssid);
-    if (apDetail.channel) params.set("channel", String(apDetail.channel));
-    navigate(`/offensive-tools?${params.toString()}`);
+    const best = (apDetail as { _best_device_id?: number })._best_device_id;
+    navigate(attackLink({ bssid: apDetail.bssid, ssid: apDetail.ssid, channel: apDetail.channel }, { deviceId: best }));
   };
 
   const handleAddToWhitelist = async () => {

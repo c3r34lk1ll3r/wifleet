@@ -17,25 +17,12 @@ import {
   DEFAULT_DHCP_NETMASK, DEFAULT_DHCP_DNS, DEFAULT_DHCP_LEASE_SECONDS,
 } from "../constants";
 
+import { mapApSecurityToFormValue } from "../../../utils/deepLinks";
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
 
 // [B11] SSID validation — IEEE 802.11 limits SSID to 32 bytes.
 const ssidByteLength = (s: string): number => new TextEncoder().encode(s).length;
-
-// Map agent-side security strings ("WPA2", "WPA3-SAE", "Open", "WPA/WPA2", …)
-// to the form's security select values. Unknown → undefined.
-const mapApSecurityToFormValue = (raw: string | undefined): string | undefined => {
-  if (!raw) return undefined;
-  const s = raw.toLowerCase();
-  if (s.includes('eap') || s.includes('enterprise') || s.includes('802.1x')) return 'wpa-enterprise';
-  if (s.includes('wpa3') || s.includes('sae')) return 'wpa3';
-  if (s.includes('wpa2')) return 'wpa2';
-  if (s.includes('wpa')) return 'wpa';
-  if (s.includes('wep')) return 'wep';
-  if (s.includes('open') || s === 'none' || s === '') return 'open';
-  return undefined;
-};
 
 const ssidRule: Rule = {
   validator: (_, value) => {

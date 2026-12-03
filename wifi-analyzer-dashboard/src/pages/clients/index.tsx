@@ -12,12 +12,10 @@ import {
   Popconfirm,
   Input,
   Checkbox,
-  Tooltip,
 } from "antd";
 import {
   ReloadOutlined,
   UserOutlined,
-  EyeOutlined,
   DeleteOutlined,
   SearchOutlined,
   ClearOutlined,
@@ -31,6 +29,7 @@ import { RelativeTime } from "../../components/RelativeTime";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } from "../../components/DeviceScope";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { ClientActionsMenu } from "../../components/EntityActions";
 import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
 const { Text } = Typography;
@@ -106,33 +105,6 @@ export const ClientsPage: React.FC = () => {
 
   const clientColumns = [
     {
-      title: "Actions",
-      key: "actions",
-      render: (_: any, record: Client) => (
-        <div onClick={(e) => e.stopPropagation()}>
-          <Space>
-            <Tooltip title="View details">
-              <Button
-                type="link"
-                icon={<EyeOutlined />}
-                aria-label={`View details for ${record.client_mac}`}
-                onClick={() => navigate(`/clients/${encodeURIComponent(record.client_mac)}`, { state: { deviceId: record._detected_by?.[0] } })}
-              />
-            </Tooltip>
-            <Popconfirm
-              title="Delete this client?"
-              description={`From ${targets.rowTargets(record).map(targets.deviceName).join(", ") || "no device"}.`}
-              onConfirm={() => handleDeleteClient(record)}
-            >
-              <Tooltip title="Delete">
-                <Button icon={<DeleteOutlined />} size="small" danger aria-label={`Delete client ${record.client_mac}`} />
-              </Tooltip>
-            </Popconfirm>
-          </Space>
-        </div>
-      ),
-    },
-    {
       title: "Client MAC",
       dataIndex: "client_mac",
       key: "client_mac",
@@ -192,6 +164,21 @@ export const ClientsPage: React.FC = () => {
           render: (_: unknown, record: Client) => <DevicesTag ids={rowDevices(record)} />,
         }]
       : []),
+    // [W1] Row actions at the end, in a ⋯ menu: details, deauth this client,
+    // copy MAC, delete (on the scoped / best device).
+    {
+      title: <span className="sr-only">Actions</span>,
+      key: "actions",
+      width: 48,
+      fixed: "right" as const,
+      render: (_: unknown, record: Client) => (
+        <ClientActionsMenu
+          client={record}
+          deleteTargets={targets.rowTargets(record).map(targets.deviceName).join(", ")}
+          onDelete={() => handleDeleteClient(record)}
+        />
+      ),
+    },
   ];
 
   // [U2] Say why the table is empty: offline device(s), a filter, or nothing yet.

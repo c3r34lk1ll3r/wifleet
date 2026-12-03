@@ -11,14 +11,12 @@ import {
   Skeleton,
   Popconfirm,
   Input,
-  Tooltip,
 } from "antd";
 import {
   ReloadOutlined,
   WifiOutlined,
   LockOutlined,
   UnlockOutlined,
-  EyeOutlined,
   EyeInvisibleOutlined,
   DeleteOutlined,
   SearchOutlined,
@@ -33,6 +31,7 @@ import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } from "../../components/DeviceScope";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
+import { ApActionsMenu } from "../../components/EntityActions";
 import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
 const { Text } = Typography;
@@ -106,33 +105,6 @@ export const AccessPointsPage: React.FC = () => {
   };
 
   const columns = [
-    {
-      title: "Actions",
-      key: "actions",
-      render: (_: any, record: AccessPoint) => (
-        <div onClick={(e) => e.stopPropagation()}>
-          <Space>
-            <Tooltip title="View details">
-              <Button
-                type="link"
-                icon={<EyeOutlined />}
-                aria-label={`View details for ${record.ssid || record.bssid}`}
-                onClick={() => navigate(`/access-points/${encodeURIComponent(record.bssid)}`)}
-              />
-            </Tooltip>
-            <Popconfirm
-              title="Delete this access point?"
-              description={`From ${targets.rowTargets(record).map(targets.deviceName).join(", ") || "no device"}.`}
-              onConfirm={() => handleDeleteAp(record)}
-            >
-              <Tooltip title="Delete">
-                <Button icon={<DeleteOutlined />} size="small" danger aria-label={`Delete ${record.ssid || record.bssid}`} />
-              </Tooltip>
-            </Popconfirm>
-          </Space>
-        </div>
-      ),
-    },
     {
       title: "SSID",
       dataIndex: "ssid",
@@ -211,6 +183,21 @@ export const AccessPointsPage: React.FC = () => {
           render: (_: unknown, record: AccessPoint) => <DevicesTag ids={rowDevices(record)} />,
         }]
       : []),
+    // [W1] Row actions at the end, in a ⋯ menu: details, deauth, clone as rogue
+    // AP, watch for handshakes, copy, delete (on the scoped / best device).
+    {
+      title: <span className="sr-only">Actions</span>,
+      key: "actions",
+      width: 48,
+      fixed: "right" as const,
+      render: (_: unknown, record: AccessPoint) => (
+        <ApActionsMenu
+          ap={record}
+          deleteTargets={targets.rowTargets(record).map(targets.deviceName).join(", ")}
+          onDelete={() => handleDeleteAp(record)}
+        />
+      ),
+    },
   ];
 
   const rowSelection = {
