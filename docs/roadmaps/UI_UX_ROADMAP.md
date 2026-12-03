@@ -832,10 +832,36 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 - [ ] **M1 — Split oversized pages** into section components, as was done for Rogue AP (B4):
   `defense/config`, `offensive-tools`, `access-points/detail`, `settings`, `dashboard`,
   `defense/alertDetail`.
-- [ ] **M2 — Frontend tests.** Use Vitest and React Testing Library for the new shared pieces
+- [x] **M2 — Frontend tests.** Use Vitest and React Testing Library for the new shared pieces
   (`PageContainer`, device-scope context, `DataTable`, offline and empty states). Add a Playwright
   smoke script that repeats this audit: sign up, add an unreachable device, visit every route,
   and assert there are no console `[antd:` warnings and that start buttons are disabled.
+  **Done (2026-12-03):**
+  - **Vitest + React Testing Library + jsdom** (`vitest.config.ts`; `src/test/setup.ts` adds
+    jest-dom, `matchMedia` / `ResizeObserver` stubs and cleanup). `npm test` now runs the
+    server suite and the web suite; `test:server`, `test:web` and `test:e2e` run them
+    separately.
+  - **45 frontend tests:**
+    - CSV / JSON export helpers.
+    - Deep links (attack / clone / handshakes, `device_id` parsing, security mapping).
+    - Live-event invalidation (`keysForEvent`, the 2 s coalescer with fake timers).
+    - Signal levels and Wi-Fi bands.
+    - `DataTable`: chips filter and set the URL; filters and search restore from the URL;
+      the filtered empty state with Clear; remembered hidden columns; the live pill holding
+      a new row until Show.
+    - The device scope (All by default with 2+ devices; always the device with one; falls
+      back from a stale id; remembers a choice).
+  - **Playwright smoke test** (`e2e/smoke.spec.ts`, `playwright.config.ts`):
+    - Signs up through the UI, adds an unreachable device (Test connection must say
+      "Connection refused"), then visits all 14 routes: each renders, with no 404 or crash
+      screen.
+    - Expects the offline banner and disabled Start buttons on Attacks, and fails on any
+      `[antd:` console warning.
+    - Reuses running dev servers, or starts its own on a throwaway database (new
+      `WIFLEET_DB_PATH` override in `server/database.ts`).
+    - Passes in both modes (~17 s).
+  - *Note:* the test's first draft used port 9 for the unreachable agent. Node's fetch
+    blocks that port and antd's URL rule wants 2+ digit ports, so it uses 59999.
 
 ---
 
@@ -905,3 +931,6 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   phones.
 - **2026-12-03 — R3.** Contrast pass: per-theme token overrides, tag / button text shades,
   tones on `*Text` variants; WCAG AA text contrast on 14 pages in light and dark.
+- **2026-12-03 — M2.** Vitest + RTL (45 tests: helpers, DataTable, device scope) and a
+  Playwright smoke test (sign up → unreachable device → every route, no antd warnings,
+  offline gating).

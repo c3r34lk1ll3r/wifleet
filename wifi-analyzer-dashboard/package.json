@@ -1,7 +1,7 @@
 {
   "name": "wifleet-dashboard",
   "version": "1.0.0",
-  "description": "WiFleet dashboard — web UI for 802.11 monitoring, threat detection, and authorized WiFi penetration testing",
+  "description": "WiFleet dashboard \u2014 web UI for 802.11 monitoring, threat detection, and authorized WiFi penetration testing",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,10 @@
     "build": "tsc -p tsconfig.json && vite build",
     "build:server": "tsc -p server/tsconfig.json",
     "preview": "vite preview",
-    "test": "tsx --test server/*.test.ts"
+    "test": "npm run test:server && npm run test:web",
+    "test:server": "tsx --test server/*.test.ts",
+    "test:web": "vitest run",
+    "test:e2e": "playwright test"
   },
   "keywords": [],
   "author": "",
@@ -51,12 +54,18 @@
     "vite": "^7.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/better-sqlite3": "^7.6.13",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/express-session": "^1.18.2",
     "@types/uuid": "^10.0.0",
     "concurrently": "^9.2.1",
-    "tsx": "^4.21.0"
+    "jsdom": "^31.0.1",
+    "tsx": "^4.21.0",
+    "vitest": "^5.1.2"
   }
 }

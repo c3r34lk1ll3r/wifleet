@@ -27,7 +27,9 @@ npm run preview
 
 The frontend runs on port **3000** (Vite dev) or **3001** (production via Express). The backend always runs on **3001**.
 
-Run `npm test` to execute the backend test suite (`server/*.test.ts`, via `tsx --test`). The frontend has no test suite yet.
+Tests ([M2]):
+- `npm test` runs both suites: `test:server` (`server/*.test.ts`, node:test via tsx) and `test:web` (Vitest + React Testing Library, `src/**/*.test.{ts,tsx}`, jsdom; setup in `src/test/setup.ts`).
+- `npm run test:e2e` runs the Playwright smoke test (`e2e/smoke.spec.ts`): sign up, add an unreachable device, visit every route, no `[antd:` warnings, offline banner, Start disabled. It reuses running dev servers or starts its own on a throwaway DB (`WIFLEET_DB_PATH`). Browsers: `npx playwright install chromium`, or `PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium`.
 
 ## Dev Account
 
@@ -43,7 +45,7 @@ This is a **WiFi penetration testing dashboard** with two distinct runtime envir
 - **Express.js + TypeScript** server run with `tsx` (no compilation step in dev)
 - **`server/index.ts`**: Auth middleware, REST API routes (`/api/auth/*`, `/api/profile`, `/api/settings`), static file serving for production SPA
 - **`server/database.ts`**: better-sqlite3 with WAL mode. Tables: `users`, `user_profiles`, `sessions`. All queries use prepared statements. Passwords hashed with bcrypt (12 rounds). Sessions are UUID tokens with expiry.
-- The DB file `server/wifi_analyzer.db` is created automatically on first run.
+- The DB file `server/wifi_analyzer.db` is created automatically on first run (`WIFLEET_DB_PATH` overrides the location).
 
 ### Frontend (`src/`)
 Built on **Refine** core (auth lifecycle, router bindings, resources → `useMenu()`, kbar) with **Ant Design 6** components. The app shell is in-house: `src/components/layout/AppLayout.tsx` (sider/drawer/content, `useAppLayout()` for the header's mobile menu button), `NotFound.tsx`, and `src/providers/notificationProvider.ts`. Do **not** reintroduce `@refinedev/antd`: it pins antd 5 + `@ant-design/pro-layout`, which put a second antd version in the bundle. `@ant-design/icons` is a direct dependency (v6).

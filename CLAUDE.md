@@ -39,11 +39,12 @@ npm run server                   # Express backend on :3001
 npm run dev:all                  # both concurrently
 npm run server:watch             # backend with auto-reload
 npm run build                    # production frontend build
-npm test                         # run backend tests (node:test via tsx)
+npm test                         # backend (node:test) + frontend (Vitest) tests
+npm run test:e2e                 # Playwright smoke test (sign up → every route)
 ./start.sh                       # build + serve production
 ```
 
-Tests cover the backend proxy helpers (`server/*.test.ts`); the frontend has no test suite yet.
+`npm test` runs the backend tests (`server/*.test.ts`) and the frontend unit / component tests (Vitest, `src/**/*.test.{ts,tsx}`); `npm run test:e2e` runs the Playwright smoke test.
 
 ## Architecture — How the Pieces Connect
 

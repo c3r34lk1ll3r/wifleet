@@ -5,3 +5,7 @@ dist
 .env
 .env.local
 .vite
+
+# Playwright (e2e smoke test) output
+test-results
+playwright-report

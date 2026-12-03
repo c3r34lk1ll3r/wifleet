@@ -8,7 +8,8 @@ import { DEFAULT_THEME_MODE, mergeProfilePatch, type ThemeMode } from './profile
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const dbPath = path.join(__dirname, 'wifi_analyzer.db');
+// WIFLEET_DB_PATH: use another database file (e.g. the e2e smoke test's throwaway DB).
+const dbPath = process.env.WIFLEET_DB_PATH || path.join(__dirname, 'wifi_analyzer.db');
 const db: DatabaseType = new Database(dbPath);
 
 // Enable WAL mode for better performance
