@@ -665,12 +665,39 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 
 ## Phase 3 — Data tables
 
-- [ ] **T1 — Shared `DataTable` (M).**
+- [x] **T1 — Shared `DataTable` (M).**
   - Persisted page size (today it's 10, 15 or 20 depending on the page), column visibility and
     density toggles, sticky header.
   - Filter chips for band, security and channel next to the text search.
   - Filters synced to the URL, so views can be shared and reloaded.
   - CSV and JSON export (covers roadmap D20).
+  **Done (2026-12-03):** `components/DataTable.tsx`, used by the AP, Client, Probe and
+  Handshake lists.
+  - **Toolbar:** search, the page's bulk actions, a column picker, density
+    (Compact / Default) and Export.
+  - **Remembered per table** (`wifleet.table.<id>`): page size (default 20; 10/20/50/100),
+    hidden columns, density. The header is sticky.
+  - **Filter chips** (OR within a group, AND across groups), built from the data so only
+    present values appear:
+    - APs: band, security level, channel;
+    - clients: associated / not, randomized / real MAC;
+    - probes: directed / broadcast, band, 802.11ac / n / legacy (replacing that column's
+      own filter);
+    - handshakes: full / partial, MIC, has PMKID.
+  - **URL:** search and chips are synced to the query string (`?q=…&band=5&security=WPA3`),
+    alongside other parameters (Handshakes keeps its `?bssid=`). A reload or shared link
+    shows the same view.
+  - **Empty states:** "No X match the filters" with Clear filters, else the page's own
+    offline / nothing-yet text. The count reads "2 of 15 access points" when filtered.
+  - **Export** (`utils/exportRows.ts`): the filtered rows (all pages) as CSV or JSON, as flat
+    readable fields (band, devices by name, …), named `access-points-2026-12-03T09-05.csv`.
+    Covers roadmap D20.
+  - **Verified:**
+    - APs: 5 GHz + WPA3 → "2 of 15", `?band=5&security=WPA3`, same after reload.
+    - Hiding Bandwidth was saved and the column removed.
+    - The CSV had the 2 filtered rows with header and devices "Sensor A; Sensor B".
+    - Clients (associated), Probes (broadcast) and Handshakes (full) chips filter and set
+      the URL.
 - [ ] **T2 — Calm live updates (S, needs F5).** New rows go into a "+12 new · show" pill instead of
   re-sorting the table under the cursor, and a *Pause live updates* toggle stops polling. Use this
   on the AP, Client and Probe tables.
@@ -775,3 +802,6 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   everything on a device (confirmed, per-type stop), open device, theme.
 - **2026-12-03 — W5.** "Attacks" (with `/offensive-tools` redirect), breadcrumbs on detail
   pages, AP detail Handshakes tab, Descriptions span fix.
+- **2026-12-03 — T1.** Shared `DataTable`: URL-synced search + filter chips, remembered page
+  size / columns / density, sticky header, CSV / JSON export; AP, client, probe, handshake
+  lists.

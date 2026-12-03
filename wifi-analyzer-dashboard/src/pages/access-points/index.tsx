@@ -2,15 +2,12 @@ import React, { useState, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
-  Table,
   Typography,
   message,
   Button,
   Space,
   Tag,
-  Skeleton,
   Popconfirm,
-  Input,
 } from "antd";
 import {
   ReloadOutlined,
@@ -19,7 +16,6 @@ import {
   UnlockOutlined,
   EyeInvisibleOutlined,
   DeleteOutlined,
-  SearchOutlined,
   ClearOutlined
 } from "@ant-design/icons";
 import { deleteAccessPoint, deleteAllAccessPoints, bulkDeleteAccessPoints } from "../../services/apiService";
@@ -32,6 +28,9 @@ import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } 
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { ApActionsMenu } from "../../components/EntityActions";
+import { DataTable, type ChipFilter } from "../../components/DataTable";
+import { BAND_LABEL, bandOf, type Band } from "../../utils/formatters";
+import { SECURITY_LEVELS, classifySecurity } from "../../theme/semantic";
 import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
 const { Text } = Typography;
@@ -40,7 +39,6 @@ export const AccessPointsPage: React.FC = () => {
   const sc = useSemanticColors();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchText, setSearchText] = useState("");
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   // [U1] Global device scope (header): one device, or all of them merged.
   const { deviceId: selectedDeviceId, loading: devicesLoading } = useDeviceScope();
@@ -55,16 +53,22 @@ export const AccessPointsPage: React.FC = () => {
   // Deletes change the 'all' scope (and the dashboard) too: invalidate every scope.
   const loadAccessPoints = () => void queryClient.invalidateQueries({ queryKey: ["aps"] });
 
-  const filteredAccessPoints = useMemo(() => {
-    if (!searchText) return accessPoints;
-    const lower = searchText.toLowerCase();
-    return accessPoints.filter(
-      (ap) =>
-        ap.ssid.toLowerCase().includes(lower) ||
-        ap.bssid.toLowerCase().includes(lower) ||
-        (ap.ssid_hidden && "hidden network".includes(lower))
-    );
-  }, [accessPoints, searchText]);
+  // [T1] Filter chips (synced to the URL by DataTable). Channels come from
+  // the data, so only channels that have APs are offered.
+  const filters = useMemo<ChipFilter<AccessPoint>[]>(() => {
+    const bands = (["2.4", "5", "6"] as Band[]).filter((b) => accessPoints.some((ap) => bandOf(ap.frequency) === b));
+    const channels = [...new Set(accessPoints.map((ap) => ap.channel))].filter((c) => c > 0).sort((a, b) => a - b);
+    return [
+      { key: "band", label: "Band", options: bands.map((b) => ({ value: b, label: BAND_LABEL[b] })), match: (ap, v) => bandOf(ap.frequency) === v },
+      {
+        key: "security",
+        label: "Security",
+        options: SECURITY_LEVELS.filter((l) => accessPoints.some((ap) => classifySecurity(ap.security) === l)).map((l) => ({ value: l, label: l })),
+        match: (ap, v) => classifySecurity(ap.security) === v,
+      },
+      { key: "channel", label: "Channel", options: channels.map((c) => ({ value: String(c), label: String(c) })), match: (ap, v) => String(ap.channel) === v },
+    ];
+  }, [accessPoints]);
 
   // Report per-device failures by name instead of a blanket success.
   const report = (failed: number[], ok: string, fail: string) => {
@@ -209,7 +213,7 @@ export const AccessPointsPage: React.FC = () => {
   const health = useScopeHealth();
   const emptyText =
     offlineEmptyText(health, "access points") ??
-    (accessPoints.length > 0 ? "No access points match the search." : "No access points captured yet. Start a scan on a device to discover networks.");
+    "No access points captured yet. Start a scan on a device to discover networks.";
 
   return (
     <PageContainer>
@@ -245,56 +249,51 @@ export const AccessPointsPage: React.FC = () => {
               </Button>
         </>}
       >
-        <Space orientation="vertical" size="large" style={{ width: "100%" }}>
-
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            <Input
-              placeholder="Search by SSID or BSSID..."
-              prefix={<SearchOutlined />}
-              allowClear
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              style={{ maxWidth: 400 }}
-            />
-            {selectedRowKeys.length > 0 && (
-              <Popconfirm
-                title={`Delete ${selectedRowKeys.length} selected access points from ${targets.all ? "every device that saw them" : targets.label}?`}
-                onConfirm={handleBulkDelete}
-                okText="Delete"
-                okButtonProps={{ danger: true }}
-              >
-                <Button icon={<DeleteOutlined />} danger>
-                  Delete Selected ({selectedRowKeys.length})
-                </Button>
-              </Popconfirm>
-            )}
-          </div>
-
-          {/* Skeleton only for the first load of a scope; background refreshes
-              (live events) update the rows in place. */}
-            {apsQuery.isLoading ? (
-              <Skeleton active paragraph={{ rows: 8 }} />
-            ) : (
-            <Table
-              locale={{ emptyText }}
-              dataSource={filteredAccessPoints}
-              columns={columns}
-              rowKey="bssid"
-              rowSelection={rowSelection}
-              onRow={(record) => ({
-                onClick: () => navigate(`/access-points/${encodeURIComponent(record.bssid)}`),
-                style: { cursor: "pointer" },
-              })}
-              pagination={{
-                pageSize: 10,
-                showSizeChanger: true,
-                showTotal: (total) => `Total ${total} access points`,
-              }}
-              scroll={{ x: 1000 }}
-            />
-            )}
-
-        </Space>
+        <DataTable<AccessPoint>
+          id="access-points"
+          noun="access points"
+          rows={accessPoints}
+          rowKey="bssid"
+          columns={columns}
+          loading={apsQuery.isLoading}
+          emptyText={emptyText}
+          search={{
+            placeholder: "Search SSID or BSSID",
+            text: (ap) => `${ap.ssid} ${ap.bssid}${ap.ssid_hidden ? " hidden network" : ""}`,
+          }}
+          filters={filters}
+          exportRow={(ap) => ({
+            ssid: ap.ssid,
+            bssid: ap.bssid,
+            channel: ap.channel,
+            frequency_mhz: ap.frequency,
+            band: bandOf(ap.frequency),
+            signal_dbm: ap.signal_strength,
+            security: ap.security,
+            bandwidth: ap.bandwidth,
+            hidden: !!ap.ssid_hidden,
+            last_seen: ap.last_seen,
+            devices: rowDevices(ap).map(targets.deviceName),
+          })}
+          rowSelection={rowSelection}
+          onRow={(record) => ({
+            onClick: () => navigate(`/access-points/${encodeURIComponent(record.bssid)}`),
+            style: { cursor: "pointer" },
+          })}
+          scrollX={1100}
+          toolbar={selectedRowKeys.length > 0 && (
+            <Popconfirm
+              title={`Delete ${selectedRowKeys.length} selected access points from ${targets.all ? "every device that saw them" : targets.label}?`}
+              onConfirm={handleBulkDelete}
+              okText="Delete"
+              okButtonProps={{ danger: true }}
+            >
+              <Button icon={<DeleteOutlined />} danger>
+                Delete selected ({selectedRowKeys.length})
+              </Button>
+            </Popconfirm>
+          )}
+        />
       </PageHeader>
     </PageContainer>
   );

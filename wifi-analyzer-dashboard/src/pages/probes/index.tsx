@@ -1,7 +1,6 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo } from "react";
 import {
   Card,
-  Table,
   Typography,
   Button,
   Space,
@@ -9,7 +8,6 @@ import {
   Statistic,
   Row,
   Col,
-  Input,
 } from "antd";
 import {
   ReloadOutlined,
@@ -31,6 +29,8 @@ import { NO_PROBES, useProbes, useQueryErrorToast } from "../../hooks/queries";
 import dayjs from "dayjs";
 import { getSignalColor } from "../../utils/formatters";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
+import { DataTable, type ChipFilter } from "../../components/DataTable";
+import { BAND_LABEL, bandOf, type Band } from "../../utils/formatters";
 import { DevicesTag, rowDevices } from "../../components/DeviceScope";
 
 const { Text } = Typography;
@@ -42,9 +42,8 @@ import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth"
 
 export const ProbesPage: React.FC = () => {
   const sc = useSemanticColors();
-  const [searchText, setSearchText] = useState("");
   // [U1] Global device scope (header).
-  const { deviceId: selectedDeviceId, scope, loading: devicesLoading } = useDeviceScope();
+  const { deviceId: selectedDeviceId, scope, loading: devicesLoading, deviceName } = useDeviceScope();
   // [F5] Shared query. The agent sends no event for probes, so this page
   // refreshes on Refresh (and on focus / remount once the data is stale).
   const probesQuery = useProbes(selectedDeviceId, { enabled: !devicesLoading });
@@ -64,15 +63,26 @@ export const ProbesPage: React.FC = () => {
       .slice(0, 8);
   }, [probes]);
 
-  const filteredProbes = useMemo(() => {
-    if (!searchText) return probes;
-    const lower = searchText.toLowerCase();
-    return probes.filter(
-      (p) =>
-        p.client_mac.toLowerCase().includes(lower) ||
-        (p.ssid && p.ssid.toLowerCase().includes(lower))
-    );
-  }, [probes, searchText]);
+  // [T1] Filter chips (synced to the URL by DataTable).
+  const genOf = (p: Probe) => (p.vht_capabilities ? "vht" : p.ht_capabilities ? "ht" : "legacy");
+  const filters = useMemo<ChipFilter<Probe>[]>(() => {
+    const bands = (["2.4", "5", "6"] as Band[]).filter((b) => probes.some((p) => bandOf(p.frequency) === b));
+    return [
+      {
+        key: "kind",
+        label: "Probe",
+        options: [{ value: "directed", label: "Directed (names a network)" }, { value: "broadcast", label: "Broadcast" }],
+        match: (p, v) => (v === "broadcast" ? !p.ssid : !!p.ssid),
+      },
+      { key: "band", label: "Band", options: bands.map((b) => ({ value: b, label: BAND_LABEL[b] })), match: (p, v) => bandOf(p.frequency) === v },
+      {
+        key: "gen",
+        label: "Wi-Fi",
+        options: [{ value: "vht", label: "802.11ac" }, { value: "ht", label: "802.11n" }, { value: "legacy", label: "Legacy a/b/g" }],
+        match: (p, v) => genOf(p) === v,
+      },
+    ];
+  }, [probes]);
 
   const ssidFilters = useMemo(
     () => [...new Set(probes.map(p => p.ssid || "(Broadcast)"))].map(ssid => ({
@@ -136,16 +146,6 @@ export const ProbesPage: React.FC = () => {
         if (record.ht_capabilities) return <Tag color="blue">802.11n</Tag>;
         return <Tag>802.11a/b/g</Tag>;
       },
-      filters: [
-        { text: "802.11ac (VHT)", value: "vht" },
-        { text: "802.11n (HT)", value: "ht" },
-        { text: "Legacy", value: "legacy" },
-      ],
-      onFilter: (value: any, record: Probe) => {
-        if (value === "vht") return !!record.vht_capabilities;
-        if (value === "ht") return !!record.ht_capabilities && !record.vht_capabilities;
-        return !record.ht_capabilities && !record.vht_capabilities;
-      },
     },
     {
       title: "Rates",
@@ -191,7 +191,7 @@ export const ProbesPage: React.FC = () => {
   const health = useScopeHealth();
   const emptyText =
     offlineEmptyText(health, "probe requests") ??
-    (probes.length > 0 ? "No probe requests match the search." : "No probe requests captured yet.");
+    "No probe requests captured yet.";
 
   return (
     <PageContainer>
@@ -252,27 +252,29 @@ export const ProbesPage: React.FC = () => {
         </PageHeader>
 
         <Card title="All Probe Requests">
-          <Input
-            placeholder="Search by client MAC or SSID..."
-            prefix={<SearchOutlined />}
-            allowClear
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            style={{ maxWidth: 400, marginBottom: 16 }}
+          <DataTable<Probe>
+            id="probes"
+            noun="probe requests"
+            rows={probes}
+            rowKey={(record) => `${record.client_mac}-${record.timestamp}-${record.sequence_number}`}
+            columns={probeColumns}
+            loading={probesQuery.isLoading}
+            emptyText={emptyText}
+            search={{ placeholder: "Search client MAC or SSID", text: (p) => `${p.client_mac} ${p.ssid ?? ""}` }}
+            filters={filters}
+            exportRow={(p) => ({
+              client_mac: p.client_mac,
+              ssid: p.ssid || "",
+              broadcast: !p.ssid,
+              signal_dbm: p.signal_strength,
+              frequency_mhz: p.frequency,
+              wifi: genOf(p),
+              max_rate_mbps: p.supported_rates?.length ? Math.max(...p.supported_rates) : undefined,
+              timestamp: p.timestamp,
+              devices: rowDevices(p).map(deviceName),
+            })}
+            scrollX={1000}
           />
-          <Table
-              locale={{ emptyText }}
-              loading={probesQuery.isLoading}
-              dataSource={filteredProbes}
-              columns={probeColumns}
-              rowKey={(record) => `${record.client_mac}-${record.timestamp}-${record.sequence_number}`}
-              pagination={{
-                pageSize: 15,
-                showSizeChanger: true,
-                showTotal: (total) => `Total ${total} probes`,
-              }}
-              scroll={{ x: 1000 }}
-            />
         </Card>
 
         {ssidDistribution.length > 0 && (

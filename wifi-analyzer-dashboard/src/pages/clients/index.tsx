@@ -2,22 +2,17 @@ import React, { useState, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import {
-  Table,
   Typography,
   message,
   Button,
   Space,
   Tag,
-  Skeleton,
   Popconfirm,
-  Input,
-  Checkbox,
 } from "antd";
 import {
   ReloadOutlined,
   UserOutlined,
   DeleteOutlined,
-  SearchOutlined,
   ClearOutlined,
 } from "@ant-design/icons";
 import { deleteClient, deleteAllClients, bulkDeleteClients } from "../../services/apiService";
@@ -30,6 +25,7 @@ import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag, groupByDevice, rowDevices, runOnDevices, useScopeTargets } from "../../components/DeviceScope";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { ClientActionsMenu } from "../../components/EntityActions";
+import { DataTable, type ChipFilter } from "../../components/DataTable";
 import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
 
 const { Text } = Typography;
@@ -37,8 +33,6 @@ const { Text } = Typography;
 export const ClientsPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [searchText, setSearchText] = useState("");
-  const [onlyAssociated, setOnlyAssociated] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   // [U1] Global device scope (header): one device, or all of them merged.
   const { deviceId: selectedDeviceId, loading: devicesLoading } = useDeviceScope();
@@ -52,21 +46,21 @@ export const ClientsPage: React.FC = () => {
   useQueryErrorToast(clientsQuery, "Failed to load client data");
   const loadClientData = () => void queryClient.invalidateQueries({ queryKey: ["clients"] });
 
-  const filteredClients = useMemo(() => {
-    let result = clients;
-    if (onlyAssociated) {
-      result = result.filter((c) => (c.associated_aps?.length ?? 0) > 0);
-    }
-    if (searchText) {
-      const lower = searchText.toLowerCase();
-      result = result.filter(
-        (c) =>
-          c.client_mac.toLowerCase().includes(lower) ||
-          (c.vendor && c.vendor.toLowerCase().includes(lower))
-      );
-    }
-    return result;
-  }, [clients, searchText, onlyAssociated]);
+  // [T1] Filter chips (synced to the URL by DataTable).
+  const filters = useMemo<ChipFilter<Client>[]>(() => [
+    {
+      key: "assoc",
+      label: "Association",
+      options: [{ value: "yes", label: "Associated with an AP" }, { value: "no", label: "Not associated" }],
+      match: (c, v) => ((c.associated_aps?.length ?? 0) > 0) === (v === "yes"),
+    },
+    {
+      key: "mac",
+      label: "MAC",
+      options: [{ value: "random", label: "Randomized" }, { value: "real", label: "Vendor (real)" }],
+      match: (c, v) => c.randomized_mac === (v === "random"),
+    },
+  ], []);
 
   // Report per-device failures by name instead of a blanket success.
   const report = (failed: number[], ok: string, fail: string) => {
@@ -185,7 +179,7 @@ export const ClientsPage: React.FC = () => {
   const health = useScopeHealth();
   const emptyText =
     offlineEmptyText(health, "clients") ??
-    (clients.length > 0 ? "No clients match the filters." : "No clients seen yet. Clients appear as devices send probes or join access points.");
+    "No clients seen yet. Clients appear as devices send probes or join access points.";
 
   return (
     <PageContainer>
@@ -216,22 +210,33 @@ export const ClientsPage: React.FC = () => {
             </Button>
         </>}
       >
-        <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
-          <Input
-            placeholder="Search by MAC address or vendor..."
-            prefix={<SearchOutlined />}
-            allowClear
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            style={{ maxWidth: 400 }}
-          />
-          <Checkbox
-            checked={onlyAssociated}
-            onChange={(e) => setOnlyAssociated(e.target.checked)}
-          >
-            Only clients associated with an AP
-          </Checkbox>
-          {selectedRowKeys.length > 0 && (
+        <DataTable<Client>
+          id="clients"
+          noun="clients"
+          rows={clients}
+          rowKey="client_mac"
+          columns={clientColumns}
+          loading={clientsQuery.isLoading}
+          emptyText={emptyText}
+          search={{ placeholder: "Search MAC or vendor", text: (c) => `${c.client_mac} ${c.vendor ?? ""}` }}
+          filters={filters}
+          exportRow={(c) => ({
+            mac: c.client_mac,
+            vendor: c.vendor,
+            randomized_mac: c.randomized_mac,
+            signal_dbm: c.signal_strength,
+            associated_aps: c.associated_aps,
+            first_seen: c.first_seen,
+            last_seen: c.last_seen,
+            devices: rowDevices(c).map(targets.deviceName),
+          })}
+          rowSelection={rowSelection}
+          onRow={(record) => ({
+            onClick: () => navigate(`/clients/${encodeURIComponent(record.client_mac)}`),
+            style: { cursor: "pointer" },
+          })}
+          scrollX={1000}
+          toolbar={selectedRowKeys.length > 0 && (
             <Popconfirm
               title={`Delete ${selectedRowKeys.length} selected clients from ${targets.all ? "every device that saw them" : targets.label}?`}
               onConfirm={handleBulkDelete}
@@ -239,34 +244,11 @@ export const ClientsPage: React.FC = () => {
               okButtonProps={{ danger: true }}
             >
               <Button icon={<DeleteOutlined />} danger>
-                Delete Selected ({selectedRowKeys.length})
+                Delete selected ({selectedRowKeys.length})
               </Button>
             </Popconfirm>
           )}
-        </div>
-
-        {/* Skeleton only for a scope's first load; refreshes update rows in place. */}
-        {clientsQuery.isLoading ? (
-            <Skeleton active paragraph={{ rows: 8 }} />
-          ) : (
-          <Table
-            locale={{ emptyText }}
-            dataSource={filteredClients}
-            columns={clientColumns}
-            rowKey="client_mac"
-            rowSelection={rowSelection}
-            onRow={(record) => ({
-              onClick: () => navigate(`/clients/${encodeURIComponent(record.client_mac)}`),
-              style: { cursor: "pointer" },
-            })}
-            pagination={{
-              pageSize: 10,
-              showSizeChanger: true,
-              showTotal: (total) => `Total ${total} clients`,
-            }}
-            scroll={{ x: 900 }}
-          />
-          )}
+        />
       </PageHeader>
     </PageContainer>
   );

@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Card,
-  Table,
   Typography,
   message,
   Button,
@@ -34,6 +33,7 @@ import { NO_HANDSHAKES, useHandshakes, useQueryErrorToast } from "../../hooks/qu
 import { RelativeTime } from "../../components/RelativeTime";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { DevicesTag } from "../../components/DeviceScope";
+import { DataTable, type ChipFilter } from "../../components/DataTable";
 import { useSemanticColors } from "../../theme/semantic";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { offlineEmptyText, useScopeHealth } from "../../components/DeviceHealth";
@@ -45,7 +45,7 @@ export const HandshakesPage: React.FC = () => {
   const queryClient = useQueryClient();
   // [U1] Global device scope (header). Each handshake lives on one device
   // (`_device_id`), so download / delete always go to that device.
-  const { deviceId: selectedDeviceId, scope, loading: devicesLoading } = useDeviceScope();
+  const { deviceId: selectedDeviceId, scope, loading: devicesLoading, deviceName } = useDeviceScope();
 
   // [F5] Shared query: refreshed by new_handshake events from this device
   // (WebSocketContext invalidates it), by Refresh, and after deletes.
@@ -252,6 +252,23 @@ export const HandshakesPage: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
+  // [T1] Filter chips (synced to the URL by DataTable, alongside ?bssid=).
+  const handshakeFilters = useMemo<ChipFilter<Handshake>[]>(() => [
+    {
+      key: "capture",
+      label: "Capture",
+      options: [{ value: "full", label: "Full (4-way)" }, { value: "partial", label: "Partial" }],
+      match: (h, v) => h.capture_type === v,
+    },
+    {
+      key: "mic",
+      label: "MIC",
+      options: [{ value: "valid", label: "Valid" }, { value: "invalid", label: "Invalid" }, { value: "pending", label: "Pending" }],
+      match: (h, v) => h.mic === v,
+    },
+    { key: "pmkid", label: "PMKID", options: [{ value: "yes", label: "Has PMKID" }], match: (h) => !!h.pmkid },
+  ], []);
+
   const emptyText =
     offlineEmptyText(health, "handshakes") ??
     (apFilter
@@ -342,19 +359,33 @@ export const HandshakesPage: React.FC = () => {
             )
           }
         >
-          <Table
-              locale={{ emptyText }}
-              loading={handshakesQuery.isLoading}
-              dataSource={shownHandshakes}
-              columns={columns}
-              rowKey="id"
-              pagination={{
-                pageSize: 10,
-                showSizeChanger: true,
-                showTotal: (total) => `Total ${total} handshakes`,
-              }}
-              scroll={{ x: 1400 }}
-            />
+          <DataTable<Handshake>
+            id="handshakes"
+            noun="handshakes"
+            rows={shownHandshakes}
+            rowKey="id"
+            columns={columns}
+            loading={handshakesQuery.isLoading}
+            emptyText={emptyText}
+            search={{ placeholder: "Search SSID, AP or client MAC", text: (h) => `${h.ssid} ${h.ap_mac} ${h.client_mac}` }}
+            filters={handshakeFilters}
+            exportRow={(h) => ({
+              id: h.id,
+              ssid: h.ssid,
+              ap_mac: h.ap_mac,
+              client_mac: h.client_mac,
+              capture: h.capture_type,
+              messages: h.message_pair,
+              mic: h.mic,
+              pmkid: !!h.pmkid,
+              channel: h.channel,
+              encryption: h.encryption,
+              captured: h.timestamp,
+              device: h._device_id !== undefined ? deviceName(h._device_id) : "",
+              file: h.file_path,
+            })}
+            scrollX={1400}
+          />
         </Card>
 
         {encryptionData.length > 0 && (

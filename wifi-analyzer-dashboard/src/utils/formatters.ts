@@ -23,3 +23,9 @@ export const formatDuration = (seconds: number): string => {
   const secs = seconds % 60;
   return `${hours}h ${minutes}m ${secs}s`;
 };
+
+/** [T1] Wi-Fi band from a centre frequency in MHz. */
+export type Band = "2.4" | "5" | "6";
+export const bandOf = (mhz: number | undefined | null): Band | undefined =>
+  !mhz ? undefined : mhz < 3000 ? "2.4" : mhz < 5925 ? "5" : "6";
+export const BAND_LABEL: Record<Band, string> = { "2.4": "2.4 GHz", "5": "5 GHz", "6": "6 GHz" };
