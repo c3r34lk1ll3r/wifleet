@@ -873,10 +873,10 @@ export const OffensiveToolsPage: React.FC = () => {
       <PageContainer>
         <PageHeader
           icon={<ThunderboltOutlined style={{ color: sc.accent("red") }} />}
-          title="Offensive Tools"
-          subtitle="WiFi attack and penetration testing toolkit"
+          title="Attacks"
+          subtitle="WiFi attacks for authorized penetration testing"
         />
-        <ChooseDevice what="Offensive Tools" />
+        <ChooseDevice what="The Attacks page" />
       </PageContainer>
     );
   }
@@ -885,8 +885,8 @@ export const OffensiveToolsPage: React.FC = () => {
     <PageContainer>
         <PageHeader
           icon={<ThunderboltOutlined style={{ color: sc.accent("red") }} />}
-          title="Offensive Tools"
-          subtitle="WiFi attack and penetration testing toolkit"
+          title="Attacks"
+          subtitle="WiFi attacks for authorized penetration testing"
           extra={<>
               {activeAttacksList.length > 0 && (
                 <Tag color="red" icon={<WarningOutlined />}>

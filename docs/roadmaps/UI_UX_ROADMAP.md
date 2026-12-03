@@ -634,11 +634,34 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
       `attack/stop` ×2, `attack/mana/stop`, `dhcp/stop`, and nothing was left running.
     - "Start capture on Sensor A" sent `scan/start {interface: wlan0mon, band: all}` to A.
     - "Switch device scope" showed the current scope and switched it.
-- [ ] **W5 — Navigation and information architecture (S).**
+- [x] **W5 — Navigation and information architecture (S).**
   - Rename "Offensive Tools" to "Attacks".
   - Add breadcrumbs on detail pages: AP → client → alert.
   - Use themed 404s.
   - Link related entities, e.g. AP detail shows its handshakes and alerts.
+  **Done (2026-12-03):**
+  - **Renamed** "Offensive Tools" to **Attacks**: menu label, page title, route `/attacks`.
+    `/offensive-tools` redirects and keeps the query string, so old deep links and bookmarks
+    still work. `attackLink` and the operations drawer use the new path.
+  - **Breadcrumbs:** `PageHeader` takes `breadcrumb` (linked items; replaces `back`).
+    - AP detail: Access points › AP.
+    - Client detail: Clients › MAC, or Access points › AP › MAC when opened from the AP's
+      client list (passed in router state).
+    - Alert detail: Threats › AP (linked) › alert type.
+    - Device page: Devices › name.
+  - **Related entities:** AP detail has a **Handshakes** tab (count badge; the shared cached
+    list filtered to the AP; "Open in Handshakes" → `/handshakes?bssid=`; the empty state
+    points to "Watch for handshakes"), next to its existing Rogue Alerts tab.
+  - **404s** were already themed (antd `Result`, F1); detail pages have their own not-found
+    states (U2, U4).
+  - **Fixed along the way:** an antd warning on AP and client detail (a `Descriptions` item
+    with `span={3}` doesn't fit the 2-column layout); now `span="filled"`.
+  - **Verified:**
+    - `/offensive-tools?attack=wps&bssid=…&device_id=1` → `/attacks` with WPS selected and the
+      BSSID filled; the sidebar shows "Attacks".
+    - AP detail: breadcrumb, and "Handshakes 1" listing the captured one.
+    - Client opened from the AP: Access points › AP › MAC with working links.
+    - Alert, device and 404 pages as above.
 
 ## Phase 3 — Data tables
 
@@ -750,3 +773,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   any start.
 - **2026-12-03 — W4.** Command palette: switch scope, start / stop capture per device, stop
   everything on a device (confirmed, per-type stop), open device, theme.
+- **2026-12-03 — W5.** "Attacks" (with `/offensive-tools` redirect), breadcrumbs on detail
+  pages, AP detail Handshakes tab, Descriptions span fix.

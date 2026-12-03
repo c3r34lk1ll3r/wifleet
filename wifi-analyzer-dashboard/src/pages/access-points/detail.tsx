@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useGetIdentity } from "@refinedev/core";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -63,7 +63,10 @@ import { AccessPointDetail, AccessPointDetailResponse, ConnectedClient } from ".
 import { getSignalColor, formatBytes, formatDuration } from "../../utils/formatters";
 import { severityTone, SIGNAL_THRESHOLDS, toneTagColor, useSemanticColors, type Severity } from "../../theme/semantic";
 import { SeverityIcon } from "../../components/SeverityIcon";
-import { attackLink } from "../../utils/deepLinks";
+import { attackLink, handshakesForApLink } from "../../utils/deepLinks";
+import { NO_HANDSHAKES, useHandshakes } from "../../hooks/queries";
+import type { Handshake } from "../../types/handshake";
+import { DevicesTag } from "../../components/DeviceScope";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { DetailLoadError } from "../../components/DetailLoadError";
 import { getErrorMessage } from "../../utils/errors";
@@ -119,6 +122,12 @@ export const AccessPointDetailPage: React.FC = () => {
   const [mapViewMode, setMapViewMode] = useState<"scatter" | "geo">("geo");
   const [addingToWhitelist, setAddingToWhitelist] = useState(false);
   const [relatedAlerts, setRelatedAlerts] = useState<RogueAlert[]>([]);
+  // [W5] Handshakes from this AP, from the shared fan-out list.
+  const allHandshakes = useHandshakes().data ?? NO_HANDSHAKES;
+  const apHandshakes = useMemo(
+    () => allHandshakes.filter((h) => h.ap_mac?.toLowerCase() === bssid?.toLowerCase()),
+    [allHandshakes, bssid],
+  );
   const [alertsLoading, setAlertsLoading] = useState(false);
 
   const loadAccessPointDetail = async () => {
@@ -214,7 +223,8 @@ export const AccessPointDetailPage: React.FC = () => {
         <Button
           type="link"
           icon={<EyeOutlined />}
-          onClick={() => navigate(`/clients/${encodeURIComponent(record.mac_address)}`)}
+          // [W5] Tell the client page where we came from (breadcrumb AP › client).
+          onClick={() => navigate(`/clients/${encodeURIComponent(record.mac_address)}`, { state: { fromAp: { bssid: apDetail?.bssid, ssid: apDetail?.ssid } } })}
         >
           Details
         </Button>
@@ -329,7 +339,7 @@ export const AccessPointDetailPage: React.FC = () => {
   return (
     <PageContainer>
         <PageHeader
-          back={{ label: "Access points", onClick: () => navigate("/access-points") }}
+          breadcrumb={[{ title: "Access points", to: "/access-points" }, { title: apDetail.ssid || apDetail.bssid }]}
           icon={<WifiOutlined />}
           title={<>
             {apDetail.ssid || <Text type="secondary" italic>Hidden Network</Text>}
@@ -502,7 +512,7 @@ export const AccessPointDetailPage: React.FC = () => {
                   <Text type="secondary" style={{ marginLeft: 8 }}>({dayjs(apDetail.last_seen).fromNow()})</Text>
                 </Descriptions.Item>
                 {detectedBy.length > 0 && (
-                  <Descriptions.Item label="Detected by devices" span={3}>
+                  <Descriptions.Item label="Detected by devices" span="filled">
                     <Space wrap>
                       {detectedBy.map((id, i) => (
                         <Tag key={id} color="blue" style={{ borderLeft: `4px solid ${sc.series(i)}` }}>
@@ -846,6 +856,31 @@ export const AccessPointDetailPage: React.FC = () => {
               />
             </Card>
           </>) },
+          // [W5] This AP's captured handshakes (shared cached list, filtered).
+          { key: "handshakes", label: (
+            <span>
+              Handshakes {apHandshakes.length > 0 && <Tag color="green" style={{ marginLeft: 4 }}>{apHandshakes.length}</Tag>}
+            </span>
+          ), children: (
+            <Card
+              title={`Handshakes captured from ${apDetail.bssid}`}
+              extra={<Button size="small" onClick={() => navigate(handshakesForApLink(apDetail.bssid))}>Open in Handshakes</Button>}
+            >
+              <Table
+                dataSource={apHandshakes}
+                rowKey="id"
+                pagination={{ pageSize: 10 }}
+                locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No handshake from this AP yet. Use ⋯ › Watch for handshakes on the Access Points list to listen on its channel." /> }}
+                columns={[
+                  { title: "Client", dataIndex: "client_mac", key: "client", render: (m: string) => <Text code>{m}</Text> },
+                  { title: "Capture", dataIndex: "capture_type", key: "capture", render: (t: string) => <Tag color={t === "full" ? "green" : "orange"}>{t}</Tag> },
+                  { title: "MIC", dataIndex: "mic", key: "mic" },
+                  { title: "Device", key: "device", render: (_: unknown, h: Handshake) => <DevicesTag ids={h._device_id !== undefined ? [h._device_id] : []} /> },
+                  { title: "Captured", dataIndex: "timestamp", key: "ts", render: (t: string) => <RelativeTime value={t} /> },
+                ]}
+              />
+            </Card>
+          ) },
           { key: "clients", label: "Connected Clients", children: (<>
             <Card title={`Connected Clients (${apDetail.connected_clients.length})`}>
               <Table

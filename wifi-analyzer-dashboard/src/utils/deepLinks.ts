@@ -15,12 +15,12 @@ const qs = (params: Record<string, string | number | undefined | null>) => {
   return p.toString();
 };
 
-/** Offensive Tools with an attack tab pre-filled (deauth by default). */
+/** Attacks page with an attack pre-filled (deauth by default). */
 export const attackLink = (
   ap: TargetAp,
   opts: { attack?: string; client?: string; deviceId?: number } = {},
 ) =>
-  `/offensive-tools?${qs({
+  `/attacks?${qs({
     attack: opts.attack ?? "deauth",
     bssid: ap.bssid,
     ssid: ap.ssid,

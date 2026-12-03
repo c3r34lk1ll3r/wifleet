@@ -95,10 +95,10 @@ export const ActiveOperationsDrawer: React.FC<{ open: boolean; onClose: () => vo
           size="small"
           onClick={() => {
             onClose();
-            navigate("/offensive-tools");
+            navigate("/attacks");
           }}
         >
-          Open Offensive Tools
+          Open Attacks
         </Button>
       }
     >

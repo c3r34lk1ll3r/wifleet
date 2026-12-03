@@ -77,6 +77,7 @@ export const ClientDetailPage: React.FC = () => {
   const { clientMac } = useParams<{ clientMac: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const fromAp = (location.state as { fromAp?: { bssid?: string; ssid?: string } } | null)?.fromAp;
   const routeDeviceId: number | undefined = (location.state as any)?.deviceId;
   const { data: user } = useGetIdentity<AuthUser>();
   const [loading, setLoading] = useState(false);
@@ -293,7 +294,14 @@ export const ClientDetailPage: React.FC = () => {
   return (
     <PageContainer>
         <PageHeader
-          back={{ label: "Clients", onClick: () => navigate("/clients") }}
+          // [W5] Came from an AP's client list: Access points › AP › client.
+          breadcrumb={fromAp?.bssid
+            ? [
+                { title: "Access points", to: "/access-points" },
+                { title: fromAp.ssid || fromAp.bssid, to: `/access-points/${encodeURIComponent(fromAp.bssid)}` },
+                { title: clientDetail.client_mac },
+              ]
+            : [{ title: "Clients", to: "/clients" }, { title: clientDetail.client_mac }]}
           icon={<UserOutlined />}
           title="Client Device"
           subtitle={<>
@@ -410,11 +418,11 @@ export const ClientDetailPage: React.FC = () => {
                 <Descriptions.Item label="Last Seen">
                   {dayjs(clientDetail.last_seen).fromNow()}
                 </Descriptions.Item>
-                <Descriptions.Item label="Last Connected AP" span={3}>
+                <Descriptions.Item label="Last Connected AP" span="filled">
                   {clientDetail.last_connected_ap || "N/A"}
                 </Descriptions.Item>
                 {detectedBy.length > 0 && (
-                  <Descriptions.Item label="Detected by devices" span={3}>
+                  <Descriptions.Item label="Detected by devices" span="filled">
                     <Space wrap>
                       {detectedBy.map((id, i) => (
                         <Tag key={id} color="blue" style={{ borderLeft: `4px solid ${sc.series(i)}` }}>

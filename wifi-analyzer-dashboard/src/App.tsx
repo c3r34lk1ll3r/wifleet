@@ -7,7 +7,7 @@ import routerBindings, {
   UnsavedChangesNotifier,
   DocumentTitleHandler,
 } from "@refinedev/react-router";
-import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from "react-router-dom";
 import { App as AntdApp, Spin } from "antd";
 // [C11] Semantic icons: KeyOutlined for handshakes, CompassOutlined for rogue AP
 import { DashboardOutlined, SettingOutlined, WifiOutlined, RadarChartOutlined, ThunderboltOutlined, UserOutlined, ApiOutlined, WarningOutlined, EyeOutlined, SafetyCertificateOutlined, KeyOutlined, CompassOutlined, BarChartOutlined, FileTextOutlined, DesktopOutlined } from "@ant-design/icons";
@@ -40,6 +40,12 @@ const ProbesPage = lazy(() => import("./pages/probes").then(m => ({ default: m.P
 const ClientsPage = lazy(() => import("./pages/clients").then(m => ({ default: m.ClientsPage })));
 const ClientDetailPage = lazy(() => import("./pages/clients/detail").then(m => ({ default: m.ClientDetailPage })));
 const HandshakesPage = lazy(() => import("./pages/handshakes").then(m => ({ default: m.HandshakesPage })));
+/** [W5] Old path → new path, keeping ?query (deep links, bookmarks). */
+const RedirectKeepingQuery: React.FC<{ to: string }> = ({ to }) => {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+};
+
 const OffensiveToolsPage = lazy(() => import("./pages/offensive-tools").then(m => ({ default: m.OffensiveToolsPage })));
 const RogueAPPage = lazy(() => import("./pages/rogue-ap").then(m => ({ default: m.RogueAPPage })));
 const SpectrumAnalysisPage = lazy(() => import("./pages/spectrum-analysis").then(m => ({ default: m.SpectrumAnalysisPage })));
@@ -167,10 +173,11 @@ function App() {
                   meta: { label: "Offensive", icon: <ThunderboltOutlined /> },
                 },
                 {
-                  name: "offensive-tools",
-                  list: "/offensive-tools",
+                  // [W5] "Attacks" (was "Offensive Tools"); /offensive-tools redirects.
+                  name: "attacks",
+                  list: "/attacks",
                   meta: {
-                    label: "Offensive Tools",
+                    label: "Attacks",
                     icon: <ThunderboltOutlined />,
                     parent: "offensive",
                   },
@@ -250,7 +257,8 @@ function App() {
                   <Route path="/defense/alerts/:alertId" element={<AlertDetailPage />} />
                   <Route path="/defense/config" element={<DefenseConfigPage />} />
                   <Route path="/defense/siem" element={<SiemConnectorsPage />} />
-                  <Route path="/offensive-tools" element={<OffensiveToolsPage />} />
+                  <Route path="/attacks" element={<OffensiveToolsPage />} />
+                  <Route path="/offensive-tools" element={<RedirectKeepingQuery to="/attacks" />} />
                   <Route path="/rogue-ap" element={<RogueAPPage />} />
                   <Route path="/reports" element={<ReportsPage />} />
                   <Route path="/devices" element={<DevicesPage />} />

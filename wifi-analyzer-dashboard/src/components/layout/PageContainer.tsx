@@ -9,7 +9,8 @@
 //   optional extra content (stat rows, notices) inside the same card.
 
 import React from "react";
-import { Button, Card, Space, Typography } from "antd";
+import { Breadcrumb, Button, Card, Space, Typography } from "antd";
+import { Link } from "react-router-dom";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { DeviceHealthBanner } from "../DeviceHealth";
 
@@ -36,13 +37,20 @@ export interface PageHeaderProps {
   extra?: React.ReactNode;
   /** Renders a "← label" link above the title. */
   back?: { label: string; onClick: () => void };
+  /** [W5] Where this page sits (e.g. Access points › HomeNet › client); replaces `back`. */
+  breadcrumb?: { title: React.ReactNode; to?: string }[];
   /** Extra content inside the header card, under the title row. */
   children?: React.ReactNode;
 }
 
-export const PageHeader: React.FC<PageHeaderProps> = ({ title, icon, subtitle, extra, back, children }) => (
+export const PageHeader: React.FC<PageHeaderProps> = ({ title, icon, subtitle, extra, back, breadcrumb, children }) => (
   <Card className="page-header">
-    {back && (
+    {breadcrumb ? (
+      <Breadcrumb
+        style={{ marginBottom: 8 }}
+        items={breadcrumb.map((b) => ({ title: b.to ? <Link to={b.to}>{b.title}</Link> : b.title }))}
+      />
+    ) : back && (
       <Button
         type="link"
         icon={<ArrowLeftOutlined />}

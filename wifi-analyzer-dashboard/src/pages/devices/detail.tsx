@@ -54,7 +54,7 @@ export const DeviceDetailPage: React.FC = () => {
   return (
     <PageContainer health={false}>
       <PageHeader
-        back={back}
+        breadcrumb={[{ title: "Devices", to: "/devices" }, { title: device.name }]}
         icon={<DesktopOutlined />}
         title={device.name}
         subtitle={<Space size={12} wrap>{status}<span>{device.api_url}</span></Space>}

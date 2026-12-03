@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useParams, useNavigate, useLocation } from "react-router-dom";
+import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { useGetIdentity } from "@refinedev/core";
 import {
   Card,
   Typography,
+  Breadcrumb,
   Button,
   Space,
   Tag,
@@ -295,14 +296,17 @@ export const AlertDetailPage: React.FC = () => {
           }}
         >
           <div style={{ minWidth: 0 }}>
-            <Button
-              icon={<ArrowLeftOutlined />}
-              onClick={() => navigate("/defense/threats")}
-              type="text"
-              style={{ marginBottom: 8, padding: "0 4px" }}
-            >
-              Back to Threats
-            </Button>
+            {/* [W5] Threats › AP › this alert (the AP links to its page). */}
+            <Breadcrumb
+              style={{ marginBottom: 8 }}
+              items={[
+                { title: <Link to="/defense/threats">Threats</Link> },
+                ...(alert.bssid && alert.bssid.includes(":")
+                  ? [{ title: <Link to={`/access-points/${encodeURIComponent(alert.bssid)}`}>{alert.ssid || alert.bssid}</Link> }]
+                  : []),
+                { title: typeInfo?.label ?? alert.alert_type },
+              ]}
+            />
             <div
               style={{
                 display: "flex",
