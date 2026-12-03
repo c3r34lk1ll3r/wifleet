@@ -42,6 +42,9 @@ export const ClientsPage: React.FC = () => {
   // [F5] Shared query: refreshed by new_access_point events from this device
   // (WebSocketContext invalidates it), by Refresh, and after deletes.
   const clientsQuery = useClients(selectedDeviceId, { enabled: !devicesLoading });
+  // [T2] A new scope or a Refresh click shows every current row (no "+N new").
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const scopeKey = selectedDeviceId ?? "all";
   const clients = clientsQuery.data ?? NO_CLIENTS;
   useQueryErrorToast(clientsQuery, "Failed to load client data");
   const loadClientData = () => void queryClient.invalidateQueries({ queryKey: ["clients"] });
@@ -205,7 +208,7 @@ export const ClientsPage: React.FC = () => {
                 Delete All
               </Button>
             </Popconfirm>
-            <Button type="primary" icon={<ReloadOutlined />} onClick={() => void clientsQuery.refetch()} loading={clientsQuery.isFetching}>
+            <Button type="primary" icon={<ReloadOutlined />} onClick={() => { setRefreshNonce((n) => n + 1); void clientsQuery.refetch(); }} loading={clientsQuery.isFetching}>
               Refresh
             </Button>
         </>}
@@ -216,7 +219,9 @@ export const ClientsPage: React.FC = () => {
           rows={clients}
           rowKey="client_mac"
           columns={clientColumns}
-          loading={clientsQuery.isLoading}
+          loading={clientsQuery.isPending}
+          live
+          liveResetKey={`${scopeKey}:${refreshNonce}`}
           emptyText={emptyText}
           search={{ placeholder: "Search MAC or vendor", text: (c) => `${c.client_mac} ${c.vendor ?? ""}` }}
           filters={filters}

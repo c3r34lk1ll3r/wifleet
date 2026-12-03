@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Card,
   Typography,
@@ -47,6 +47,9 @@ export const ProbesPage: React.FC = () => {
   // [F5] Shared query. The agent sends no event for probes, so this page
   // refreshes on Refresh (and on focus / remount once the data is stale).
   const probesQuery = useProbes(selectedDeviceId, { enabled: !devicesLoading });
+  // [T2] A new scope or a Refresh click shows every current row (no "+N new").
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const scopeKey = selectedDeviceId ?? "all";
   const probes = probesQuery.data ?? NO_PROBES;
   useQueryErrorToast(probesQuery, "Failed to load probes");
 
@@ -203,7 +206,7 @@ export const ProbesPage: React.FC = () => {
               <Button
                 type="primary"
                 icon={<ReloadOutlined />}
-                onClick={() => void probesQuery.refetch()}
+                onClick={() => { setRefreshNonce((n) => n + 1); void probesQuery.refetch(); }}
                 loading={probesQuery.isFetching}
               >
                 Refresh
@@ -258,7 +261,9 @@ export const ProbesPage: React.FC = () => {
             rows={probes}
             rowKey={(record) => `${record.client_mac}-${record.timestamp}-${record.sequence_number}`}
             columns={probeColumns}
-            loading={probesQuery.isLoading}
+            loading={probesQuery.isPending}
+          live
+          liveResetKey={`${scopeKey}:${refreshNonce}`}
             emptyText={emptyText}
             search={{ placeholder: "Search client MAC or SSID", text: (p) => `${p.client_mac} ${p.ssid ?? ""}` }}
             filters={filters}

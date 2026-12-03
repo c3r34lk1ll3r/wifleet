@@ -7,8 +7,12 @@
 // - Sticky header; CSV / JSON export of the filtered rows (all pages).
 // - Skeleton only on the first load; an empty state that says why (filters
 //   vs. the caller's text, e.g. offline devices).
+// - [T2] `live`: rows that arrive later (live events) wait behind a
+//   "+N new · Show" pill instead of jumping into the table under the cursor;
+//   a Live switch freezes the view entirely. Existing rows still update in
+//   place while live. `liveResetKey` (scope, Refresh) starts a fresh view.
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Button,
@@ -19,6 +23,7 @@ import {
   Segmented,
   Skeleton,
   Space,
+  Switch,
   Table,
   Tag,
   Tooltip,
@@ -80,6 +85,10 @@ export interface DataTableProps<T> {
   rowSelection?: TableProps<T>["rowSelection"];
   onRow?: TableProps<T>["onRow"];
   scrollX?: number;
+  /** [T2] Hold back rows that arrive later behind a "+N new" pill. */
+  live?: boolean;
+  /** [T2] Changing it (device scope, a Refresh click) shows all current rows. */
+  liveResetKey?: string | number;
 }
 
 export function DataTable<T extends object>({
@@ -97,6 +106,8 @@ export function DataTable<T extends object>({
   rowSelection,
   onRow,
   scrollX = 900,
+  live = false,
+  liveResetKey,
 }: DataTableProps<T>) {
   const [params, setParams] = useSearchParams();
   const [settings, setSettingsState] = useState<Settings>(() => loadSettings(id));
@@ -136,15 +147,51 @@ export function DataTable<T extends object>({
   // ── Rows ───────────────────────────────────────────────────────────────────
   const filterState = filters.map((f) => [f, selected(f.key)] as const);
   const filterSig = filterState.map(([f, v]) => `${f.key}=${v.join(",")}`).join("&");
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return rows.filter((r) => {
+  const passes = useCallback(
+    (r: T) => {
+      const q = query.trim().toLowerCase();
       if (q && search && !search.text(r).toLowerCase().includes(q)) return false;
       return filterState.every(([f, values]) => values.length === 0 || values.some((v) => f.match(r, v)));
-    });
+    },
     // filterState is derived from filterSig.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, query, filterSig, search]);
+    [query, filterSig, search],
+  );
+
+  // [T2] Live view: `known` = keys the user has been shown; `frozen` = the
+  // rows on screen when live updates were paused.
+  const keyOf = useCallback(
+    (r: T) => (typeof rowKey === "function" ? rowKey(r) : String((r as Record<string, unknown>)[rowKey])),
+    [rowKey],
+  );
+  const [known, setKnown] = useState<Set<string> | null>(null);
+  const [frozen, setFrozen] = useState<T[] | null>(null);
+  useEffect(() => {
+    setKnown(null);
+    setFrozen(null);
+  }, [liveResetKey]);
+  useEffect(() => {
+    if (live && known === null && !loading) setKnown(new Set(rows.map(keyOf)));
+  }, [live, known, loading, rows, keyOf]);
+
+  const source = live && frozen ? frozen : rows;
+  const shown = useMemo(
+    () => source.filter((r) => passes(r) && (!live || known === null || known.has(keyOf(r)))),
+    [source, passes, live, known, keyOf],
+  );
+  // New rows the filters would show; ones they'd hide join silently.
+  const pending = live && known ? rows.filter((r) => !known.has(keyOf(r)) && passes(r)) : [];
+  const showPending = () => {
+    setKnown(new Set(rows.map(keyOf)));
+    if (frozen) setFrozen(rows);
+  };
+  const setPaused = (paused: boolean) => {
+    if (paused) setFrozen(rows.filter((r) => known?.has(keyOf(r)) ?? true));
+    else {
+      setFrozen(null);
+      setKnown(new Set(rows.map(keyOf)));
+    }
+  };
 
   // ── Columns ────────────────────────────────────────────────────────────────
   const hideable = columns.filter((c) => c.key !== "actions" && typeof c.title === "string");
@@ -184,7 +231,20 @@ export function DataTable<T extends object>({
           />
         )}
         {toolbar}
+        {pending.length > 0 && (
+          <Button size="small" type="primary" shape="round" onClick={showPending} aria-live="polite">
+            +{pending.length} new · Show
+          </Button>
+        )}
         <div style={{ flex: 1 }} />
+        {live && (
+          <Tooltip title={frozen ? "Paused: the table doesn't change until you resume" : "New rows wait behind a pill; existing rows update in place"}>
+            <Space size={6}>
+              <Switch size="small" checked={!frozen} onChange={(on) => setPaused(!on)} aria-label="Live updates" />
+              <Text type="secondary" style={{ fontSize: 12 }}>{frozen ? "Paused" : "Live"}</Text>
+            </Space>
+          </Tooltip>
+        )}
         <Popover trigger="click" placement="bottomRight" title="Columns" content={columnPicker}>
           <Tooltip title="Columns">
             <Button icon={<SettingOutlined />} aria-label="Choose columns" />
@@ -268,8 +328,9 @@ export function DataTable<T extends object>({
             showSizeChanger: true,
             pageSizeOptions: [10, 20, 50, 100],
             onShowSizeChange: (_, size) => setSettings({ pageSize: size }),
+            // "of" only when filters hide rows; held-back live rows have the pill.
             showTotal: (total) =>
-              total === rows.length ? `${total} ${noun}` : `${total} of ${rows.length} ${noun}`,
+              activeFilterCount > 0 ? `${total} of ${rows.filter((r) => !live || !known || known.has(keyOf(r))).length} ${noun}` : `${total} ${noun}`,
           }}
         />
       )}

@@ -698,9 +698,24 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     - The CSV had the 2 filtered rows with header and devices "Sensor A; Sensor B".
     - Clients (associated), Probes (broadcast) and Handshakes (full) chips filter and set
       the URL.
-- [ ] **T2 — Calm live updates (S, needs F5).** New rows go into a "+12 new · show" pill instead of
+- [x] **T2 — Calm live updates (S, needs F5).** New rows go into a "+12 new · show" pill instead of
   re-sorting the table under the cursor, and a *Pause live updates* toggle stops polling. Use this
   on the AP, Client and Probe tables.
+  **Done (2026-12-03):** `DataTable`'s `live` mode, on the AP, Client and Probe tables.
+  - **Pill:** rows that arrive after the view was drawn (live events refetch the list) wait
+    behind a **"+N new · Show"** pill instead of being inserted under the cursor. Existing
+    rows still update in place; removed rows disappear. New rows the current filters would
+    hide join silently.
+  - **Live / Paused switch:** paused freezes the view entirely (no inserts, no value
+    changes) while the pill keeps counting; resuming shows everything. There is no polling to
+    stop on these pages (live events drive them), so the view is what pauses.
+  - **Fresh view:** a new device scope or a Refresh click shows every current row
+    (`liveResetKey`). The snapshot is taken when the first load ends (`isPending`, so a
+    briefly disabled query doesn't make everything "new").
+  - **Verified with live events from a mock agent:**
+    - 3 new APs → "+3 new · Show", table still at 15; Show → 18.
+    - Paused, 2 more → still 18 with "+2 new"; resumed → 20, no pill.
+    - 1 more then Refresh → 21, no pill.
 - [ ] **T3 — Consistent cells (S).** Signal bars with dBm, MAC address with OUI vendor
   (`utils/oui.ts` exists) and copy button, band tag, and relative time with an absolute-time
   tooltip. Move the Actions column to the end, and make icon-only actions a ⋯ menu.
@@ -805,3 +820,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 - **2026-12-03 — T1.** Shared `DataTable`: URL-synced search + filter chips, remembered page
   size / columns / density, sticky header, CSV / JSON export; AP, client, probe, handshake
   lists.
+- **2026-12-03 — T2.** Calm live updates: "+N new · Show" pill and Live / Paused switch on the
+  AP, client and probe tables.

@@ -48,6 +48,9 @@ export const AccessPointsPage: React.FC = () => {
   // [F5] Shared query: refreshed by new_access_point events from this device
   // (WebSocketContext invalidates it), by Refresh, and after deletes.
   const apsQuery = useAccessPoints(selectedDeviceId, { enabled: !devicesLoading });
+  // [T2] A new scope or a Refresh click shows every current row (no "+N new").
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const scopeKey = selectedDeviceId ?? "all";
   const accessPoints = apsQuery.data ?? NO_APS;
   useQueryErrorToast(apsQuery, "Failed to load access points");
   // Deletes change the 'all' scope (and the dashboard) too: invalidate every scope.
@@ -242,7 +245,7 @@ export const AccessPointsPage: React.FC = () => {
               <Button
                 type="primary"
                 icon={<ReloadOutlined />}
-                onClick={() => void apsQuery.refetch()}
+                onClick={() => { setRefreshNonce((n) => n + 1); void apsQuery.refetch(); }}
                 loading={apsQuery.isFetching}
               >
                 Refresh
@@ -255,7 +258,9 @@ export const AccessPointsPage: React.FC = () => {
           rows={accessPoints}
           rowKey="bssid"
           columns={columns}
-          loading={apsQuery.isLoading}
+          loading={apsQuery.isPending}
+          live
+          liveResetKey={`${scopeKey}:${refreshNonce}`}
           emptyText={emptyText}
           search={{
             placeholder: "Search SSID or BSSID",
