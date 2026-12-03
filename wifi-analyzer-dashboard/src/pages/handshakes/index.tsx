@@ -419,7 +419,7 @@ export const HandshakesPage: React.FC = () => {
                   style={{ padding: "4px 12px", fontSize: 13, borderRadius: 6 }}
                 >
                   <strong>{item.name}</strong>
-                  <span style={{ marginLeft: 8, opacity: 0.85 }}>· {item.count}</span>
+                  <span style={{ marginLeft: 8 }}>· {item.count}</span>
                 </Tag>
               ))}
             </Space>

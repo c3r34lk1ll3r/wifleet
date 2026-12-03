@@ -62,7 +62,7 @@ export const ChooseDevice: React.FC<{ what: string; bare?: boolean }> = ({ what,
         </Text>
         <Space wrap>
           {devices.map((d) => (
-            <Button key={d.id} type="primary" ghost onClick={() => setScope(d.id)} loading={loading}>
+            <Button key={d.id} onClick={() => setScope(d.id)} loading={loading}>
               {d.name}
             </Button>
           ))}

@@ -17,14 +17,17 @@ export type Tone = "good" | "warning" | "serious" | "critical" | "info" | "neutr
 export type Accent = "blue" | "purple" | "cyan" | "geekblue" | "magenta" | "red" | "volcano";
 
 /** Mark/fill colour for a tone (icons, bars, borders that carry meaning). */
+// [R3] Tones are used as text, icons and dots, so they use antd's *Text
+// variants, which meet WCAG AA as text (4.5:1) in both themes; the plain
+// fills (#52c41a, #faad14, …) fail even the 3:1 non-text minimum on white.
 export const toneColor = (tone: Tone, t: GlobalToken): string => {
   switch (tone) {
-    case "good": return t.colorSuccess;
-    case "warning": return t.colorWarning;
-    case "serious": return t.orange6;
-    case "critical": return t.colorError;
-    case "info": return t.colorPrimary;
-    case "neutral": return t.colorTextTertiary;
+    case "good": return t.colorSuccessText;
+    case "warning": return t.colorWarningText;
+    case "serious": return t.orange8;
+    case "critical": return t.colorErrorText;
+    case "info": return t.colorPrimaryText;
+    case "neutral": return t.colorTextSecondary;
   }
 };
 
@@ -64,15 +67,18 @@ export const toneTagColor = (tone: Tone): string => {
   }
 };
 
+// [R3] Accents also colour numbers and labels: in dark mode use one shade
+// lighter (the -6 dark shades are 2–3.5:1 on the dark surface).
 export const accentColor = (accent: Accent, t: GlobalToken): string => {
+  const dark = isDarkToken(t);
   switch (accent) {
-    case "blue": return t.colorPrimary;
-    case "purple": return t.purple6;
-    case "cyan": return t.cyan6;
-    case "geekblue": return t.geekblue6;
-    case "magenta": return t.magenta6;
-    case "red": return t.red7;
-    case "volcano": return t.volcano6;
+    case "blue": return dark ? t.colorPrimaryText : t.colorPrimary;
+    case "purple": return dark ? t.purple7 : t.purple6;
+    case "cyan": return dark ? t.cyan7 : t.cyan6;
+    case "geekblue": return dark ? t.geekblue7 : t.geekblue6;
+    case "magenta": return dark ? t.magenta7 : t.magenta6;
+    case "red": return dark ? t.red7 : t.red7;
+    case "volcano": return dark ? t.volcano7 : t.volcano6;
   }
 };
 

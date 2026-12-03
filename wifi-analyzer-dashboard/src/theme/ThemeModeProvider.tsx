@@ -11,7 +11,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ConfigProvider, theme } from "antd";
-import { appTheme } from ".";
+import { DARK_A11Y, DARK_DANGER_TEXT, DARK_PRIMARY_TEXT, LIGHT_A11Y, TAG_TEXT_DARK, TAG_TEXT_LIGHT, appTheme } from ".";
 import { getToken, getProfileApi, saveProfileApi } from "../services/authApi";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -67,6 +67,15 @@ const ThemeDocumentSync: React.FC<{ resolved: ResolvedMode }> = ({ resolved }) =
       "--wf-shadow": token.boxShadowSecondary,
     };
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+    // [R3] Tag preset text that passes AA on its fill, per mode (index.css
+    // scopes the rules by [data-theme], so only the active map is set).
+    for (const preset of new Set([...Object.keys(TAG_TEXT_LIGHT), ...Object.keys(TAG_TEXT_DARK)])) {
+      const color = (resolved === "light" ? TAG_TEXT_LIGHT : TAG_TEXT_DARK)[preset];
+      if (color) root.style.setProperty(`--wf-tag-${preset}`, color);
+      else root.style.removeProperty(`--wf-tag-${preset}`);
+    }
+    root.style.setProperty("--wf-danger-text", DARK_DANGER_TEXT);
+    root.style.setProperty("--wf-primary-text", DARK_PRIMARY_TEXT);
   }, [resolved, token]);
   return null;
 };
@@ -99,13 +108,16 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const resolved: ResolvedMode = mode === "system" ? (systemDark ? "dark" : "light") : mode;
 
-  const themeConfig = useMemo(
-    () => ({
+  // [R3] Per-mode contrast overrides on top of the app theme.
+  const themeConfig = useMemo(() => {
+    const a11y = resolved === "dark" ? DARK_A11Y : LIGHT_A11Y;
+    return {
       ...appTheme,
+      token: { ...appTheme.token, ...a11y.token },
+      components: { ...appTheme.components, ...a11y.components },
       algorithm: resolved === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
-    }),
-    [resolved],
-  );
+    };
+  }, [resolved]);
 
   // The app calls antd's static message.* API (~180 call sites). Static calls
   // render outside the React tree, so they don't see this ConfigProvider and

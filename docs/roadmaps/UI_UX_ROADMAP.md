@@ -777,7 +777,7 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     - ⋯ opened the menu and stayed on the list; tapping a card opened the AP.
     - At 1440 px the table is back.
     - Console clean.
-- [ ] **R3 — Accessibility pass (S).** *Done except the contrast check, which waits for F2/F3.*
+- [x] **R3 — Accessibility pass (S).** *Done (contrast check 2026-12-03, below).*
   - [x] `aria-label` and a tooltip on every icon-only button (e.g. the AP list eye and delete).
     **Done:** 19 icon-only buttons across 9 files. A scan of every self-closing or empty
     `<Button icon=…>` in `src/` now finds none without an accessible name.
@@ -789,7 +789,43 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     device pill and dashboard device cards show "offline" / "Unreachable" text next to the dot.
   - [x] `autocomplete` attributes on the login and signup inputs. **Done:** `email`,
     `current-password`, `new-password`.
-  - Check contrast in both themes (run the `design:accessibility-review` skill after F2/F3).
+  - [x] Check contrast in both themes (`design:accessibility-review`, WCAG 2.1 AA 1.4.3 /
+    1.4.11). **Done (2026-12-03):** measured in the browser. Every visible text element's
+    colour is composited over its real background (transparent layers blended, opacity
+    applied); disabled controls are exempt.
+    - **Before**, on antd defaults, the failures came from tokens rather than single pages:
+
+      | Text | Light | Dark |
+      |---|---|---|
+      | Secondary / description grey | 3.35:1 | |
+      | `#1677ff` as text, and white on it | 4.1:1 | |
+      | White on `#ff4d4f` badges, red "Delete All" text | 3.27:1 | |
+      | Success "Connected" | 2.27:1 | |
+      | Tag presets (green / orange / volcano / …) | 3.3–4.4:1 | |
+      | Placeholders, and white on the unchecked Switch | 1.83:1 | |
+      | Blue text (links, selected menu, tabs) | | 2.5–3.55:1 |
+      | White on red | | 4.24:1 |
+      | Purple / geekblue tags and accents | | 2.2–4.2:1 |
+
+      The Switch track also failed 1.4.11 (non-text): 1.8:1 against white.
+    - **Fixes, all in `src/theme`** (no page-level colours):
+      - `LIGHT_A11Y` / `DARK_A11Y` token sets merged per mode by `ThemeModeProvider`:
+        - light: blue-7 / red-7 seeds, -8 success / warning text, 60–65% greys, 55%
+          placeholders;
+        - dark: blue / red split into a fill shade (white on it ≥ 5.2:1) and a text shade
+          (≥ 6.5:1), with Menu / Tabs / Radio / Pagination drawing the text shade;
+        - a darker unchecked Switch track; legible table empty text.
+      - Tag preset text per mode via `--wf-tag-*` (`TAG_TEXT_LIGHT` / `TAG_TEXT_DARK`).
+      - Outlined / ghost primary and danger buttons use the text shade in dark mode.
+      - `toneColor` uses antd's `*Text` variants (tones colour text, icons and dots).
+      - Accents take one shade lighter in dark mode.
+      - Choose-a-device buttons became default buttons.
+    - **After:** every text element passes on 14 pages in both themes (≈1,100 per theme):
+      dashboard, APs, clients, probes, handshakes, spectrum, attacks, rogue AP, devices,
+      threats, defense config, SIEM, reports, settings. Shades were picked from antd's
+      palettes by computed ratio, not by eye.
+    - *Not covered by this pass:* charts' categorical series (validated separately in F2;
+      legends and labels carry identity), and decorative icons beside text labels (exempt).
 
 ## Phase 5 — Maintainability (do these while touching each file)
 
@@ -867,3 +903,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   relative time) on the four capture tables; handshake actions in a ⋯ menu.
 - **2026-12-03 — R1 / R2.** R1 ticked (done by U3). Capture lists render as compact cards on
   phones.
+- **2026-12-03 — R3.** Contrast pass: per-theme token overrides, tag / button text shades,
+  tones on `*Text` variants; WCAG AA text contrast on 14 pages in light and dark.

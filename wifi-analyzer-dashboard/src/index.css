@@ -160,3 +160,32 @@ body {
   outline: 2px solid var(--wf-text-secondary);
   outline-offset: 1px;
 }
+
+/* [R3] Tag preset text that passes WCAG AA on its fill, per mode (colours in
+   src/theme, set as --wf-tag-* by ThemeDocumentSync). antd's own rule is more
+   specific, hence !important; solid tags (white on colour) are left alone. */
+[data-theme="light"] .ant-tag.ant-tag-green:not(.ant-tag-solid) { color: var(--wf-tag-green) !important; }
+[data-theme="light"] .ant-tag.ant-tag-cyan:not(.ant-tag-solid) { color: var(--wf-tag-cyan) !important; }
+[data-theme="light"] .ant-tag.ant-tag-orange:not(.ant-tag-solid) { color: var(--wf-tag-orange) !important; }
+[data-theme="light"] .ant-tag.ant-tag-gold:not(.ant-tag-solid) { color: var(--wf-tag-gold) !important; }
+[data-theme="light"] .ant-tag.ant-tag-volcano:not(.ant-tag-solid) { color: var(--wf-tag-volcano) !important; }
+[data-theme="light"] .ant-tag.ant-tag-lime:not(.ant-tag-solid) { color: var(--wf-tag-lime) !important; }
+[data-theme="light"] .ant-tag.ant-tag-success:not(.ant-tag-solid) { color: var(--wf-tag-success) !important; }
+[data-theme="light"] .ant-tag.ant-tag-warning:not(.ant-tag-solid) { color: var(--wf-tag-warning) !important; }
+[data-theme="dark"] .ant-tag.ant-tag-blue:not(.ant-tag-solid) { color: var(--wf-tag-blue) !important; }
+[data-theme="dark"] .ant-tag.ant-tag-processing:not(.ant-tag-solid) { color: var(--wf-tag-processing) !important; }
+[data-theme="dark"] .ant-tag.ant-tag-geekblue:not(.ant-tag-solid) { color: var(--wf-tag-geekblue) !important; }
+[data-theme="dark"] .ant-tag.ant-tag-purple:not(.ant-tag-solid) { color: var(--wf-tag-purple) !important; }
+[data-theme="dark"] .ant-tag.ant-tag-red:not(.ant-tag-solid) { color: var(--wf-tag-red) !important; }
+[data-theme="dark"] .ant-tag.ant-tag-error:not(.ant-tag-solid) { color: var(--wf-tag-error) !important; }
+[data-theme="dark"] .ant-tag.ant-tag-magenta:not(.ant-tag-solid) { color: var(--wf-tag-magenta) !important; }
+[data-theme="dark"] .ant-tag.ant-tag-volcano:not(.ant-tag-solid) { color: var(--wf-tag-volcano) !important; }
+
+/* [R3] Dark mode: primary / danger buttons that draw their fill colour as
+   text (outlined, ghost, text, link variants) use the lighter shade. */
+[data-theme="dark"] .ant-btn.ant-btn-color-dangerous:not(.ant-btn-variant-solid):not(:disabled) {
+  color: var(--wf-danger-text);
+}
+[data-theme="dark"] .ant-btn.ant-btn-color-primary:not(.ant-btn-variant-solid):not(:disabled) {
+  color: var(--wf-primary-text);
+}
