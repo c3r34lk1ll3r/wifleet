@@ -855,6 +855,12 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     - `ApOverviewTab.tsx`: stats, basic information, traffic.
     - `ApSignalTab.tsx`: RSSI chart, map / scatter and its toggle.
     - `ApRelatedTabs.tsx`: alerts, handshakes, clients, capabilities.
+  - `dashboard`: 905 → 281 lines (queries, scope, layout).
+    - `DashboardPanels.tsx`: stat tiles, charts, top APs + activity, rogue alerts,
+      capture devices, device status.
+    - `dashboardData.ts`: pure derivations, 9 unit tests.
+    - The band tile counted 6 GHz APs as 5 GHz; it now shows 6 GHz separately when
+      there are any.
 - [x] **M2 — Frontend tests.** Use Vitest and React Testing Library for the new shared pieces
   (`PageContainer`, device-scope context, `DataTable`, offline and empty states). Add a Playwright
   smoke script that repeats this audit: sign up, add an unreachable device, visit every route,
