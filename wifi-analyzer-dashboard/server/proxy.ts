@@ -1424,11 +1424,32 @@ router.post('/rogue/config', async (req: AuthenticatedRequest, res: Response) =>
   res.status(r.status).json(r.data);
 });
 
+// [M1 fix] Whitelist entries live per device (each agent has its own ids).
+// When the caller names a device (device_id in body or query), act on that
+// device only; the routes below used to ignore it and always fan out, which
+// duplicated "add to one device" on every device and made edit / delete fail
+// for entries that weren't on the first device.
+async function forwardToNamedDevice(
+  req: AuthenticatedRequest,
+  res: Response,
+  path: string,
+  method: string,
+  body: object,
+): Promise<boolean> {
+  if (extractDeviceId(req) === null) return false;
+  const device = resolveDevice(req, res);
+  if (!device) return true; // resolveDevice already answered 404
+  const r = await forwardAction(device, path, method, body);
+  res.status(r.status).json(r.data);
+  return true;
+}
+
 router.post('/rogue/whitelist', async (req: AuthenticatedRequest, res: Response) => {
   const devices = getEnabledDevices(req.user!.id);
   if (devices.length === 0) { res.status(404).json({ error: 'No devices configured' }); return; }
   const body = stripDeviceId(req.body);
-  // Fan-out to ALL enabled devices so every sensor shares the same whitelist
+  if (await forwardToNamedDevice(req, res, '/rogue/whitelist', 'POST', body)) return;
+  // No device named: fan out to ALL enabled devices so every sensor shares the same whitelist
   const results = await Promise.allSettled(devices.map(d => forwardAction(d, '/rogue/whitelist', 'POST', body)));
   const first = results[0];
   if (first.status === 'rejected' || !first.value.ok) {
@@ -1444,7 +1465,8 @@ router.put('/rogue/whitelist/:id', async (req: AuthenticatedRequest, res: Respon
   if (devices.length === 0) { res.status(404).json({ error: 'No devices configured' }); return; }
   const id = req.params.id as string;
   const body = stripDeviceId(req.body);
-  // Fan-out to ALL enabled devices — find matching entry on each and update it
+  if (await forwardToNamedDevice(req, res, `/rogue/whitelist/${id}`, 'PUT', body)) return;
+  // No device named: fan out to ALL enabled devices — find matching entry on each and update it
   if (devices.length === 1) {
     const r = await forwardAction(devices[0], `/rogue/whitelist/${id}`, 'PUT', body);
     res.status(r.status).json(r.data);
@@ -1486,6 +1508,7 @@ router.delete('/rogue/whitelist/:id', async (req: AuthenticatedRequest, res: Res
   const devices = getEnabledDevices(req.user!.id);
   if (devices.length === 0) { res.status(404).json({ error: 'No devices configured' }); return; }
   const id = req.params.id as string;
+  if (await forwardToNamedDevice(req, res, `/rogue/whitelist/${id}`, 'DELETE', {})) return;
   if (devices.length === 1) {
     const r = await forwardAction(devices[0], `/rogue/whitelist/${id}`, 'DELETE', {});
     res.status(r.status).json(r.data);

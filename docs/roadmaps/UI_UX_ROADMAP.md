@@ -832,6 +832,25 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 - [ ] **M1 — Split oversized pages** into section components, as was done for Rogue AP (B4):
   `defense/config`, `offensive-tools`, `access-points/detail`, `settings`, `dashboard`,
   `defense/alertDetail`.
+  **In progress (2026-12-03):**
+  - `settings`: already small since U4 (104 lines).
+  - `offensive-tools`: 1088 → 486 lines.
+    - `AttackForms.tsx`: the five forms.
+    - `AttackPanels.tsx`: running strip, launcher, history.
+    - `startSummary.ts` and `history.ts`: pure, 10 unit tests.
+  - `defense/config`: 1324 → a 56-line shell.
+    - `WhitelistTab.tsx` and `DetectionTab.tsx`: each owns its data.
+    - `detectionCatalog.tsx`: detector catalogue and `DetectionRow`.
+    - **Bug found while verifying:** the proxy's whitelist add / update / delete ignored
+      `device_id`.
+      - "Add to Sensor A" also added to every other device.
+      - "Add to all devices" added N copies per device.
+      - Edit and delete failed for entries not on the first device (entry ids are per
+        agent).
+      - Fix: they now act on the named device only, and keep the fan-out when none is
+        named.
+      - Verified per device with mock agents: one add each; edit / delete only on the
+        entry's device; unknown device 404.
 - [x] **M2 — Frontend tests.** Use Vitest and React Testing Library for the new shared pieces
   (`PageContainer`, device-scope context, `DataTable`, offline and empty states). Add a Playwright
   smoke script that repeats this audit: sign up, add an unreachable device, visit every route,
