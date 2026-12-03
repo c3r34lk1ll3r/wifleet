@@ -16,7 +16,9 @@ import {
   InputNumber,
   Select,
   Switch,
-  Tabs,
+  Collapse,
+  Descriptions,
+  Modal,
   Alert,
   Statistic,
   Table,
@@ -46,7 +48,6 @@ import {
   startAuthFloodAttack,
   startJamAttack,
   startWpsAttack,
-  stopAttackById,
 } from "../../services/attackApi";
 import { AttackInfo, AttackType, ActiveAttack } from "../../types/attack";
 import {
@@ -64,11 +65,13 @@ import { PageContainer, PageHeader } from "../../components/layout/PageContainer
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 import { deviceIdParam } from "../../utils/deepLinks";
 import { ChooseDevice } from "../../components/DeviceScope";
+import { OPERATION_LABELS, stopOperation } from "../../components/ActiveOperationsDrawer";
 import { NO_APS, NO_DEVICES, POLL, useAccessPoints, useActiveAttacks, useDeviceInfo, useDevices } from "../../hooks/queries";
 
 const { Text, Paragraph } = Typography;
 const { Option } = Select;
 
+const LEGAL_ACK_KEY = "wifleet.offensiveNotice.ack";
 const VALID_ATTACK_TABS = new Set(["deauth", "beacon_flood", "auth_flood", "jam", "wps"]);
 
 // Rogue-AP infrastructure that the agent's attack registry tracks but the
@@ -104,6 +107,12 @@ export const OffensiveToolsPage: React.FC = () => {
   // [F5] Shared fan-out AP list (BSSID pickers); live events keep it fresh.
   const accessPoints = useAccessPoints().data ?? NO_APS;
   const [attackHistory, setAttackHistory] = useState<AttackHistoryEntry[]>([]);
+  // [W2] Acknowledged once per browser; after that the notice is one line.
+  const [legalAcked, setLegalAcked] = useState(() => localStorage.getItem(LEGAL_ACK_KEY) === "1");
+  const acknowledgeLegal = () => {
+    localStorage.setItem(LEGAL_ACK_KEY, "1");
+    setLegalAcked(true);
+  };
   const [activeTab, setActiveTab] = useState<string>(() => {
     const t = searchParams.get("attack");
     return t && VALID_ATTACK_TABS.has(t) ? t : "deauth";
@@ -226,7 +235,55 @@ export const OffensiveToolsPage: React.FC = () => {
   const getManagedInterfaces = () =>
     deviceInfo ? deviceInfo.interfaces.filter(i => i.mode === 'managed').map(i => i.name) : [];
 
+  // [W2] Starting an attack is an outward RF action: validate the form, show
+  // what will happen (attack, device, interface, target, channel, duration)
+  // and only start on explicit confirmation.
   const handleStartAttack = async (attackType: AttackType, startFn: () => Promise<any>, form: FormInstance) => {
+    let values: Record<string, any>;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return; // the form shows what's missing
+    }
+    const bssid: string | undefined = values.bssid || values.target_bssid || undefined;
+    const ap = bssid ? accessPoints.find(a => a.bssid.toLowerCase() === String(bssid).toLowerCase()) : undefined;
+    const target =
+      attackType === "beacon_flood"
+        ? `${values.count ?? 50} fake APs${values.ssid ? ` named "${values.ssid}"` : " with random names"}`
+        : bssid
+          ? `${ap?.ssid ? `${ap.ssid} · ` : ""}${bssid}${attackType === "deauth" ? (values.client_mac ? ` → client ${values.client_mac}` : " → every client") : ""}`
+          : "Every AP in range";
+    const channel = values.channel ?? ap?.channel;
+    const duration =
+      attackType === "deauth" && values.count
+        ? `${values.count} packets`
+        : attackType === "wps"
+          ? "Until the PIN is found, or you stop it"
+          : "Continuous, until you stop it";
+    const rows: [string, React.ReactNode][] = [
+      ["Device", selectedDeviceName ?? "—"],
+      ["Interface", values.interface],
+      ["Target", target],
+      ["Channel", channel ? String(channel) : "The interface's current channel"],
+      ["Duration", duration],
+    ];
+    Modal.confirm({
+      title: `Start ${AttackInfo[attackType].name}?`,
+      icon: <WarningOutlined />,
+      width: 520,
+      content: (
+        <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+          <Descriptions size="small" column={1} bordered items={rows.map(([label, children]) => ({ key: label, label, children }))} />
+          <Text type="secondary">Only against networks you own or are explicitly authorized to test.</Text>
+        </Space>
+      ),
+      okText: "Start attack",
+      okButtonProps: { danger: true },
+      onOk: () => launchAttack(attackType, startFn, form),
+    });
+  };
+
+  const launchAttack = async (attackType: AttackType, startFn: () => Promise<any>, form: FormInstance) => {
     if (!user) return;
     setActionLoading(attackType);
     const params = form.getFieldsValue();
@@ -281,15 +338,17 @@ export const OffensiveToolsPage: React.FC = () => {
     }
   };
 
-  const handleStopAttack = async (attackId: string, attackType: string, deviceId?: number) => {
+  // [W2] Each operation type stops through its own route (packet capture,
+  // rogue AP and DHCP clean up their interface state; see stopOperation).
+  const handleStopAttack = async (attackId: string, attackType: string, deviceId?: number, iface?: string | null) => {
     if (!user) return;
     setActionLoading(`stop-${attackId}`);
     try {
-      const response = await stopAttackById(attackId, deviceId);
+      const response = await stopOperation({ id: attackId, attack_type: attackType, interface: iface, _device_id: deviceId, started_at: "" });
       if (response && response.success === false) {
         message.error(response.message || `Failed to stop attack`);
       } else {
-        message.success(`${attackType} attack stopped`);
+        message.success(`${AttackInfo[attackType as AttackType]?.name ?? OPERATION_LABELS[attackType] ?? attackType} stopped`);
         setAttackHistory(markStoppedById(user.id, attackId, new Date().toISOString()));
         loadActiveAttacks();
       }
@@ -336,6 +395,8 @@ export const OffensiveToolsPage: React.FC = () => {
     startedAt: string;
     stoppedAt?: string;
     attackId?: string;
+    /** Running rows: the agent's interface (some types stop by interface). */
+    iface?: string | null;
   };
 
   const unifiedRows = React.useMemo<UnifiedRow[]>(() => {
@@ -351,7 +412,8 @@ export const OffensiveToolsPage: React.FC = () => {
     // matching history entry exists. Rogue-AP-family processes (mana / evil_twin
     // / dhcp_server) live on /rogue-ap and are filtered out here.
     for (const active of activeAttacksList) {
-      if (ROGUE_AP_FAMILY.has(active.attack_type)) continue;
+      // [W2] Rogue-AP-family processes are managed on /rogue-ap; the running
+      // strip still lists them (with a link) so it matches the header's count.
       seenAttackIds.add(active.id);
       const match = historyByAttackId.get(active.id);
       const params = match?.params as Record<string, any> | undefined;
@@ -369,6 +431,7 @@ export const OffensiveToolsPage: React.FC = () => {
         target: active.target ?? paramsTarget,
         startedAt: match?.startedAt ?? active.started_at,
         attackId: active.id,
+        iface: active.interface,
       });
     }
 
@@ -426,7 +489,7 @@ export const OffensiveToolsPage: React.FC = () => {
   // ── Attack Forms ─────────────────────────────────────────────────────────────
 
   const renderDeauthAttack = () => (
-    <Card>
+    <Card title={AttackInfo.deauth.name}>
       <Paragraph type="secondary">
         {AttackInfo.deauth.description}. Disconnects clients by sending deauthentication frames.
       </Paragraph>
@@ -475,7 +538,7 @@ export const OffensiveToolsPage: React.FC = () => {
   );
 
   const renderBeaconFloodAttack = () => (
-    <Card>
+    <Card title={AttackInfo.beacon_flood.name}>
       <Paragraph type="secondary">
         {AttackInfo.beacon_flood.description}. Creates fake networks to confuse WiFi scanners.
       </Paragraph>
@@ -524,7 +587,7 @@ export const OffensiveToolsPage: React.FC = () => {
   );
 
   const renderAuthFloodAttack = () => (
-    <Card>
+    <Card title={AttackInfo.auth_flood.name}>
       <Paragraph type="secondary">
         {AttackInfo.auth_flood.description}. Can exhaust AP resources and cause denial of service.
       </Paragraph>
@@ -591,7 +654,7 @@ export const OffensiveToolsPage: React.FC = () => {
   );
 
   const renderJamAttack = () => (
-    <Card>
+    <Card title={AttackInfo.jam.name}>
       <Paragraph type="secondary">
         {AttackInfo.jam.description}. Combines multiple techniques for maximum disruption.
       </Paragraph>
@@ -655,7 +718,7 @@ export const OffensiveToolsPage: React.FC = () => {
   );
 
   const renderWpsAttack = () => (
-    <Card>
+    <Card title={AttackInfo.wps.name}>
       <Paragraph type="secondary">
         {AttackInfo.wps.description}. Supports Pixie Dust attack for vulnerable routers.
       </Paragraph>
@@ -707,6 +770,103 @@ export const OffensiveToolsPage: React.FC = () => {
       </Form>
     </Card>
   );
+
+  // ── [W2] Layout helpers ─────────────────────────────────────────────────────
+  const LAUNCHERS: { key: "deauth" | "beacon_flood" | "auth_flood" | "jam" | "wps"; icon: React.ReactNode; line: string; render: () => React.ReactNode }[] = [
+    { key: "deauth", icon: <DisconnectOutlined />, line: "Disconnect clients from an AP (forces reconnects, e.g. to capture a handshake)", render: renderDeauthAttack },
+    { key: "beacon_flood", icon: <WifiOutlined />, line: "Advertise many fake networks", render: renderBeaconFloodAttack },
+    { key: "auth_flood", icon: <ThunderboltOutlined />, line: "Flood APs with authentication requests", render: renderAuthFloodAttack },
+    { key: "jam", icon: <StopOutlined />, line: "Disrupt a channel with deauth / beacon / CTS frames", render: renderJamAttack },
+    { key: "wps", icon: <KeyOutlined />, line: "Brute-force a WPS PIN (Pixie Dust when vulnerable)", render: renderWpsAttack },
+  ];
+  const monitorCount = getMonitorInterfaces().length;
+
+  const runningRows = unifiedRows.filter(r => r.status === "running");
+  const pastRows = unifiedRows.filter(r => r.status !== "running");
+
+  // Cell renderers shared by the running strip and the history table.
+  const renderType = (t: string) => {
+    const info = AttackInfo[t as AttackType];
+    return <Tag color="red" style={{ margin: 0 }}>{info?.name ?? OPERATION_LABELS[t] ?? t}</Tag>;
+  };
+  const renderDuration = (r: UnifiedRow) => {
+    const end = r.stoppedAt ? new Date(r.stoppedAt).getTime() : Date.now();
+    const secs = Math.max(0, Math.floor((end - new Date(r.startedAt).getTime()) / 1000));
+    if (secs < 60) return <Text>{secs}s</Text>;
+    if (secs < 3600) return <Text>{Math.floor(secs / 60)}m {secs % 60}s</Text>;
+    return <Text>{Math.floor(secs / 3600)}h {Math.floor((secs % 3600) / 60)}m</Text>;
+  };
+  const renderAction = (r: UnifiedRow) => {
+    if (r.status !== "running") return null;
+    if (ROGUE_AP_FAMILY.has(r.type)) {
+      return (
+        <Link to="/rogue-ap?from=offensive">
+          <Button size="small">→ Rogue AP</Button>
+        </Link>
+      );
+    }
+    if (!r.attackId) return <Text type="secondary">—</Text>;
+    return (
+      <Button
+        type="primary"
+        danger
+        icon={<StopOutlined />}
+        size="small"
+        loading={actionLoading === `stop-${r.attackId}`}
+        onClick={() => handleStopAttack(r.attackId!, r.type, r.deviceId, r.iface)}
+        aria-label={`Stop ${AttackInfo[r.type as AttackType]?.name ?? OPERATION_LABELS[r.type] ?? r.type}`}
+      >
+        Stop
+      </Button>
+    );
+  };
+
+  const historyColumns = [
+    {
+      title: "Type",
+      dataIndex: "type",
+      key: "type",
+      render: (t: string) => renderType(t),
+    },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      render: (st: UnifiedRow["status"]) => {
+        const colorMap = { running: "processing", stopped: "default", failed: "error" } as const;
+        return <Tag color={colorMap[st]}>{st.toUpperCase()}</Tag>;
+      },
+    },
+    {
+      title: "Target",
+      dataIndex: "target",
+      key: "target",
+      render: (target?: string) =>
+        target ? <Text type="secondary" style={{ fontSize: 12 }}>{target}</Text> : <Text type="secondary">—</Text>,
+    },
+    {
+      title: "Device",
+      dataIndex: "deviceName",
+      key: "deviceName",
+      render: (name?: string) => (name ? <Tag color="blue">{name}</Tag> : <Text type="secondary">—</Text>),
+    },
+    {
+      title: "Started",
+      dataIndex: "startedAt",
+      key: "startedAt",
+      render: (t: string) => <RelativeTime value={t} />,
+    },
+    {
+      title: "Duration",
+      key: "duration",
+      render: (_: unknown, r: UnifiedRow) => renderDuration(r),
+    },
+    {
+      title: "Action",
+      key: "action",
+      render: (_: unknown, r: UnifiedRow) => renderAction(r),
+    },
+  ];
 
   if (selectedDeviceId === undefined) {
     return (
@@ -776,181 +936,151 @@ export const OffensiveToolsPage: React.FC = () => {
 
         </PageHeader>
 
-        {/* Authorization warning */}
-        <Alert
-          title="⚠️ AUTHORIZED USE ONLY"
-          description="These tools are for authorized penetration testing and security research only. Unauthorized use against networks you don't own or have explicit permission to test is illegal and may result in criminal prosecution."
-          type="error"
-          showIcon
-          icon={<WarningOutlined />}
-        />
+        {/* [W2] Legal notice: in full until acknowledged, then one line. */}
+        {legalAcked ? (
+          <Alert
+            type="error"
+            showIcon
+            icon={<WarningOutlined />}
+            title="Authorized use only: test networks you own or have written permission to test."
+          />
+        ) : (
+          <Alert
+            title="⚠️ AUTHORIZED USE ONLY"
+            description="These tools are for authorized penetration testing and security research only. Unauthorized use against networks you don't own or have explicit permission to test is illegal and may result in criminal prosecution."
+            type="error"
+            showIcon
+            icon={<WarningOutlined />}
+            action={<Button size="small" danger onClick={acknowledgeLegal}>I understand</Button>}
+          />
+        )}
 
-        {/* Attack history (unified: running from agent + stopped/failed from local log) */}
-        <Card
-          size="small"
-          title={
-            <Space>
-              <HistoryOutlined />
-              <Text strong>Attack History</Text>
-              <Tag>{unifiedRows.length}</Tag>
-              {activeAttacksList.length > 0 && (
-                <Tag color="red">{activeAttacksList.length} running</Tag>
-              )}
-            </Space>
-          }
-          extra={
-            attackHistory.length > 0 ? (
-              <Popconfirm
-                title="Clear attack history?"
-                description="This only removes the local log — active attacks continue."
-                onConfirm={handleClearHistory}
-              >
-                <Button size="small" icon={<DeleteOutlined />}>Clear</Button>
-              </Popconfirm>
-            ) : null
-          }
-        >
-          {unifiedRows.length === 0 ? (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="No attacks launched yet"
-            />
-          ) : (
-            <Table
+        {/* [W2] Running attacks stay in view (sticky) with their Stop buttons. */}
+        {runningRows.length > 0 && (
+          <div style={{ position: "sticky", top: 0, zIndex: 10 }}>
+            <Card
               size="small"
-              rowKey="rowKey"
-              dataSource={unifiedRows}
-              pagination={{ pageSize: 10, showSizeChanger: false }}
-              scroll={{ x: 720 }}
-              columns={[
-                {
-                  title: "Type",
-                  dataIndex: "type",
-                  key: "type",
-                  render: (t: string) => {
-                    const info = AttackInfo[t as AttackType];
-                    return <Tag color="red">{info?.name || t.toUpperCase()}</Tag>;
-                  },
-                },
-                {
-                  title: "Status",
-                  dataIndex: "status",
-                  key: "status",
-                  render: (s: UnifiedRow["status"]) => {
-                    const colorMap = { running: "processing", stopped: "default", failed: "error" } as const;
-                    return <Tag color={colorMap[s]}>{s.toUpperCase()}</Tag>;
-                  },
-                },
-                {
-                  title: "Target",
-                  dataIndex: "target",
-                  key: "target",
-                  render: (target?: string) =>
-                    target ? (
-                      <Text type="secondary" style={{ fontSize: 12 }}>{target}</Text>
-                    ) : (
-                      <Text type="secondary">—</Text>
-                    ),
-                },
-                {
-                  title: "Device",
-                  dataIndex: "deviceName",
-                  key: "deviceName",
-                  render: (name?: string) =>
-                    name ? <Tag color="blue">{name}</Tag> : <Text type="secondary">—</Text>,
-                },
-                {
-                  title: "Started",
-                  dataIndex: "startedAt",
-                  key: "startedAt",
-                  render: (t: string) => <RelativeTime value={t} />,
-                },
-                {
-                  title: "Duration",
-                  key: "duration",
-                  render: (_: any, r: UnifiedRow) => {
-                    const end = r.stoppedAt ? new Date(r.stoppedAt).getTime() : Date.now();
-                    const secs = Math.max(0, Math.floor((end - new Date(r.startedAt).getTime()) / 1000));
-                    if (secs < 60) return <Text>{secs}s</Text>;
-                    if (secs < 3600) return <Text>{Math.floor(secs / 60)}m {secs % 60}s</Text>;
-                    const h = Math.floor(secs / 3600);
-                    const m = Math.floor((secs % 3600) / 60);
-                    return <Text>{h}h {m}m</Text>;
-                  },
-                },
-                {
-                  title: "Action",
-                  key: "action",
-                  render: (_: any, r: UnifiedRow) => {
-                    if (r.status !== "running") return null;
-                    if (ROGUE_AP_FAMILY.has(r.type)) {
-                      return (
-                        <Link to="/rogue-ap?from=offensive">
-                          <Button size="small">→ Rogue AP</Button>
-                        </Link>
-                      );
-                    }
-                    if (!r.attackId) return <Text type="secondary">—</Text>;
-                    return (
-                      <Button
-                        type="primary"
-                        danger
-                        icon={<StopOutlined />}
-                        size="small"
-                        loading={actionLoading === `stop-${r.attackId}`}
-                        onClick={() => handleStopAttack(r.attackId!, r.type, r.deviceId)}
-                      >
-                        Stop
-                      </Button>
-                    );
-                  },
-                },
-              ]}
-            />
-          )}
-        </Card>
+              title={<Space><ThunderboltOutlined style={{ color: sc.tone("critical") }} /><Text strong>Running now</Text><Tag color="red">{runningRows.length}</Tag></Space>}
+              // Never cover the form: at most 30% of the screen, scrolls beyond.
+              styles={{ body: { padding: 0, maxHeight: "30vh", overflowY: "auto" } }}
+            >
+              {/* A wrapping list, not a table: stays usable on phones. */}
+              <div role="list">
+                {runningRows.map((r, i) => (
+                  <div
+                    key={r.rowKey}
+                    role="listitem"
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "6px 12px",
+                      borderTop: i > 0 ? `1px solid ${sc.token.colorBorderSecondary}` : undefined,
+                    }}
+                  >
+                    {renderType(r.type)}
+                    <Text type="secondary" style={{ fontSize: 12, flex: "1 1 160px", minWidth: 0 }} ellipsis>
+                      {r.target ?? "—"}
+                    </Text>
+                    {r.deviceName && <Tag color="blue" style={{ margin: 0 }}>{r.deviceName}</Tag>}
+                    {renderDuration(r)}
+                    {renderAction(r)}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        )}
 
-        {/* Attack tabs */}
-        <Tabs
-          activeKey={activeTab}
-          onChange={setActiveTab}
-          items={[
-            {
-              key: "deauth",
-              label: <span><DisconnectOutlined /> Deauthentication</span>,
-              children: renderDeauthAttack(),
-              // Mounted up front so deep links can fill any attack's form.
-              forceRender: true,
-            },
-            {
-              key: "beacon_flood",
-              label: <span><WifiOutlined /> Beacon Flood</span>,
-              children: renderBeaconFloodAttack(),
-              // Mounted up front so deep links can fill any attack's form.
-              forceRender: true,
-            },
-            {
-              key: "auth_flood",
-              label: <span><ThunderboltOutlined /> Auth Flood</span>,
-              children: renderAuthFloodAttack(),
-              // Mounted up front so deep links can fill any attack's form.
-              forceRender: true,
-            },
-            {
-              key: "jam",
-              label: <span><StopOutlined /> Channel Jamming</span>,
-              children: renderJamAttack(),
-              // Mounted up front so deep links can fill any attack's form.
-              forceRender: true,
-            },
-            {
-              key: "wps",
-              label: <span><KeyOutlined /> WPS Bruteforce</span>,
-              children: renderWpsAttack(),
-              // Mounted up front so deep links can fill any attack's form.
-              forceRender: true,
-            },
-          ]}
+        {/* [W2] Launcher: pick the attack on the left, its form on the right. */}
+        <Row gutter={[16, 16]} align="top">
+          <Col xs={24} lg={7}>
+            <Card size="small" title="Attacks" styles={{ body: { padding: 8 } }}>
+              <div role="tablist" aria-label="Attack type" aria-orientation="vertical">
+                {LAUNCHERS.map((l) => {
+                  const active = activeTab === l.key;
+                  const ready = monitorCount > 0;
+                  return (
+                    <button
+                      key={l.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setActiveTab(l.key)}
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        textAlign: "left",
+                        font: "inherit",
+                        color: "inherit",
+                        cursor: "pointer",
+                        border: `1px solid ${active ? sc.token.colorPrimaryBorder : "transparent"}`,
+                        background: active ? sc.token.colorPrimaryBg : "transparent",
+                        borderRadius: sc.token.borderRadius,
+                        padding: "8px 10px",
+                        marginBottom: 4,
+                      }}
+                    >
+                      <Space size={8} style={{ width: "100%", justifyContent: "space-between" }}>
+                        <Space size={6}>{l.icon}<Text strong>{AttackInfo[l.key].name}</Text></Space>
+                        <Tooltip title={ready ? `${monitorCount} monitor-mode interface${monitorCount === 1 ? "" : "s"} on ${selectedDeviceName}` : `Needs an interface in monitor mode; ${selectedDeviceName} has none`}>
+                          <Tag color={ready ? "success" : "warning"} style={{ margin: 0 }}>monitor</Tag>
+                        </Tooltip>
+                      </Space>
+                      <Text type="secondary" style={{ display: "block", fontSize: 12, marginTop: 2 }}>{l.line}</Text>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          </Col>
+          <Col xs={24} lg={17}>
+            {/* Every form stays mounted (hidden when not selected) so deep links
+                can fill any of them and switching keeps what was typed. */}
+            {LAUNCHERS.map((l) => (
+              <div key={l.key} role="tabpanel" hidden={activeTab !== l.key} aria-label={AttackInfo[l.key].name}>
+                {l.render()}
+              </div>
+            ))}
+          </Col>
+        </Row>
+
+        {/* [W2] Finished and failed attacks, folded away. */}
+        <Collapse
+          items={[{
+            key: "history",
+            label: (
+              <Space>
+                <HistoryOutlined />
+                <Text strong>Attack history</Text>
+                <Tag>{pastRows.length}</Tag>
+              </Space>
+            ),
+            extra: attackHistory.length > 0 ? (
+              <span onClick={(e) => e.stopPropagation()}>
+                <Popconfirm
+                  title="Clear attack history?"
+                  description="This only removes the local log — active attacks continue."
+                  onConfirm={handleClearHistory}
+                >
+                  <Button size="small" icon={<DeleteOutlined />}>Clear</Button>
+                </Popconfirm>
+              </span>
+            ) : undefined,
+            children: pastRows.length === 0 ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No finished attacks yet" />
+            ) : (
+              <Table
+                size="small"
+                rowKey="rowKey"
+                dataSource={pastRows}
+                pagination={{ pageSize: 10, showSizeChanger: false }}
+                scroll={{ x: 720 }}
+                columns={historyColumns}
+              />
+            ),
+          }]}
         />
 
     </PageContainer>

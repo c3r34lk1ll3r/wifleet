@@ -565,13 +565,43 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     - Client deauth: Offensive Tools Deauthentication with the AP BSSID and client MAC.
     - A full link (`attack=wps … device_id=1`) opened the WPS tab prefilled on Sensor A.
     - Console clean.
-- [ ] **W2 — Rework the Offensive Tools layout (M).**
+- [x] **W2 — Rework the Offensive Tools layout (M).**
   - Put the launcher first: a vertical list of attack types with a one-line description and the
     required interface mode, and the form beside it.
   - Pin running attacks as a compact sticky strip with Stop buttons, and collapse the history
     below. Shrink the legal banner to a dismissible line once acknowledged, as on the Dashboard.
   - Before starting, show a summary of target, device, interface and duration. This is an
     outward RF action, so it needs explicit confirmation.
+  **Done (2026-12-03):**
+  - **Launcher:** a vertical list of the five attacks (name, one-line purpose, a "monitor"
+    tag that turns amber when the device has no monitor-mode interface) beside the selected
+    attack's form. Every form stays mounted (hidden when not selected), so deep links can fill
+    any of them and switching keeps what was typed; this replaced the tabs + `forceRender`.
+  - **Running now:** a sticky strip under the header, capped at 30% of the screen and
+    scrolling beyond. Each row: type, target, device, running time, Stop.
+    - It is a wrapping list rather than a table, so Stop stays reachable on phones.
+    - Rogue-AP-family operations are listed too, with "→ Rogue AP", so the count matches
+      the header badge.
+    - Stop uses each type's own route (`stopOperation`, shared with the operations drawer).
+      The page used to stop a packet capture with the generic route, which skips its
+      cleanup.
+  - **History:** finished and failed attacks in a collapsed section, with Clear.
+  - **Legal notice:** in full with "I understand" until acknowledged (per browser), then one
+    line.
+  - **Confirmation:** Start validates the form first (missing interface / BSSID are shown,
+    nothing starts), then summarizes Device, Interface, Target (SSID · BSSID → client, or
+    "every client" / "every AP in range" / N fake APs), Channel and Duration ("Continuous,
+    until you stop it", N packets, or until the WPS PIN is found). The attack starts only on
+    "Start attack".
+  - **Verified** with mock agents:
+    - The packet-capture Stop reached `/capture/tcpdump/stop` with its interface.
+    - An empty Start showed both field errors and no dialog.
+    - A deep-linked deauth with a client showed the full summary; confirming sent
+      `/attack/deauth {interface, bssid, client_mac, reason}` to Sensor B only, and it
+      appeared in the strip.
+    - The strip stayed at top 0 when scrolled.
+    - At 390px: no horizontal overflow, Stop buttons on screen.
+    - Console clean.
 - [x] **W3 — Global Active Operations drawer (S).** Opens from the header badge. It lists running
   attacks, Rogue AP and captures across all devices, with Stop buttons, so you don't have to
   leave the current page.
@@ -699,3 +729,6 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 - **2026-12-03 — W1.** ⋯ row menus on AP / client tables (deauth, clone as rogue AP, watch
   for handshakes, copy, delete) acting on the best or scoped device; deep links carry
   `device_id`; Rogue AP accepts clone links; Handshakes `?bssid=` filter.
+- **2026-12-03 — W2.** Offensive Tools: attack launcher + form, sticky "Running now" strip
+  (per-type stop), collapsed history, acknowledged legal notice, confirmation summary before
+  any start.

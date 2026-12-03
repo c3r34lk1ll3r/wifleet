@@ -35,7 +35,7 @@ export const OPERATION_LABELS: Record<string, string> = {
  * routes, which also restore the interface / firewall state; the generic stop
  * only kills the process.
  */
-const stopOperation = (op: ActiveAttack) => {
+export const stopOperation = (op: ActiveAttack) => {
   const iface = op.interface ?? undefined;
   switch (op.attack_type) {
     case "mana":
