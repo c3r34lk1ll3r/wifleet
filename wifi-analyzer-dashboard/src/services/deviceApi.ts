@@ -22,10 +22,17 @@ export interface DevicePublic {
   last_seen?: string | null;
 }
 
+/** Agent probe result (server/deviceProbe.ts): reachability, plus what the
+ *  agent reports about itself, or an error with a hint on what to change. */
 export interface PingResult {
   online: boolean;
   latency_ms: number;
   error?: string;
+  hint?: string;
+  agent_version?: string;
+  hostname?: string;
+  monitor_interfaces?: number;
+  interfaces?: number;
 }
 
 export const listDevices = (): Promise<DevicePublic[]> =>
@@ -48,6 +55,11 @@ export const updateDevice = (
 
 export const deleteDevice = (id: number): Promise<void> =>
   request(`/devices/${id}`, { method: 'DELETE' });
+
+/** [U4] Test a URL + key before saving. Editing with a blank key: pass
+ *  deviceId to test with the stored key. */
+export const testDeviceConnection = (params: { api_url: string; api_key?: string; device_id?: number }): Promise<PingResult> =>
+  request('/devices/test', { method: 'POST', body: JSON.stringify(params) });
 
 export const pingDevice = (id: number): Promise<PingResult> =>
   request(`/devices/${id}/ping`);

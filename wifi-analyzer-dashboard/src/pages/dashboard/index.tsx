@@ -724,7 +724,7 @@ export const DashboardPage: React.FC = () => {
               <ApiOutlined style={{ marginRight: 8 }} />
               Capture Devices
             </Title>
-            <Button size="small" icon={<SettingOutlined />} onClick={() => navigate("/settings")}>
+            <Button size="small" icon={<SettingOutlined />} onClick={() => navigate("/devices")}>
               Manage Devices
             </Button>
           </div>
@@ -737,8 +737,8 @@ export const DashboardPage: React.FC = () => {
                 <CloseCircleOutlined style={{ color: sc.token.colorTextTertiary }} />
                 <Text type="secondary">
                   No devices configured.{" "}
-                  <Button type="link" style={{ padding: 0 }} onClick={() => navigate("/settings")}>
-                    Add one in Settings.
+                  <Button type="link" style={{ padding: 0 }} onClick={() => navigate("/devices")}>
+                    Add one on the Devices page.
                   </Button>
                 </Text>
               </Space>
@@ -772,14 +772,14 @@ export const DashboardPage: React.FC = () => {
                     >
                       {!device.enabled ? (
                         <Text type="secondary">
-                          This device is disabled. Enable it in Settings to use it.
+                          This device is disabled. Enable it on the Devices page to use it.
                         </Text>
                       ) : loading ? (
                         <div style={{ textAlign: "center", padding: 24 }}><Spin /></div>
                       ) : !connected ? (
                         <Space>
                           <CloseCircleOutlined style={{ color: sc.tone("critical") }} />
-                          <Text type="secondary">Device unreachable. Check the API URL in Settings.</Text>
+                          <Text type="secondary">Device unreachable. Check its API URL on the Devices page.</Text>
                         </Space>
                       ) : (
                         <>
@@ -847,14 +847,14 @@ export const DashboardPage: React.FC = () => {
                 <Button
                   size="small"
                   icon={<SettingOutlined />}
-                  onClick={() => navigate("/settings")}
+                  onClick={() => navigate(selectedControlDeviceId != null ? `/devices/${selectedControlDeviceId}` : "/devices")}
                 >
-                  Manage in Settings
+                  All controls
                 </Button>
               }
             >
               {enabledDevices.length === 0 ? (
-                <Text type="secondary">No enabled devices. Enable a device in Settings to use controls.</Text>
+                <Text type="secondary">No enabled devices. Enable one on the Devices page to use controls.</Text>
               ) : (
                 <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
                   {selectedControlDeviceId != null && (

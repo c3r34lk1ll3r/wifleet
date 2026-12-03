@@ -4,6 +4,7 @@ import cors from 'cors';
 import { v4 as uuidv4 } from 'uuid';
 import { fileURLToPath } from 'url';
 import path from 'path';
+import { probeAgent } from './deviceProbe.js';
 import proxyRouter from './proxy.js';
 import certsRouter from './certs.js';
 import reportsRouter from './reports/router.js';
@@ -331,7 +332,7 @@ function validateApiUrl(url: unknown): string | null {
   try {
     parsed = new URL(url);
   } catch {
-    return 'api_url must be a valid URL (e.g. http://192.168.1.50:8080)';
+    return 'api_url must be a valid URL (e.g. http://192.168.1.50:8080/api)';
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return 'api_url must use http:// or https://';
@@ -409,23 +410,36 @@ app.get('/api/devices/:id/ping', authMiddleware, async (req: AuthenticatedReques
       res.status(404).json({ error: 'Device not found' });
       return;
     }
-    const infoUrl = device.api_url.endsWith('/') ? `${device.api_url}info` : `${device.api_url}/info`;
-    const headers: HeadersInit = {};
-    if (device.api_key) headers['Authorization'] = `Bearer ${device.api_key}`;
-    const start = Date.now();
-    try {
-      const r = await fetch(infoUrl, { headers, signal: AbortSignal.timeout(5000) });
-      const latency_ms = Date.now() - start;
-      if (r.ok) {
-        res.json({ online: true, latency_ms });
-      } else {
-        res.json({ online: false, latency_ms, error: `HTTP ${r.status}` });
-      }
-    } catch {
-      res.json({ online: false, latency_ms: Date.now() - start, error: 'Connection failed' });
-    }
+    res.json(await probeAgent(device.api_url, device.api_key));
   } catch (error: unknown) {
     res.status(500).json({ error: getErrorMessage(error, 'Ping failed') });
+  }
+});
+
+// [U4] "Test connection" in the Add/Edit Device dialog: probe a URL + key
+// before saving. When editing with the key left blank (= keep it), pass
+// device_id to test with the stored key. Same URL rules as saving a device,
+// and no more reach than saving it and pinging it would give.
+app.post('/api/devices/test', authMiddleware, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { api_url, api_key, device_id } = req.body ?? {};
+    const urlErr = validateApiUrl(api_url);
+    if (urlErr) {
+      res.status(400).json({ error: urlErr });
+      return;
+    }
+    let key: string | null = typeof api_key === 'string' && api_key ? api_key : null;
+    if (!key && device_id !== undefined) {
+      const existing = getDevice(req.user!.id, parseInt(String(device_id)));
+      if (!existing) {
+        res.status(404).json({ error: 'Device not found' });
+        return;
+      }
+      key = existing.api_key;
+    }
+    res.json(await probeAgent(api_url, key));
+  } catch (error: unknown) {
+    res.status(500).json({ error: getErrorMessage(error, 'Test failed') });
   }
 });
 

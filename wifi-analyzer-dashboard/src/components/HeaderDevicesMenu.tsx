@@ -1,7 +1,7 @@
 // [U3] One "Devices 1/2 online" button in the header instead of a scrolling
 // row of pills. The popover lists every enabled device with status, channel,
 // hopping and latency; each row can narrow the page scope to that device
-// (U1) or open its settings.
+// (U1) or open its device page (/devices/:id).
 //
 // The button's count reads the shared ping / info polls (useDevicesHealth);
 // a row's channel / hopping details are only fetched while the list is open.
@@ -81,14 +81,14 @@ const DeviceRow: React.FC<{ device: DevicePublic; onDone: () => void }> = ({ dev
           />
         </Tooltip>
       )}
-      <Tooltip title="Device settings">
+      <Tooltip title="Device page: controls and settings">
         <Button
           size="small"
           type="text"
           icon={<SettingOutlined />}
-          aria-label={`Settings for ${device.name}`}
+          aria-label={`Open ${device.name}`}
           onClick={() => {
-            navigate("/settings");
+            navigate(`/devices/${device.id}`);
             onDone();
           }}
         />
@@ -130,7 +130,7 @@ export const HeaderDevicesMenu: React.FC<{ compact?: boolean }> = ({ compact }) 
         icon={<SettingOutlined />}
         onClick={() => {
           setOpen(false);
-          navigate("/settings");
+          navigate("/devices");
         }}
       >
         Manage devices

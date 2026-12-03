@@ -97,7 +97,7 @@ export const GenerateReportModal: React.FC<Props> = ({ open, onClose, onCreated 
             type="warning"
             showIcon
             title="No enabled devices"
-            description="Configure at least one device in Settings before generating a report."
+            description="Add at least one device on the Devices page before generating a report."
             style={{ marginBottom: 16 }}
           />
         )}

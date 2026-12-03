@@ -44,7 +44,7 @@ export const SetupCard: React.FC = () => {
                   Use the agent's API URL, e.g. <Text code>http://192.168.1.50:8080/api</Text>,
                   plus the API key if it has one.
                 </Paragraph>
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/settings")}>
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/devices")}>
                   Add device
                 </Button>
               </div>

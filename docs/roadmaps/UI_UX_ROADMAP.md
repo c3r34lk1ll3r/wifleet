@@ -458,13 +458,55 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     - At 390px the header fits with no overflow, and the drawer is full-width.
     - No `[antd:` warnings: the deprecated antd `List` was replaced in the drawer.
     - `tsc` clean, build OK, `npm test` 35/35.
-- [ ] **U4 — Split Settings; add `/devices` (M).**
+- [x] **U4 — Split Settings; add `/devices` (M).**
   - `/devices` holds the device list (CRUD) and `/devices/:id` the live controls: capture,
     interfaces, channel and hopping, all moved from `settings/DeviceControlCard`.
   - `/settings` keeps profile and preferences: theme, default refresh rate, table density,
     notification mutes.
   - Add a **Test connection** button to the Add/Edit Device modal using the existing
     `pingDevice()`, showing latency and agent version before saving.
+  **Done (2026-12-02):**
+  - **`/devices`** (`pages/devices/index.tsx`, sidebar "Devices"): name (links to the device),
+    URL, enable switch, live status, and actions (Controls, check now, Edit, Remove).
+    - Status comes from the shared ping / info polls: "Online · 3 ms", or the probe's reason
+      ("Connection refused") with the fix in a tooltip and last seen.
+    - It reads the shared device query; the old page kept a local copy and pinged on its own.
+  - **`/devices/:id`** (`detail.tsx`): back link, status, URL, "Show only this device" (U1
+    scope), Edit; then the controls from `DeviceControls.tsx` (moved as-is from Settings,
+    where they were collapsed panels).
+    - An unreachable device gets an alert with the reason and hint; a disabled one says how
+      to enable it; an unknown id shows "Device not found".
+  - **`/settings`:** Profile, Appearance (Light / Dark / System, also in the avatar menu), and a
+    link to Capture devices.
+  - **Test connection** in `DeviceFormModal`: `POST /api/devices/test` probes the URL + key
+    before saving.
+    - Editing with a blank key tests the stored key (`device_id`, owner-checked).
+    - Same URL rules as saving (http/https only); no more reach than saving and pinging gave.
+    - Success: "Online · 12 ms · agent 0.1.0 · pi-sensor · 1 monitor interface", plus a warning
+      when no interface is in monitor mode.
+    - Failure: the reason plus what to change (404 → URL lacks `/api`, 401 → API key, refused →
+      agent not running or `AGENT_BIND` is loopback, timeout, unknown host).
+    - The result clears when the URL or key changes; saving doesn't require a passing test.
+  - **Server:** `server/deviceProbe.ts` (`probeAgent`, `describeFailure`, `summarizeInfo`, 8
+    tests) now backs both the test route and `GET /api/devices/:id/ping`, so the header,
+    Devices and the device page show the same reasons.
+  - **Agent:** `GET /api/info` now includes `agent_version` (crate version).
+  - **Links updated:** setup card, dashboard device cards and Device Status ("All controls" →
+    `/devices/:id`), health banner ("Open device"), header devices menu (row → device page,
+    footer → `/devices`), the choose-a-device card, the report modal.
+  - **Verified** with a mock agent (A), nothing on B's port, and the API:
+    - Test endpoint: OK / 404 hint / refused hint; `file://` → 400; foreign device_id → 404;
+      no session → 401.
+    - UI: Devices shows A "Online · 3 ms" and B "Connection refused".
+    - Add Sensor C: the `/api`-less URL gets the hint; after the fix, "Online · 1 ms · agent
+      0.1.0 · mock-sensor · 1 monitor interface"; saved, and the header went to "2/3 online"
+      at once.
+    - `/devices/1` shows the controls, `/devices/2` the unreachable alert, `/devices/999`
+      "Device not found"; Settings shows Profile + Appearance.
+    - `tsc` clean, build OK, `npm test` 43/43, agent tests 60/60.
+  - *Not done:* the roadmap's other preferences (default refresh rate, table density,
+    notification mutes) need features that don't exist yet. `DeviceControls` still polls device
+    info itself (an F5 leftover).
 - [x] **U5 — First-run onboarding (S).** With zero devices, the Dashboard shows a single setup card
   (① run the agent ② add a device ③ test the connection) instead of zero tiles and two redundant
   cards. "Generate Report" is disabled until there is data.
@@ -623,3 +665,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   "—" / partial dashboard tiles, offline-aware table empty states.
 - **2026-12-02 — U3 + W3.** Header redesign: Devices n/m dropdown, Search ⌘K, Active
   Operations drawer with per-type Stop, avatar menu (Profile / Theme / Logout).
+- **2026-12-02 — U4.** `/devices` + `/devices/:id` split from Settings; Test connection with
+  specific hints (server `deviceProbe.ts`, shared with ping); agent reports `agent_version`.

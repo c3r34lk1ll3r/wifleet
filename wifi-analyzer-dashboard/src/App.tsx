@@ -10,7 +10,7 @@ import routerBindings, {
 import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
 import { App as AntdApp, Spin } from "antd";
 // [C11] Semantic icons: KeyOutlined for handshakes, CompassOutlined for rogue AP
-import { DashboardOutlined, SettingOutlined, WifiOutlined, RadarChartOutlined, ThunderboltOutlined, UserOutlined, ApiOutlined, WarningOutlined, EyeOutlined, SafetyCertificateOutlined, KeyOutlined, CompassOutlined, BarChartOutlined, FileTextOutlined } from "@ant-design/icons";
+import { DashboardOutlined, SettingOutlined, WifiOutlined, RadarChartOutlined, ThunderboltOutlined, UserOutlined, ApiOutlined, WarningOutlined, EyeOutlined, SafetyCertificateOutlined, KeyOutlined, CompassOutlined, BarChartOutlined, FileTextOutlined, DesktopOutlined } from "@ant-design/icons";
 
 import "antd/dist/reset.css";
 
@@ -32,6 +32,8 @@ const LoginPage = lazy(() => import("./pages/login").then(m => ({ default: m.Log
 const SignupPage = lazy(() => import("./pages/signup").then(m => ({ default: m.SignupPage })));
 const DashboardPage = lazy(() => import("./pages/dashboard").then(m => ({ default: m.DashboardPage })));
 const SettingsPage = lazy(() => import("./pages/settings").then(m => ({ default: m.SettingsPage })));
+const DevicesPage = lazy(() => import("./pages/devices").then(m => ({ default: m.DevicesPage })));
+const DeviceDetailPage = lazy(() => import("./pages/devices/detail").then(m => ({ default: m.DeviceDetailPage })));
 const AccessPointsPage = lazy(() => import("./pages/access-points").then(m => ({ default: m.AccessPointsPage })));
 const AccessPointDetailPage = lazy(() => import("./pages/access-points/detail").then(m => ({ default: m.AccessPointDetailPage })));
 const ProbesPage = lazy(() => import("./pages/probes").then(m => ({ default: m.ProbesPage })));
@@ -200,6 +202,13 @@ function App() {
                   list: "/reports",
                   meta: { label: "Reports", icon: <FileTextOutlined /> },
                 },
+                // [U4] Device list + per-device controls (split from Settings).
+                {
+                  name: "devices",
+                  list: "/devices",
+                  show: "/devices/:id",
+                  meta: { label: "Devices", icon: <DesktopOutlined /> },
+                },
                 {
                   name: "settings",
                   list: "/settings",
@@ -244,6 +253,8 @@ function App() {
                   <Route path="/offensive-tools" element={<OffensiveToolsPage />} />
                   <Route path="/rogue-ap" element={<RogueAPPage />} />
                   <Route path="/reports" element={<ReportsPage />} />
+                  <Route path="/devices" element={<DevicesPage />} />
+                  <Route path="/devices/:id" element={<DeviceDetailPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   {/* Unknown paths render inside the shell; unauthenticated users
                       are sent to /login by the guard above. */}

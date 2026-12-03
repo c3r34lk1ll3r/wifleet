@@ -16,6 +16,8 @@ export interface DeviceInfo {
   scanning: boolean;
   hostname?: string;
   uptime?: number;
+  /** [U4] Agent crate version (agents before U4 don't send it). */
+  agent_version?: string;
 }
 
 export interface ScanConfig {

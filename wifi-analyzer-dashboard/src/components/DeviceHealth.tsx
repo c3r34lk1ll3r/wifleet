@@ -101,8 +101,12 @@ export const DeviceHealthBanner: React.FC = () => {
           <Button size="small" onClick={retry} loading={retrying}>
             Retry
           </Button>
-          <Button size="small" type="text" onClick={() => navigate("/settings")}>
-            Edit device
+          <Button
+            size="small"
+            type="text"
+            onClick={() => navigate(offlineItems.length === 1 ? `/devices/${offlineItems[0].id}` : "/devices")}
+          >
+            {offlineItems.length === 1 ? "Open device" : "Devices"}
           </Button>
         </Space>
       }

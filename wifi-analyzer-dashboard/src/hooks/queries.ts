@@ -260,6 +260,10 @@ export interface DeviceHealth {
   online: boolean | undefined;
   /** When the device last answered (ms epoch), if it has this session. */
   lastSeen: number | undefined;
+  /** From the last ping: round-trip, or why it failed and what to check. */
+  latencyMs?: number;
+  error?: string;
+  hint?: string;
 }
 
 /**
@@ -287,6 +291,13 @@ export const useDevicesHealth = (ids: number[]): DeviceHealth[] => {
     const ping = pings[i];
     const info = infos[i];
     const online = ping?.data ? ping.data.online : info?.isError ? false : info?.data ? true : undefined;
-    return { id, online, lastSeen: info?.data && info.dataUpdatedAt ? info.dataUpdatedAt : undefined };
+    return {
+      id,
+      online,
+      lastSeen: info?.data && info.dataUpdatedAt ? info.dataUpdatedAt : undefined,
+      latencyMs: ping?.data?.latency_ms,
+      error: ping?.data?.error,
+      hint: ping?.data?.hint,
+    };
   });
 };

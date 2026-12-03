@@ -46,9 +46,9 @@ export const ChooseDevice: React.FC<{ what: string; bare?: boolean }> = ({ what,
   if (!loading && devices.length === 0) {
     return (
       <Card>
-        <Empty description="No enabled device. Add or enable one in Settings.">
-          <Button icon={<SettingOutlined />} onClick={() => navigate("/settings")}>
-            Open Settings
+        <Empty description="No enabled device. Add or enable one on the Devices page.">
+          <Button icon={<SettingOutlined />} onClick={() => navigate("/devices")}>
+            Open Devices
           </Button>
         </Empty>
       </Card>

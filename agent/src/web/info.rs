@@ -26,6 +26,8 @@ pub struct SystemInfo {
     scanning: bool,
     hostname: String,
     uptime: u64,
+    /// [U4] Crate version, shown by the dashboard's "Test connection".
+    agent_version: &'static str,
 }
 
 pub async fn get_system_info() -> Json<SystemInfo> {
@@ -52,6 +54,7 @@ pub async fn get_system_info() -> Json<SystemInfo> {
         scanning: is_scanning,
         hostname,
         uptime,
+        agent_version: env!("CARGO_PKG_VERSION"),
     })
 }
 
