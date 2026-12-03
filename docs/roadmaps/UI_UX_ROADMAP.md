@@ -616,8 +616,24 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   - Also marks the entry stopped in Offensive Tools' local attack history.
   - *Left:* a page that keeps its own copy of the history (Offensive Tools) shows the change
     after a remount.
-- [ ] **W4 — More command palette actions (S).** Add *Switch device*, *Start/stop scan*, *Jump to
+- [x] **W4 — More command palette actions (S).** Add *Switch device*, *Start/stop scan*, *Jump to
   AP by SSID/BSSID*, *Stop all attacks on device…*.
+  **Done (2026-12-03):** `components/KbarActions.tsx`, section "Devices & actions":
+  - *Switch device scope…* → All devices / each device (current marked); shown with 2+
+    devices.
+  - *Start or stop capture…* → "Start / Stop capture on X": finds the device's
+    monitor-mode interface and starts or stops capture on all bands.
+  - *Stop everything running on a device…* → each device with "N running". It confirms with
+    the list, then stops each operation through its own route (`stopOperation`) and
+    reports failures.
+  - *Open X* (the device page), and *Change theme…* (Light / Dark / System).
+  - Jump to AP / client by SSID, BSSID or MAC already existed (the palette searches the
+    cached lists).
+  - **Verified:**
+    - "stop everything" → Sensor B (4 running) → confirmation listed them → B received
+      `attack/stop` ×2, `attack/mana/stop`, `dhcp/stop`, and nothing was left running.
+    - "Start capture on Sensor A" sent `scan/start {interface: wlan0mon, band: all}` to A.
+    - "Switch device scope" showed the current scope and switched it.
 - [ ] **W5 — Navigation and information architecture (S).**
   - Rename "Offensive Tools" to "Attacks".
   - Add breadcrumbs on detail pages: AP → client → alert.
@@ -732,3 +748,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 - **2026-12-03 — W2.** Offensive Tools: attack launcher + form, sticky "Running now" strip
   (per-type stop), collapsed history, acknowledged legal notice, confirmation summary before
   any start.
+- **2026-12-03 — W4.** Command palette: switch scope, start / stop capture per device, stop
+  everything on a device (confirmed, per-type stop), open device, theme.
