@@ -173,6 +173,7 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   `@refinedev/antd` → fixed by **F1**.
   *Still deprecated but no runtime warning (kept for M1):* ~120 `<Descriptions.Item>` children
   (antd 6 wants `items`) and `List` (3 uses; deprecated, to be removed in antd 7).
+  → Both gone with M1 (2026-12-03): 61 items → `items` in 6 files, `List` → plain list.
 - [x] **F5 — Shared query layer (L).** *Done (2026-12-02), in three steps, see below.* Wrap the app in `QueryClientProvider` and add hooks in
   `src/hooks/`: `useDevices()`, `useDeviceStatus(id)`, `useAccessPoints(scope)`,
   `useClients(scope)`, `useActiveAttacks()`, … All of them key on `device_id` (or `'all'`).
@@ -829,10 +830,10 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 
 ## Phase 5 — Maintainability (do these while touching each file)
 
-- [ ] **M1 — Split oversized pages** into section components, as was done for Rogue AP (B4):
+- [x] **M1 — Split oversized pages** into section components, as was done for Rogue AP (B4):
   `defense/config`, `offensive-tools`, `access-points/detail`, `settings`, `dashboard`,
   `defense/alertDetail`.
-  **In progress (2026-12-03):**
+  **Done (2026-12-03), in five commits:**
   - `settings`: already small since U4 (104 lines).
   - `offensive-tools`: 1088 → 486 lines.
     - `AttackForms.tsx`: the five forms.
@@ -861,6 +862,31 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
     - `dashboardData.ts`: pure derivations, 9 unit tests.
     - The band tile counted 6 GHz APs as 5 GHz; it now shows 6 GHz separately when
       there are any.
+  - `defense/alertDetail`: 863 → 137 lines (data, dismiss / delete, layout).
+    - `AlertDetailSections.tsx`: header, overview, mitigations, related alerts.
+    - `alertMetrics.tsx`: the per-type metrics view.
+    - `alertGroups.ts` (6 unit tests): grouping one attack across sensors.
+      - Threats and alert detail had diverging copies of the grouping. Opened from a link,
+        a detail could show a different severity or status than its Threats card.
+      - Detail now reads the shared `useAlertsPerDevice` queries, not its own fetch, and a
+        dismiss refetches them.
+      - Related alerts are grouped too (one row per attack, not one per sensor).
+    - **Bug:** the AP enrichment never worked.
+      - The page stored the whole `/access-points/:bssid` response as the AP, so Channel /
+        Security / Vendor came only from the alert's own fields.
+      - Fix: it reads `access_point`.
+  - **Deprecated antd APIs** (left over from F1, deferred to M1):
+    - 61 `<Descriptions.Item>` children → `items` in 6 files, converted by script.
+      - Same labels and values before / after on AP detail, client detail, the dashboard
+        and alert detail.
+      - The metrics card was compared against the old code on flood and generic alerts.
+    - NotificationCenter's `List` → a plain list.
+      - Each row is a `<button>`, so notifications are reachable by keyboard (Tab + Enter
+        verified).
+  - Totals: 70 web tests (+25), smoke test, build.
+    - Every page in M1's list is now under 500 lines.
+    - Still large: `rogue-ap` (909, split earlier in B4) and `clients/detail` (740); neither
+      is on M1's list.
 - [x] **M2 — Frontend tests.** Use Vitest and React Testing Library for the new shared pieces
   (`PageContainer`, device-scope context, `DataTable`, offline and empty states). Add a Playwright
   smoke script that repeats this audit: sign up, add an unreachable device, visit every route,
@@ -963,3 +989,8 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 - **2026-12-03 — M2.** Vitest + RTL (45 tests: helpers, DataTable, device scope) and a
   Playwright smoke test (sign up → unreachable device → every route, no antd warnings,
   offline gating).
+- **2026-12-03 — M1.** Oversized pages split into sections (Attacks, Defense Config, AP detail,
+  dashboard, alert detail; 25 new unit tests). Fixes found on the way: whitelist add / edit /
+  delete ignored `device_id`; one alert grouping for Threats and alert detail; alert detail AP
+  enrichment; 6 GHz band count. Deprecated `Descriptions.Item` / `List` removed. **All roadmap
+  items are now done.**

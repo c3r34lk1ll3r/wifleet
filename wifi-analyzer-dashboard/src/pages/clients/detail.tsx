@@ -395,44 +395,34 @@ export const ClientDetailPage: React.FC = () => {
                 </AntTooltip>
               }
             >
-              <Descriptions bordered column={{ xs: 1, sm: 2, md: 3 }}>
-                <Descriptions.Item label="MAC Address">
-                  <Text code>{clientDetail.client_mac}</Text>
-                </Descriptions.Item>
-                <Descriptions.Item label="Manufacturer">
-                  {clientDetail.device_fingerprint.manufacturer}
-                </Descriptions.Item>
-                <Descriptions.Item label="Randomized MAC">
-                  <Tag color={clientDetail.randomized_mac ? "orange" : "green"}>
-                    {clientDetail.randomized_mac ? "Yes" : "No"}
-                  </Tag>
-                </Descriptions.Item>
-                <Descriptions.Item label="Power Save Mode">
-                  <Tag color={clientDetail.power_save_mode ? "blue" : "default"}>
-                    {clientDetail.power_save_mode ? "Enabled" : "Disabled"}
-                  </Tag>
-                </Descriptions.Item>
-                <Descriptions.Item label="First Seen">
-                  {dayjs(clientDetail.first_seen).format("YYYY-MM-DD HH:mm:ss")}
-                </Descriptions.Item>
-                <Descriptions.Item label="Last Seen">
-                  {dayjs(clientDetail.last_seen).fromNow()}
-                </Descriptions.Item>
-                <Descriptions.Item label="Last Connected AP" span="filled">
-                  {clientDetail.last_connected_ap || "N/A"}
-                </Descriptions.Item>
-                {detectedBy.length > 0 && (
-                  <Descriptions.Item label="Detected by devices" span="filled">
-                    <Space wrap>
-                      {detectedBy.map((id, i) => (
-                        <Tag key={id} color="blue" style={{ borderLeft: `4px solid ${sc.series(i)}` }}>
-                          {getDeviceName(id)}
-                        </Tag>
-                      ))}
-                    </Space>
-                  </Descriptions.Item>
-                )}
-              </Descriptions>
+              <Descriptions bordered column={{ xs: 1, sm: 2, md: 3 }}
+                items={[
+                  { key: "mac_address", label: "MAC Address", children: <Text code>{clientDetail.client_mac}</Text> },
+                  { key: "manufacturer", label: "Manufacturer", children: clientDetail.device_fingerprint.manufacturer },
+                  { key: "randomized_mac", label: "Randomized MAC", children: (
+                      <Tag color={clientDetail.randomized_mac ? "orange" : "green"}>
+                        {clientDetail.randomized_mac ? "Yes" : "No"}
+                      </Tag>
+                    ) },
+                  { key: "power_save_mode", label: "Power Save Mode", children: (
+                      <Tag color={clientDetail.power_save_mode ? "blue" : "default"}>
+                        {clientDetail.power_save_mode ? "Enabled" : "Disabled"}
+                      </Tag>
+                    ) },
+                  { key: "first_seen", label: "First Seen", children: dayjs(clientDetail.first_seen).format("YYYY-MM-DD HH:mm:ss") },
+                  { key: "last_seen", label: "Last Seen", children: dayjs(clientDetail.last_seen).fromNow() },
+                  { key: "last_connected_ap", label: "Last Connected AP", span: "filled" as const, children: clientDetail.last_connected_ap || "N/A" },
+                  ...(detectedBy.length > 0 ? [{ key: "detected_by_devices", label: "Detected by devices", span: "filled" as const, children: (
+                      <Space wrap>
+                        {detectedBy.map((id, i) => (
+                          <Tag key={id} color="blue" style={{ borderLeft: `4px solid ${sc.series(i)}` }}>
+                            {getDeviceName(id)}
+                          </Tag>
+                        ))}
+                      </Space>
+                    ) }] : []),
+                ]}
+              />
             </Card>
 
             <Card title="Probe Request Statistics" style={{ marginTop: 16 }}>
@@ -669,11 +659,11 @@ export const ClientDetailPage: React.FC = () => {
           </>) },
           { key: "fingerprint", label: "Device Fingerprint", children: (<>
             <Card title="Device Information">
-              <Descriptions bordered column={{ xs: 1, sm: 2 }}>
-                <Descriptions.Item label="Manufacturer">
-                  {clientDetail.device_fingerprint.manufacturer}
-                </Descriptions.Item>
-              </Descriptions>
+              <Descriptions bordered column={{ xs: 1, sm: 2 }}
+                items={[
+                  { key: "manufacturer", label: "Manufacturer", children: clientDetail.device_fingerprint.manufacturer },
+                ]}
+              />
             </Card>
 
             <Card title="Privacy Features" style={{ marginTop: 16 }}>

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Empty, List, Space, Tabs, Tag, Typography, Button, theme } from "antd";
+import { Empty, Space, Tabs, Tag, Typography, Button, theme } from "antd";
 import {
   WifiOutlined,
   SafetyOutlined,
@@ -53,36 +53,45 @@ const routeFor = (n: LoggedNotification): string | null => {
   }
 };
 
-const Row: React.FC<{ item: LoggedNotification; onClick: () => void }> = ({ item, onClick }) => {
+// [M1] Plain list markup (antd's List is deprecated). Each row is a button,
+// so the list is reachable from the keyboard (List.Item was a clickable <li>).
+// Buttons hold phrasing content only, hence spans throughout.
+const Row: React.FC<{ item: LoggedNotification; last: boolean; onClick: () => void }> = ({ item, last, onClick }) => {
   const { token } = theme.useToken();
   return (
-  <List.Item
-    onClick={onClick}
-    style={{
-      cursor: "pointer",
-      padding: "8px 12px",
-      background: item.read ? undefined : token.colorPrimaryBg,
-    }}
-  >
-    <List.Item.Meta
-      avatar={<CategoryIcon category={item.category} />}
-      title={
-        <Space size={8} wrap>
-          <span>{item.title}</span>
-          {item.deviceName && <Tag color="blue">{item.deviceName}</Tag>}
-          {!item.read && <Tag color="gold">New</Tag>}
-        </Space>
-      }
-      description={
-        <div>
-          <div style={{ fontSize: 12 }}>{item.summary}</div>
+    <li style={{ borderBottom: last ? undefined : `1px solid ${token.colorSplit}` }}>
+      <button
+        type="button"
+        onClick={onClick}
+        style={{
+          display: "flex",
+          gap: 12,
+          width: "100%",
+          padding: "8px 12px",
+          border: 0,
+          textAlign: "left",
+          font: "inherit",
+          color: "inherit",
+          cursor: "pointer",
+          background: item.read ? "transparent" : token.colorPrimaryBg,
+        }}
+      >
+        <span style={{ flex: "none", paddingTop: 2 }}>
+          <CategoryIcon category={item.category} />
+        </span>
+        <span style={{ display: "block", minWidth: 0, flex: 1 }}>
+          <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+            <span>{item.title}</span>
+            {item.deviceName && <Tag color="blue">{item.deviceName}</Tag>}
+            {!item.read && <Tag color="gold">New</Tag>}
+          </span>
+          <span style={{ display: "block", fontSize: 12, color: token.colorTextSecondary }}>{item.summary}</span>
           <Text type="secondary" style={{ fontSize: 11 }}>
             <RelativeTime value={item.timestamp} muted />
           </Text>
-        </div>
-      }
-    />
-  </List.Item>
+        </span>
+      </button>
+    </li>
   );
 };
 
@@ -125,11 +134,11 @@ export const NotificationCenter: React.FC<Props> = ({ onNavigate }) => {
       return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No notifications" />;
     }
     return (
-      <List
-        size="small"
-        dataSource={items}
-        renderItem={(item) => <Row item={item} onClick={() => go(item)} />}
-      />
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {items.map((item, i) => (
+          <Row key={item.id} item={item} last={i === items.length - 1} onClick={() => go(item)} />
+        ))}
+      </ul>
     );
   };
 

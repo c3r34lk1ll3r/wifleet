@@ -81,6 +81,8 @@ Device-level data goes through `src/hooks/queries.ts` (TanStack Query; one `Quer
 ### Page scaffolding
 Every page renders `<PageContainer>` as its root and opens with `<PageHeader icon title subtitle extra back>` (both in `src/components/layout/PageContainer.tsx`). Don't add root padding (the shell's `.app-content` pads 24px / 12px on phones) or `marginBottom` between top-level sections (the container's gap spaces them). Detail pages pass `breadcrumb={[{ title, to }]}` (replaces `back`; e.g. Access points › AP › client, carried via `navigate(..., { state: { fromAp } })`). Header actions go in `extra`, which always wraps on narrow screens; content that belongs in the header card (stat rows, notices) goes in `PageHeader`'s children. `defense/alertDetail.tsx` keeps its own severity-accent header by design.
 
+**Page size** ([M1]): a page file holds data loading, actions and layout; sections and tabs live beside it (e.g. `access-points/ApOverviewTab.tsx`, `dashboard/DashboardPanels.tsx`, `defense/WhitelistTab.tsx`) and derived data in pure, unit-tested `*.ts` modules (`dashboard/dashboardData.ts`, `offensive-tools/history.ts`). Rogue alerts are grouped across sensors (same type + BSSID) only by `pages/defense/alertGroups.ts#consolidateAlerts`, which Threats and alert detail share. antd APIs: use `<Descriptions items={[…]} />` (not `Descriptions.Item` children) and no `List` (deprecated); clickable rows are buttons, so they work from the keyboard.
+
 ### Colours (theme)
 No hex/rgba colours in pages or components: they all live in `src/theme/` (a check: `grep -rnE "#[0-9a-fA-F]{3,6}\b" src --include=*.tsx` should only hit `src/theme/`). Use, in order:
 1. antd semantics — Tag/Badge presets (`color="blue"`, `"success"`), `Text type="danger"`, `Alert type`.

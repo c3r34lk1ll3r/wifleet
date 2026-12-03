@@ -128,35 +128,33 @@ export const StatusTab: React.FC<StatusTabProps> = ({
 
         {/* AP Info */}
         <Card title="Access Point Details" size="small" style={{ marginBottom: 16 }}>
-          <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 3 }}>
-            <Descriptions.Item label="SSID"><Text strong>{manaStatus.ssid || 'N/A'}</Text></Descriptions.Item>
-            <Descriptions.Item label="BSSID"><Text code>{manaStatus.bssid || 'N/A'}</Text></Descriptions.Item>
-            <Descriptions.Item label="Security">
-              <Tag color={manaStatus.security === 'open' ? 'default' : 'blue'}>
-                {manaStatus.security?.toUpperCase() || 'N/A'}
-              </Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Karma">
-              <Tag color={manaStatus.karma_enabled ? 'green' : 'default'}>
-                {manaStatus.karma_enabled ? 'ON' : 'OFF'}
-              </Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Loud Mode">
-              <Tag color={manaStatus.loud_mode ? 'orange' : 'default'}>
-                {manaStatus.loud_mode ? `ON (${manaStatus.karma_loud_interval ?? 500}ms)` : 'OFF'}
-              </Tag>
-            </Descriptions.Item>
-            {manaStatus.karma_enabled && (
-              <Descriptions.Item label="Broadcast SSIDs">
-                <Tag color={(manaStatus.karma_ssid_count ?? 0) > 0 ? 'blue' : 'default'}>
-                  {manaStatus.karma_ssid_count ?? 0}
-                </Tag>
-              </Descriptions.Item>
-            )}
-            {manaStatus.eap_enabled && (
-              <Descriptions.Item label="EAP"><Tag color="purple">Enabled</Tag></Descriptions.Item>
-            )}
-          </Descriptions>
+          <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 3 }}
+            items={[
+              { key: "ssid", label: "SSID", children: <Text strong>{manaStatus.ssid || 'N/A'}</Text> },
+              { key: "bssid", label: "BSSID", children: <Text code>{manaStatus.bssid || 'N/A'}</Text> },
+              { key: "security", label: "Security", children: (
+                  <Tag color={manaStatus.security === 'open' ? 'default' : 'blue'}>
+                    {manaStatus.security?.toUpperCase() || 'N/A'}
+                  </Tag>
+                ) },
+              { key: "karma", label: "Karma", children: (
+                  <Tag color={manaStatus.karma_enabled ? 'green' : 'default'}>
+                    {manaStatus.karma_enabled ? 'ON' : 'OFF'}
+                  </Tag>
+                ) },
+              { key: "loud_mode", label: "Loud Mode", children: (
+                  <Tag color={manaStatus.loud_mode ? 'orange' : 'default'}>
+                    {manaStatus.loud_mode ? `ON (${manaStatus.karma_loud_interval ?? 500}ms)` : 'OFF'}
+                  </Tag>
+                ) },
+              ...(manaStatus.karma_enabled ? [{ key: "broadcast_ssids", label: "Broadcast SSIDs", children: (
+                  <Tag color={(manaStatus.karma_ssid_count ?? 0) > 0 ? 'blue' : 'default'}>
+                    {manaStatus.karma_ssid_count ?? 0}
+                  </Tag>
+                ) }] : []),
+              ...(manaStatus.eap_enabled ? [{ key: "eap", label: "EAP", children: <Tag color="purple">Enabled</Tag> }] : []),
+            ]}
+          />
 
           {manaStatus.running && (
             <Space style={{ marginTop: 12 }}>

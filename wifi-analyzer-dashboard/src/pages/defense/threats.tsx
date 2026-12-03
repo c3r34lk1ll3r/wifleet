@@ -41,7 +41,6 @@ import {
   clearAllAlerts,
   getKarmaEntries,
   getDetectionConfig,
-  RogueAlert,
 } from "../../services/rogueDetectionApi";
 
 dayjs.extend(relativeTime);
@@ -50,6 +49,7 @@ import { severityTone, toneTagColor, useSemanticColors, type Severity } from "..
 import { SeverityIcon } from "../../components/SeverityIcon";
 import { PageContainer, PageHeader } from "../../components/layout/PageContainer";
 import { NO_DEVICES, useAlertsPerDevice, useDevices } from "../../hooks/queries";
+import { consolidateAlerts, type ConsolidatedAlert, type DeviceAlerts } from "./alertGroups";
 import { useDeviceScope } from "../../contexts/DeviceScopeContext";
 const { Text } = Typography;
 
@@ -101,13 +101,6 @@ const ALERT_CATEGORY: Record<string, { label: string; color: string }> = {
   client_targeted_deauth: { label: "Reconnaissance", color: "purple" },
   hidden_ssid_enum: { label: "Reconnaissance", color: "purple" },
 };
-
-// --- Consolidated alert: one or more raw alerts grouped by (type, bssid) ---
-interface ConsolidatedAlert extends RogueAlert {
-  _device_names: string[];
-  _device_ids: number[];
-  _source_alerts: { id: string; device_id: number; device_name: string }[];
-}
 
 // --- Alert Card Component ---
 const AlertCard: React.FC<{
@@ -282,8 +275,8 @@ export const DefenseThreatsPage: React.FC = () => {
   const alertsVersion = alertQueries.map(q => q.dataUpdatedAt).join(",");
 
   const { alerts, alertTotal, alertActive } = useMemo(() => {
-    // Flatten all alerts with device info (devices that failed are skipped).
-    const allRawAlerts: (RogueAlert & { _device_id: number; _device_name: string })[] = [];
+    // Devices that failed are skipped; same attack on same target = one alert.
+    const perDevice: DeviceAlerts[] = [];
     let totalSum = 0;
     let activeSum = 0;
     enabledDevices.forEach((device, i) => {
@@ -291,46 +284,9 @@ export const DefenseThreatsPage: React.FC = () => {
       if (!res) return;
       totalSum += res.total ?? 0;
       activeSum += res.active ?? 0;
-      for (const a of res.alerts || []) {
-        allRawAlerts.push({ ...a, _device_id: device.id, _device_name: device.name });
-      }
+      perDevice.push({ device, alerts: res.alerts || [] });
     });
-
-    // Consolidate: group by (alert_type, bssid) — same attack on same target
-    const groups = new Map<string, ConsolidatedAlert>();
-    for (const a of allRawAlerts) {
-      const key = `${a.alert_type}::${a.bssid}`;
-      const existing = groups.get(key);
-      if (existing) {
-        // Merge into existing — keep the most recent timestamp, highest severity
-        if (!existing._device_ids.includes(a._device_id)) {
-          existing._device_ids.push(a._device_id);
-          existing._device_names.push(a._device_name);
-        }
-        existing._source_alerts.push({ id: a.id, device_id: a._device_id, device_name: a._device_name });
-        if (new Date(a.timestamp) > new Date(existing.timestamp)) {
-          existing.timestamp = a.timestamp;
-        }
-        const sevOrder = { high: 3, medium: 2, low: 1 };
-        if ((sevOrder[a.severity] || 0) > (sevOrder[existing.severity] || 0)) {
-          existing.severity = a.severity;
-        }
-        if (!existing.dismissed && a.dismissed) {
-          // keep as not dismissed if any source is active
-        } else if (existing.dismissed && !a.dismissed) {
-          existing.dismissed = false;
-        }
-      } else {
-        groups.set(key, {
-          ...a,
-          _device_names: [a._device_name],
-          _device_ids: [a._device_id],
-          _source_alerts: [{ id: a.id, device_id: a._device_id, device_name: a._device_name }],
-        });
-      }
-    }
-
-    return { alerts: Array.from(groups.values()), alertTotal: totalSum, alertActive: activeSum };
+    return { alerts: consolidateAlerts(perDevice), alertTotal: totalSum, alertActive: activeSum };
     // alertQueries is a new array each render; alertsVersion tracks its data.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabledDevices, alertsVersion]);

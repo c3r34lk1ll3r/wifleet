@@ -546,38 +546,34 @@ export const CaptureDevices: React.FC<{
                     <>
                       <Row gutter={[16, 4]}>
                         <Col xs={24} sm={12} md={8}>
-                          <Descriptions column={1} size="small">
-                            <Descriptions.Item label={<Space size={4}><GlobalOutlined /><span>Host</span></Space>}>
-                              <Text strong>{info!.hostname ?? info!.ip_address}</Text>
-                            </Descriptions.Item>
-                            <Descriptions.Item label={<Space size={4}><ApiOutlined /><span>IP</span></Space>}>
-                              <Text code>{info!.ip_address}</Text>
-                            </Descriptions.Item>
-                          </Descriptions>
+                          <Descriptions column={1} size="small"
+                            items={[
+                              { key: "item", label: <Space size={4}><GlobalOutlined /><span>Host</span></Space>, children: <Text strong>{info!.hostname ?? info!.ip_address}</Text> },
+                              { key: "item_2", label: <Space size={4}><ApiOutlined /><span>IP</span></Space>, children: <Text code>{info!.ip_address}</Text> },
+                            ]}
+                          />
                         </Col>
                         <Col xs={24} sm={12} md={8}>
-                          <Descriptions column={1} size="small">
-                            <Descriptions.Item label={<Space size={4}><WifiOutlined /><span>Band</span></Space>}>
-                              <Tag color="blue">{info!.frequency_band}</Tag>
-                            </Descriptions.Item>
-                            <Descriptions.Item label={<Space size={4}><RadarChartOutlined /><span>Channel</span></Space>}>
-                              <Tag color="geekblue">{info!.current_channel}</Tag>
-                            </Descriptions.Item>
-                          </Descriptions>
+                          <Descriptions column={1} size="small"
+                            items={[
+                              { key: "item", label: <Space size={4}><WifiOutlined /><span>Band</span></Space>, children: <Tag color="blue">{info!.frequency_band}</Tag> },
+                              { key: "item_2", label: <Space size={4}><RadarChartOutlined /><span>Channel</span></Space>, children: <Tag color="geekblue">{info!.current_channel}</Tag> },
+                            ]}
+                          />
                         </Col>
                         <Col xs={24} sm={12} md={8}>
-                          <Descriptions column={1} size="small">
-                            <Descriptions.Item label={<Space size={4}><RadarChartOutlined /><span>Scanning</span></Space>}>
-                              {info!.scanning
-                                ? <Tag color="green" icon={<CheckCircleOutlined />}>Active</Tag>
-                                : <Tag color="default">Idle</Tag>}
-                            </Descriptions.Item>
-                            {info!.uptime != null && (
-                              <Descriptions.Item label={<Space size={4}><ClockCircleOutlined /><span>Uptime</span></Space>}>
-                                <Text>{formatDuration(info!.uptime)}</Text>
-                              </Descriptions.Item>
-                            )}
-                          </Descriptions>
+                          <Descriptions column={1} size="small"
+                            items={[
+                              { key: "item", label: <Space size={4}><RadarChartOutlined /><span>Scanning</span></Space>, children: (
+                                  <>
+                                    {info!.scanning
+                                      ? <Tag color="green" icon={<CheckCircleOutlined />}>Active</Tag>
+                                      : <Tag color="default">Idle</Tag>}
+                                  </>
+                                ) },
+                              ...(info!.uptime != null ? [{ key: "item_2", label: <Space size={4}><ClockCircleOutlined /><span>Uptime</span></Space>, children: <Text>{formatDuration(info!.uptime)}</Text> }] : []),
+                            ]}
+                          />
                         </Col>
                       </Row>
                       <Divider style={{ margin: "12px 0" }} />
@@ -639,26 +635,32 @@ export const DeviceStatusCard: React.FC<{
               ) : !selectedDeviceInfo ? (
                 <Text type="secondary">Device unreachable.</Text>
               ) : (
-                <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered>
-                  <Descriptions.Item label="Scanning">
-                    {selectedDeviceInfo.scanning
-                      ? <Tag color="green">Active</Tag>
-                      : <Tag>Idle</Tag>}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Channel Hopping">
-                    {hoppingStatus?.is_hopping
-                      ? <Tag color="green">On{hoppingStatus.current_channel != null ? ` · Ch ${hoppingStatus.current_channel}` : ""}</Tag>
-                      : <Tag>Off</Tag>}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Current Channel">
-                    {selectedDeviceInfo.current_channel ?? <Text type="secondary">—</Text>}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="Monitor Interface">
-                    {monitorIface
-                      ? <Text code>{monitorIface}</Text>
-                      : <Text type="secondary">None</Text>}
-                  </Descriptions.Item>
-                </Descriptions>
+                <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered
+                  items={[
+                    { key: "scanning", label: "Scanning", children: (
+                        <>
+                          {selectedDeviceInfo.scanning
+                            ? <Tag color="green">Active</Tag>
+                            : <Tag>Idle</Tag>}
+                        </>
+                      ) },
+                    { key: "channel_hopping", label: "Channel Hopping", children: (
+                        <>
+                          {hoppingStatus?.is_hopping
+                            ? <Tag color="green">On{hoppingStatus.current_channel != null ? ` · Ch ${hoppingStatus.current_channel}` : ""}</Tag>
+                            : <Tag>Off</Tag>}
+                        </>
+                      ) },
+                    { key: "current_channel", label: "Current Channel", children: selectedDeviceInfo.current_channel ?? <Text type="secondary">—</Text> },
+                    { key: "monitor_interface", label: "Monitor Interface", children: (
+                        <>
+                          {monitorIface
+                            ? <Text code>{monitorIface}</Text>
+                            : <Text type="secondary">None</Text>}
+                        </>
+                      ) },
+                  ]}
+                />
               )}
             </Space>
           )}
