@@ -753,10 +753,30 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
 
 ## Phase 4 — Responsive and accessibility
 
-- [ ] **R1 — Mobile header (S, comes with U3).** *Partly done in F6: the header never wraps or
+- [x] **R1 — Mobile header (S, comes with U3).** *Partly done in F6: the header never wraps or
   clips; the attack count and account compact on phones. The device-pill dropdown is still U3.*
-- [ ] **R2 — Mobile tables (M).** Below 576 px, render rows as compact cards (primary field,
+  **Done with U3 (2026-12-02):** on phones the header is ☰, the scope picker ("All (2)"), a
+  compact "2/2" devices dropdown, then search / operations / bell / avatar icons; no overflow
+  at 390 px.
+- [x] **R2 — Mobile tables (M).** Below 576 px, render rows as compact cards (primary field,
   signal, ⋯) instead of a horizontally scrolling table.
+  **Done (2026-12-03):** `DataTable`'s `mobileRow` prop.
+  - Below the `sm` breakpoint each row becomes a card: title, a monospace subtitle, tags,
+    signal bars on the right, and the row's ⋯ menu.
+    - APs: SSID, BSSID, band, channel, security, devices.
+    - Clients: MAC, vendor or "Randomized MAC", APs, last seen.
+    - Probes: SSID or "(Broadcast)", MAC, band, time.
+    - Handshakes: SSID, client → AP, capture, MIC, PMKID, time, and the ⋯ menu.
+  - Cards open the detail page (also by Enter / Space; focus is visible). The ⋯ menu doesn't
+    open the card.
+  - The toolbar (search, chips, Live, export) and paging stay. Bulk selection is desktop
+    only; "Delete all" remains available.
+  - Plain markup with antd `Pagination` (antd 6 deprecates `List`).
+  - **Verified at 390 px:**
+    - APs 20 cards; clients 3, probes 3, handshakes 1; no horizontal overflow on any.
+    - ⋯ opened the menu and stayed on the list; tapping a card opened the AP.
+    - At 1440 px the table is back.
+    - Console clean.
 - [ ] **R3 — Accessibility pass (S).** *Done except the contrast check, which waits for F2/F3.*
   - [x] `aria-label` and a tooltip on every icon-only button (e.g. the AP list eye and delete).
     **Done:** 19 icon-only buttons across 9 files. A scan of every self-closing or empty
@@ -845,3 +865,5 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
   AP, client and probe tables.
 - **2026-12-03 — T3.** Consistent cells (signal bars, MAC + vendor + copy, band tag,
   relative time) on the four capture tables; handshake actions in a ⋯ menu.
+- **2026-12-03 — R1 / R2.** R1 ticked (done by U3). Capture lists render as compact cards on
+  phones.

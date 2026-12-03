@@ -217,6 +217,30 @@ export const ClientsPage: React.FC = () => {
             last_seen: c.last_seen,
             devices: rowDevices(c).map(targets.deviceName),
           })}
+          mobileRow={(c) => ({
+            title: <span style={{ fontFamily: "monospace" }}>{c.client_mac}</span>,
+            subtitle: (
+              <span style={{ fontSize: 12, opacity: 0.75 }}>
+                {c.randomized_mac ? "Randomized MAC" : c.vendor && c.vendor !== "Unknown" ? c.vendor : "Unknown vendor"}
+              </span>
+            ),
+            tags: <>
+              <Tag color={c.associated_aps.length > 0 ? "green" : "default"} style={{ margin: 0 }}>
+                {c.associated_aps.length} AP{c.associated_aps.length !== 1 ? "s" : ""}
+              </Tag>
+              <Tag style={{ margin: 0 }}>seen <RelativeTime value={c.last_seen} /></Tag>
+              {targets.all && <DevicesTag ids={rowDevices(c)} />}
+            </>,
+            signal: c.signal_strength,
+            actions: (
+              <ClientActionsMenu
+                client={c}
+                deleteTargets={targets.rowTargets(c).map(targets.deviceName).join(", ")}
+                onDelete={() => handleDeleteClient(c)}
+              />
+            ),
+            onClick: () => navigate(`/clients/${encodeURIComponent(c.client_mac)}`),
+          })}
           rowSelection={rowSelection}
           onRow={(record) => ({
             onClick: () => navigate(`/clients/${encodeURIComponent(record.client_mac)}`),

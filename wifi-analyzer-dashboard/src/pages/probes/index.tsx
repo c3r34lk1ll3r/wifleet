@@ -271,6 +271,16 @@ export const ProbesPage: React.FC = () => {
               devices: rowDevices(p).map(deviceName),
             })}
             scrollX={1000}
+            mobileRow={(p) => ({
+              title: p.ssid || <Text type="secondary">(Broadcast)</Text>,
+              subtitle: <Text code style={{ fontSize: 12 }}>{p.client_mac}</Text>,
+              tags: <>
+                <BandTag mhz={p.frequency} />
+                <Tag style={{ margin: 0 }}><RelativeTime value={p.timestamp} /></Tag>
+                {scope === "all" && <DevicesTag ids={rowDevices(p)} />}
+              </>,
+              signal: p.signal_strength,
+            })}
           />
         </Card>
 

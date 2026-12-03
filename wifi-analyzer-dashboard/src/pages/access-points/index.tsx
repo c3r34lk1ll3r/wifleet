@@ -285,6 +285,25 @@ export const AccessPointsPage: React.FC = () => {
             last_seen: ap.last_seen,
             devices: rowDevices(ap).map(targets.deviceName),
           })}
+          mobileRow={(ap) => ({
+            title: ap.ssid || <Text type="secondary" italic>Hidden network</Text>,
+            subtitle: <Text code style={{ fontSize: 12 }}>{ap.bssid}</Text>,
+            tags: <>
+              <BandTag mhz={ap.frequency} />
+              <Tag style={{ margin: 0 }}>ch {ap.channel}</Tag>
+              <Tag style={{ margin: 0 }} icon={classifySecurity(ap.security) === "Open" ? <UnlockOutlined /> : <LockOutlined />}>{ap.security}</Tag>
+              {targets.all && <DevicesTag ids={rowDevices(ap)} />}
+            </>,
+            signal: ap.signal_strength,
+            actions: (
+              <ApActionsMenu
+                ap={ap}
+                deleteTargets={targets.rowTargets(ap).map(targets.deviceName).join(", ")}
+                onDelete={() => handleDeleteAp(ap)}
+              />
+            ),
+            onClick: () => navigate(`/access-points/${encodeURIComponent(ap.bssid)}`),
+          })}
           rowSelection={rowSelection}
           onRow={(record) => ({
             onClick: () => navigate(`/access-points/${encodeURIComponent(record.bssid)}`),

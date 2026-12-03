@@ -95,6 +95,34 @@ export const HandshakesPage: React.FC = () => {
     }
   };
 
+  // [T3] Row ⋯ menu (table column and phone card): download the capture, delete it.
+  const handshakeMenu = (record: Handshake) => (
+    <Dropdown
+      trigger={["click"]}
+      placement="bottomRight"
+      menu={{
+        items: [
+          { key: "download", icon: <DownloadOutlined />, label: "Download capture (.pcap)" },
+          { type: "divider" },
+          { key: "delete", icon: <DeleteOutlined />, label: "Delete…", danger: true },
+        ],
+        onClick: ({ key }) => {
+          if (key === "download") void handleDownload(record.id, record._device_id);
+          else
+            Modal.confirm({
+              title: "Delete this handshake and its capture file?",
+              content: record._device_id !== undefined ? `From ${deviceName(record._device_id)}.` : undefined,
+              okText: "Delete",
+              okButtonProps: { danger: true },
+              onOk: () => handleDelete(record.id, record._device_id),
+            });
+        },
+      }}
+    >
+      <Button type="text" size="small" icon={<MoreOutlined />} aria-label={`Actions for handshake ${record.id}`} />
+    </Dropdown>
+  );
+
   const columns = [
     {
       title: "ID",
@@ -204,32 +232,7 @@ export const HandshakesPage: React.FC = () => {
       key: "actions",
       width: 48,
       fixed: "right" as const,
-      render: (_: unknown, record: Handshake) => (
-        <Dropdown
-          trigger={["click"]}
-          placement="bottomRight"
-          menu={{
-            items: [
-              { key: "download", icon: <DownloadOutlined />, label: "Download capture (.pcap)" },
-              { type: "divider" },
-              { key: "delete", icon: <DeleteOutlined />, label: "Delete…", danger: true },
-            ],
-            onClick: ({ key }) => {
-              if (key === "download") void handleDownload(record.id, record._device_id);
-              else
-                Modal.confirm({
-                  title: "Delete this handshake and its capture file?",
-                  content: record._device_id !== undefined ? `From ${deviceName(record._device_id)}.` : undefined,
-                  okText: "Delete",
-                  okButtonProps: { danger: true },
-                  onOk: () => handleDelete(record.id, record._device_id),
-                });
-            },
-          }}
-        >
-          <Button type="text" size="small" icon={<MoreOutlined />} aria-label={`Actions for handshake ${record.id}`} />
-        </Dropdown>
-      ),
+      render: (_: unknown, record: Handshake) => handshakeMenu(record),
     },
   ];
 
@@ -391,6 +394,18 @@ export const HandshakesPage: React.FC = () => {
               file: h.file_path,
             })}
             scrollX={1400}
+            mobileRow={(h) => ({
+              title: h.ssid || <Text type="secondary">Hidden network</Text>,
+              subtitle: <Text code style={{ fontSize: 12 }}>{h.client_mac} → {h.ap_mac}</Text>,
+              tags: <>
+                <Tag color={getCaptureTypeColor(h.capture_type)} style={{ margin: 0 }}>{h.capture_type}</Tag>
+                <Tag style={{ margin: 0 }}>MIC {h.mic}</Tag>
+                {h.pmkid && <Tag color="cyan" style={{ margin: 0 }}>PMKID</Tag>}
+                <Tag style={{ margin: 0 }}><RelativeTime value={h.timestamp} /></Tag>
+                {scope === "all" && h._device_id !== undefined && <DevicesTag ids={[h._device_id]} />}
+              </>,
+              actions: handshakeMenu(h),
+            })}
           />
         </Card>
 

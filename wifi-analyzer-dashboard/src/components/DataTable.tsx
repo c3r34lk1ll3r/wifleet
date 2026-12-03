@@ -7,6 +7,8 @@
 // - Sticky header; CSV / JSON export of the filtered rows (all pages).
 // - Skeleton only on the first load; an empty state that says why (filters
 //   vs. the caller's text, e.g. offline devices).
+// - [R2] `mobileRow`: below 576 px rows render as compact cards (title,
+//   tags, signal, ⋯) instead of a horizontally scrolling table.
 // - [T2] `live`: rows that arrive later (live events) wait behind a
 //   "+N new · Show" pill instead of jumping into the table under the cursor;
 //   a Live switch freezes the view entirely. Existing rows still update in
@@ -18,7 +20,9 @@ import {
   Button,
   Checkbox,
   Dropdown,
+  Grid,
   Input,
+  Pagination,
   Popover,
   Segmented,
   Skeleton,
@@ -33,6 +37,7 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { DownloadOutlined, SearchOutlined, SettingOutlined } from "@ant-design/icons";
 import { downloadText, exportFileName, toCsv } from "../utils/exportRows";
+import { SignalCell } from "./cells";
 
 const { Text } = Typography;
 
@@ -46,6 +51,17 @@ export interface ChipFilter<T> {
 }
 
 export type Density = "small" | "middle" | "large";
+
+/** [R2] How one row reads as a card on a phone. */
+export interface MobileRow {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  tags?: React.ReactNode;
+  signal?: number;
+  /** Usually the row's ⋯ menu. */
+  actions?: React.ReactNode;
+  onClick?: () => void;
+}
 
 interface Settings {
   pageSize: number;
@@ -89,6 +105,8 @@ export interface DataTableProps<T> {
   live?: boolean;
   /** [T2] Changing it (device scope, a Refresh click) shows all current rows. */
   liveResetKey?: string | number;
+  /** [R2] Card layout for phones (below the sm breakpoint). */
+  mobileRow?: (row: T) => MobileRow;
 }
 
 export function DataTable<T extends object>({
@@ -108,7 +126,12 @@ export function DataTable<T extends object>({
   scrollX = 900,
   live = false,
   liveResetKey,
+  mobileRow,
 }: DataTableProps<T>) {
+  const screens = Grid.useBreakpoint();
+  // Before the first measurement `sm` is undefined: assume a wide screen.
+  const asCards = !!mobileRow && screens.sm === false;
+  const [page, setPage] = useState(1);
   const [params, setParams] = useSearchParams();
   const [settings, setSettingsState] = useState<Settings>(() => loadSettings(id));
   const setSettings = useCallback(
@@ -302,6 +325,30 @@ export function DataTable<T extends object>({
 
       {loading ? (
         <Skeleton active paragraph={{ rows: 8 }} />
+      ) : asCards ? (
+        <MobileCards
+          rows={shown}
+          keyOf={keyOf}
+          render={mobileRow!}
+          page={Math.min(page, Math.max(1, Math.ceil(shown.length / settings.pageSize)))}
+          pageSize={settings.pageSize}
+          onPage={(p, size) => {
+            setPage(p);
+            if (size !== settings.pageSize) setSettings({ pageSize: size });
+          }}
+          total={shown.length}
+          noun={noun}
+          empty={
+            rows.length > 0 && activeFilterCount > 0 ? (
+              <Space orientation="vertical">
+                <Text type="secondary">No {noun} match the filters.</Text>
+                <Button size="small" onClick={clearFilters}>Clear filters</Button>
+              </Space>
+            ) : (
+              emptyText
+            )
+          }
+        />
       ) : (
         <Table<T>
           size={settings.density}
@@ -335,5 +382,79 @@ export function DataTable<T extends object>({
         />
       )}
     </Space>
+  );
+}
+
+/** [R2] Rows as compact cards (phones). Plain markup: antd 6 deprecates List. */
+function MobileCards<T>({
+  rows,
+  keyOf,
+  render,
+  page,
+  pageSize,
+  onPage,
+  total,
+  noun,
+  empty,
+}: {
+  rows: T[];
+  keyOf: (r: T) => string;
+  render: (r: T) => MobileRow;
+  page: number;
+  pageSize: number;
+  onPage: (page: number, size: number) => void;
+  total: number;
+  noun: string;
+  empty: React.ReactNode;
+}) {
+  if (rows.length === 0) {
+    return <div style={{ textAlign: "center", padding: "24px 0" }}>{empty}</div>;
+  }
+  const slice = rows.slice((page - 1) * pageSize, page * pageSize);
+  return (
+    <div>
+      <div role="list" aria-label={noun} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {slice.map((r) => {
+          const m = render(r);
+          return (
+            <div
+              key={keyOf(r)}
+              role="listitem"
+              className="data-card"
+              onClick={m.onClick}
+              onKeyDown={(e) => {
+                if (m.onClick && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+                  e.preventDefault();
+                  m.onClick();
+                }
+              }}
+              tabIndex={m.onClick ? 0 : undefined}
+              style={{ cursor: m.onClick ? "pointer" : undefined }}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis" }}>{m.title}</div>
+                  {m.subtitle && <div style={{ marginTop: 2 }}>{m.subtitle}</div>}
+                </div>
+                {m.signal !== undefined && <SignalCell dbm={m.signal} />}
+                {m.actions && <div onClick={(e) => e.stopPropagation()}>{m.actions}</div>}
+              </div>
+              {m.tags && <div style={{ marginTop: 6, display: "flex", flexWrap: "wrap", gap: 4 }}>{m.tags}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}>
+        <Pagination
+          size="small"
+          current={page}
+          pageSize={pageSize}
+          total={total}
+          onChange={onPage}
+          showSizeChanger={false}
+          showTotal={(t) => `${t} ${noun}`}
+        />
+      </div>
+    </div>
   );
 }
