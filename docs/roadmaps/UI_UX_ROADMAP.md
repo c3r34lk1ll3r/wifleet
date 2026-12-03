@@ -851,6 +851,10 @@ Every item that touches data must keep `device_id` flowing through `buildProxyUr
         named.
       - Verified per device with mock agents: one add each; edit / delete only on the
         entry's device; unknown device 404.
+  - `access-points/detail`: 975 → 239 lines (header, loading, tab labels).
+    - `ApOverviewTab.tsx`: stats, basic information, traffic.
+    - `ApSignalTab.tsx`: RSSI chart, map / scatter and its toggle.
+    - `ApRelatedTabs.tsx`: alerts, handshakes, clients, capabilities.
 - [x] **M2 — Frontend tests.** Use Vitest and React Testing Library for the new shared pieces
   (`PageContainer`, device-scope context, `DataTable`, offline and empty states). Add a Playwright
   smoke script that repeats this audit: sign up, add an unreachable device, visit every route,
