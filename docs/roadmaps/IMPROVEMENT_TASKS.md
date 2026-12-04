@@ -405,7 +405,7 @@ C.1 shared infra → C1 → C3 → C2 → C6 → C4 → C13 → C10 → C8 → C
 - [ ] **D25 — Toast notifications for client events**
   Real-time popup when clients connect/disconnect. WebSocket event exists (`rogue_ap_client_connected`) but UI only refreshes data silently.
 
-- [ ] **D26 — Alert integration on Rogue AP page**
+- [x] **D26 — Alert integration on Rogue AP page** *(2026-12-04, = ROGUE_AP D3)*
   Show relevant defense alerts (evil_twin, karma_attack, beacon_flood) filtered to current device/interface.
 
 - [ ] **D27 — Client history in SQLite**

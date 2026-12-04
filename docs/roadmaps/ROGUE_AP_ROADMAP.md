@@ -103,7 +103,8 @@ A3 (client history → SQLite), U1 (presets), U3 (sessions), U5 (toasts), U6
   The agent writes MANA activity to log files (`mana_outfile`, `ssids_*.log`) and captures credentials to `mana_creds.txt`, but there's no way to view these in the dashboard. Operators must SSH into the device to read logs.
   **Fix:** Add an API endpoint to stream/tail log files, and add a "Logs" tab or panel to the Rogue AP page showing real-time MANA output.
 
-- [ ] **D3 — No connection between Rogue AP and detected threats**
+- [x] **D3 — No connection between Rogue AP and detected threats**
+  **Done (2026-12-04):** `components/RogueApAlerts.tsx` — an "Active threats on this device" card at the top of the Status tab, using the shared `useAlerts(deviceId, true)` query (device-scoped, "…across all devices" in All). Priority types (evil_twin, karma_attack, beacon_flood, auth_flood) first (`alertDisplay.ts`, unit-tested); rows link to `/defense/alerts/:id`.
   The dashboard has a full rogue detection system (21 alert types, whitelist, config) under Defense > Configuration, but the Rogue AP page has no link to it. An operator running a rogue AP doesn't see if their own AP is triggering detections on other monitored devices — or more importantly, if competing rogue APs are detected.
   **Fix:** Add an "Alerts" panel or badge to the Rogue AP page showing relevant active alerts (especially `evil_twin`, `karma_attack`, `beacon_flood`) filtered to the current device/interface.
 
@@ -118,7 +119,8 @@ A3 (client history → SQLite), U1 (presets), U3 (sessions), U5 (toasts), U6
   **Fix:** When an AP is selected from the dropdown, auto-fill channel, security, and optionally BSSID to clone the target AP accurately.
   **Done:** Implemented in `ConfigTab.tsx` via the Target BSSID `AutoComplete` (auto-fills SSID, channel, security on select), and the same picker is now mirrored in `DeployWizardTab.tsx` so the Deploy section's Configure-AP step gets the same clone-from-scan behavior.
 
-- [ ] **D6 — No indication of which interface modes are suitable**
+- [x] **D6 — No indication of which interface modes are suitable**
+  **Done (2026-12-04):** both interface dropdowns in `ConfigTab.tsx` tag each option by suitability — `master` → "in use" (warning), `monitor` → "monitor", managed/unknown → untagged. Informational; options stay enabled.
   The interface dropdown shows all interfaces with their current mode (e.g., "wlan0 (master)"), but doesn't indicate which are suitable for AP mode. An interface already in "master" mode means hostapd is already running on it.
   **Fix:** Filter or tag interfaces by suitability. Warn if the selected interface is already in use (master/monitor mode).
 

@@ -24,7 +24,7 @@ import {
   SettingOutlined,
   ClusterOutlined,
 } from "@ant-design/icons";
-import { ConfigTab, StatusTab, ClientsTab, SetupTab } from "./components";
+import { ConfigTab, StatusTab, ClientsTab, SetupTab, RogueApAlerts } from "./components";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { isErrorResponse, getErrorMessage } from "./errorUtils";
 import {
@@ -380,8 +380,9 @@ export const RogueAPPage: React.FC = () => {
 
   // ====================== Helpers ======================
 
+  // [D6] Carry supports_monitor so ConfigTab can hint at interface suitability.
   const getAllInterfaces = () =>
-    deviceInfo?.interfaces?.map(i => ({ name: i.name, mode: i.mode })) ?? [];
+    deviceInfo?.interfaces?.map(i => ({ name: i.name, mode: i.mode, supports_monitor: i.supports_monitor })) ?? [];
 
   const isDhcpRunning = () =>
     activeAttacks.some(a => a.attack_type === 'dhcp_server' &&
@@ -881,12 +882,17 @@ export const RogueAPPage: React.FC = () => {
               selectedInterface={selectedInterface} selectedDeviceId={selectedDeviceId} />
           )},
           { key: "status", label: <span><InfoCircleOutlined />{isMobile ? '' : ' Status'}{hostapdAlive ? <Badge dot offset={[4, -2]} /> : null}</span>, children: (
-            <StatusTab selectedInterface={selectedInterface} selectedDeviceId={selectedDeviceId}
-              manaStatusLoading={manaStatusLoading} manaStatus={manaStatus}
-              eventLog={eventLog} eventTypeColor={eventTypeColor}
-              handleEnableAp={handleEnableAp} handleDisableAp={handleDisableAp}
-              handleStopAp={handleStopAp}
-              onNavigateToConfig={onNavigateToConfig} />
+            <>
+              {/* [D3/D26] Active rogue-detection alerts on the controlled device,
+                  visible whether or not an AP is currently running. */}
+              <RogueApAlerts deviceId={selectedDeviceId} />
+              <StatusTab selectedInterface={selectedInterface} selectedDeviceId={selectedDeviceId}
+                manaStatusLoading={manaStatusLoading} manaStatus={manaStatus}
+                eventLog={eventLog} eventTypeColor={eventTypeColor}
+                handleEnableAp={handleEnableAp} handleDisableAp={handleDisableAp}
+                handleStopAp={handleStopAp}
+                onNavigateToConfig={onNavigateToConfig} />
+            </>
           )},
           { key: "captured", label: <span><UserOutlined />{isMobile ? '' : ' Captured Data'}{(manaStatus?.client_count ?? 0) > 0 ? <Badge count={manaStatus?.client_count} size="small" offset={[6, -2]} /> : null}</span>, children: (
             <ClientsTab manaStatus={manaStatus} allClients={allClients}

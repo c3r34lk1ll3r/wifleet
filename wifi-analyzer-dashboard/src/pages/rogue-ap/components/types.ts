@@ -7,6 +7,9 @@ import type { AccessPoint } from "../../../types/accessPoint";
 export interface InterfaceOption {
   name: string;
   mode: string;
+  // [D6] Whether the interface can be put into monitor mode (carried for
+  // suitability hints in the Config dropdowns).
+  supports_monitor?: boolean;
 }
 
 export interface DHCPLease {

@@ -2,7 +2,7 @@
 import React from "react";
 import {
   Card, Typography, Form, Input, InputNumber, Select, Switch, Row, Col,
-  Divider, Space, Tooltip, Button, Badge, AutoComplete, Alert, Table, theme } from "antd";
+  Divider, Space, Tooltip, Button, Badge, AutoComplete, Alert, Table, Tag, theme } from "antd";
 import type { Rule, RuleRender } from "antd/es/form";
 import {
   PlayCircleOutlined, StopOutlined, UserOutlined, InfoCircleOutlined, DeleteOutlined,
@@ -20,6 +20,16 @@ import {
 import { mapApSecurityToFormValue } from "../../../utils/deepLinks";
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
+
+// [D6] Interface suitability hint. A 'master' interface already has hostapd
+// running on it (in use); a 'monitor' interface is a sniffer. Anything else
+// (managed/unknown) is suitable, so it gets no extra tag. Informational only —
+// options are never disabled.
+const interfaceSuitabilityTag = (mode: string): React.ReactNode => {
+  if (mode === "master") return <Tag color="warning">in use</Tag>;
+  if (mode === "monitor") return <Tag>monitor</Tag>;
+  return null;
+};
 
 // [B11] SSID validation — IEEE 802.11 limits SSID to 32 bytes.
 const ssidByteLength = (s: string): number => new TextEncoder().encode(s).length;
@@ -145,7 +155,9 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
             <Select placeholder="Select interface" aria-label="Rogue AP interface"
               onChange={(v) => setSelectedInterface(v)}>
               {getAllInterfaces().map(iface => (
-                <Option key={iface.name} value={iface.name}>{iface.name} ({iface.mode})</Option>
+                <Option key={iface.name} value={iface.name}>
+                  {iface.name} ({iface.mode}) {interfaceSuitabilityTag(iface.mode)}
+                </Option>
               ))}
             </Select>
           </Form.Item>
@@ -423,7 +435,9 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
           <Form.Item name="interface" label="Interface" rules={[{ required: true }]}>
             <Select placeholder="Select interface" aria-label="DHCP server interface">
               {getAllInterfaces().map(iface => (
-                <Option key={iface.name} value={iface.name}>{iface.name} ({iface.mode})</Option>
+                <Option key={iface.name} value={iface.name}>
+                  {iface.name} ({iface.mode}) {interfaceSuitabilityTag(iface.mode)}
+                </Option>
               ))}
             </Select>
           </Form.Item>

@@ -5,3 +5,5 @@ export { ClientsTab } from "./ClientsTab";
 export { SetupTab } from "./SetupTab";
 // [C5]
 export { RogueApEmptyState } from "./RogueApEmptyState";
+// [D3/D26]
+export { RogueApAlerts } from "./RogueApAlerts";
