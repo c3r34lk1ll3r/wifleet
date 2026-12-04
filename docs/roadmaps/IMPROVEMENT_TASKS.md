@@ -430,11 +430,11 @@ C.1 shared infra → C1 → C3 → C2 → C6 → C4 → C13 → C10 → C8 → C
   - **API client** (`src/services/apiService.ts`): `fetchChannelAnalysis(deviceId?)`.
   - **Routing** (`src/App.tsx`): new resource `spectrum-analysis` with `BarChartOutlined` icon under the Monitoring group, route `/spectrum-analysis`.
 
-- [ ] **D30 — Warn on Karma + WPA3 incompatibility**
+- [x] **D30 — Warn on Karma + WPA3 incompatibility** *(2026-12-04, = ROGUE_AP H2)*
   Karma only works on open/WPA-PSK. SAE handshake requires AP-specific PMK — Karma cannot impersonate. Currently silently fails.
   **Fix:** Frontend warning + agent rejection of the combination.
 
-- [ ] **D31 — 5GHz VHT configuration**
+- [x] **D31 — 5GHz VHT configuration** *(2026-12-04, = ROGUE_AP H4)*
   When channel > 14, missing `vht_oper_chwidth`, `vht_oper_centr_freq_seg0_idx`, `ht_capab`. Falls back to 20MHz legacy.
   **Fix:** Calculate VHT center frequency from channel and add proper VHT config.
 

@@ -589,12 +589,18 @@ pub async fn mana_attack(
                     } else {
                         ""
                     };
+                    let mut message = format!(
+                        "Rogue AP started ({} mode{}): SSID '{}' on {} channel {}",
+                        mode, eap_info, ssid, payload.interface, payload.channel
+                    );
+                    // [H2] Karma + WPA3/SAE silently fails — surface a warning
+                    // in the response (the AP still starts).
+                    if let Some(w) = config::karma_wpa3_warning(&payload) {
+                        message.push_str(&format!(" — Warning: {}", w));
+                    }
                     Ok(Json(ManaResponse {
                         success: true,
-                        message: format!(
-                            "Rogue AP started ({} mode{}): SSID '{}' on {} channel {}",
-                            mode, eap_info, ssid, payload.interface, payload.channel
-                        ),
+                        message,
                         pid: Some(child_pid),
                         config_path: Some(config_path),
                         ssid_log_path: None,

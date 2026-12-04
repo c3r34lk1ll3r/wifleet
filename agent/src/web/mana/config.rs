@@ -4,6 +4,46 @@
 
 use super::*;
 
+// ==================== Config helpers ====================
+
+/// [H2] Karma cannot impersonate a WPA3/SAE network: SAE derives an AP-specific
+/// PMK, so a rogue AP can't masquerade as the real one for probing clients and
+/// the Karma attack silently fails. Returns a warning (never rejects the
+/// request) only when Karma is enabled AND the chosen security is WPA3.
+pub(super) fn karma_wpa3_warning(req: &ManaRequest) -> Option<String> {
+    let karma = req.karma_enabled == Some(true);
+    let is_wpa3 = req
+        .security
+        .as_deref()
+        .map(|s| s.eq_ignore_ascii_case("wpa3"))
+        == Some(true);
+    if karma && is_wpa3 {
+        Some(
+            "Karma has no effect with WPA3/SAE because clients cannot be impersonated \
+             (SAE needs an AP-specific PMK). Use an open or WPA2 network for Karma."
+                .to_string(),
+        )
+    } else {
+        None
+    }
+}
+
+/// [H4] Map a 5 GHz control channel to the segment-0 center channel of the
+/// 80 MHz block it belongs to (`vht_oper_centr_freq_seg0_idx`). Returns `None`
+/// for channels outside the known 80 MHz blocks, in which case the AP stays at
+/// 20 MHz legacy.
+pub(super) fn vht_seg0_center_channel(channel: u32) -> Option<u32> {
+    match channel {
+        36 | 40 | 44 | 48 => Some(42),
+        52 | 56 | 60 | 64 => Some(58),
+        100 | 104 | 108 | 112 => Some(106),
+        116 | 120 | 124 | 128 => Some(122),
+        132 | 136 | 140 | 144 => Some(138),
+        149 | 153 | 157 | 161 => Some(155),
+        _ => None,
+    }
+}
+
 // ==================== Config Generation ====================
 
 pub(super) fn generate_hostapd_config(
@@ -30,6 +70,26 @@ pub(super) fn generate_hostapd_config(
         c.push_str("hw_mode=a\n");
         c.push_str("ieee80211n=1\n");
         c.push_str("ieee80211ac=1\n");
+        // [H4] Enable VHT 80 MHz when the control channel maps to a known
+        // 80 MHz segment-0 block. Channels with no mapping stay at 20 MHz
+        // legacy (no VHT width directives emitted).
+        let channel = config.channel as u32;
+        if let Some(center) = vht_seg0_center_channel(channel) {
+            // HT40+ when the control channel is the lower member of its 40 MHz
+            // pair, HT40- otherwise.
+            let ht40_plus = matches!(
+                channel,
+                36 | 44 | 52 | 60 | 100 | 108 | 116 | 124 | 132 | 140 | 149 | 157
+            );
+            if ht40_plus {
+                c.push_str("ht_capab=[HT40+]\n");
+            } else {
+                c.push_str("ht_capab=[HT40-]\n");
+            }
+            c.push_str("vht_capab=[SHORT-GI-80]\n");
+            c.push_str("vht_oper_chwidth=1\n");
+            c.push_str(&format!("vht_oper_centr_freq_seg0_idx={}\n", center));
+        }
     } else {
         c.push_str("hw_mode=g\n");
         c.push_str("ieee80211n=1\n");
@@ -317,5 +377,73 @@ mod tests {
         assert!(cfg.contains("karma_ssid_list_file="));
         // handshake capture directive supported by the fork
         assert!(cfg.contains("karma_wpaout="));
+    }
+
+    // ---------- [H2] Karma + WPA3 warning ----------
+
+    #[test]
+    fn karma_wpa3_warns() {
+        let mut req = base_req();
+        req.karma_enabled = Some(true);
+        req.security = Some("wpa3".to_string());
+        req.password = Some("supersecret".to_string());
+        let warn = karma_wpa3_warning(&req);
+        assert!(warn.is_some(), "karma+wpa3 should warn");
+        let msg = warn.unwrap();
+        assert!(msg.to_lowercase().contains("karma"));
+        assert!(msg.to_lowercase().contains("wpa3") || msg.to_lowercase().contains("sae"));
+    }
+
+    #[test]
+    fn karma_non_wpa3_does_not_warn() {
+        // karma on + wpa2 → no warning
+        let mut req = base_req();
+        req.karma_enabled = Some(true);
+        req.security = Some("wpa2".to_string());
+        req.password = Some("supersecret".to_string());
+        assert!(karma_wpa3_warning(&req).is_none());
+
+        // karma off + wpa3 → no warning
+        let mut req = base_req();
+        req.karma_enabled = Some(false);
+        req.security = Some("wpa3".to_string());
+        assert!(karma_wpa3_warning(&req).is_none());
+    }
+
+    // ---------- [H4] 5 GHz VHT 80 MHz ----------
+
+    #[test]
+    fn vht_center_channel_mapping() {
+        assert_eq!(vht_seg0_center_channel(36), Some(42));
+        assert_eq!(vht_seg0_center_channel(149), Some(155));
+        assert_eq!(vht_seg0_center_channel(165), None);
+        assert_eq!(vht_seg0_center_channel(6), None);
+    }
+
+    #[test]
+    fn channel_36_emits_vht_80mhz() {
+        let mut req = base_req();
+        req.channel = 36;
+        req.security = Some("wpa2".to_string());
+        req.password = Some("supersecret".to_string());
+        let cfg = render(&req);
+        assert!(cfg.contains("hw_mode=a"));
+        assert!(cfg.contains("ieee80211ac=1"));
+        assert!(cfg.contains("vht_oper_centr_freq_seg0_idx=42"));
+        assert!(cfg.contains("vht_oper_chwidth=1"));
+        assert!(cfg.contains("ht_capab=[HT40+]"));
+    }
+
+    #[test]
+    fn channel_6_has_no_vht() {
+        let mut req = base_req();
+        req.channel = 6;
+        req.security = Some("wpa2".to_string());
+        req.password = Some("supersecret".to_string());
+        let cfg = render(&req);
+        assert!(cfg.contains("hw_mode=g"));
+        assert!(!cfg.contains("vht_oper_centr_freq_seg0_idx"));
+        assert!(!cfg.contains("vht_oper_chwidth"));
+        assert!(!cfg.contains("ht_capab="));
     }
 }

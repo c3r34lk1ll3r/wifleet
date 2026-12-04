@@ -3,6 +3,82 @@
 
 use super::*;
 
+/// [A5] Merge the freshly-sampled `current` clients into `history`, returning
+/// the updated history and whether anything actually changed. Pure and
+/// deterministic: the "now" timestamp for freshly-disconnected clients is
+/// passed in rather than read from the clock. Mirrors the previous in-place
+/// merge exactly (update existing by MAC; push new clients; mark absent
+/// previously-connected clients as disconnected), but reports `changed` so the
+/// caller can skip rewriting the file when nothing moved.
+fn merge_client_history(
+    mut history: Vec<ManaClientInfo>,
+    current: &[ManaClientInfo],
+    now: &str,
+) -> (Vec<ManaClientInfo>, bool) {
+    let mut changed = false;
+
+    for client in current {
+        if let Some(existing) = history
+            .iter_mut()
+            .find(|c| c.mac_address == client.mac_address)
+        {
+            if existing.signal_strength != client.signal_strength {
+                existing.signal_strength = client.signal_strength;
+                changed = true;
+            }
+            if existing.rx_bytes != client.rx_bytes {
+                existing.rx_bytes = client.rx_bytes;
+                changed = true;
+            }
+            if existing.tx_bytes != client.tx_bytes {
+                existing.tx_bytes = client.tx_bytes;
+                changed = true;
+            }
+            if existing.rx_packets != client.rx_packets {
+                existing.rx_packets = client.rx_packets;
+                changed = true;
+            }
+            if existing.tx_packets != client.tx_packets {
+                existing.tx_packets = client.tx_packets;
+                changed = true;
+            }
+            if existing.inactive_time != client.inactive_time {
+                existing.inactive_time = client.inactive_time;
+                changed = true;
+            }
+            if !existing.is_connected {
+                existing.is_connected = true;
+                changed = true;
+            }
+            if existing.disconnected_time.is_some() {
+                existing.disconnected_time = None;
+                changed = true;
+            }
+            // [D30] Only overwrite attempted_ssid when the new sample has one —
+            // a temporarily missing Karma map lookup shouldn't erase history.
+            if client.attempted_ssid.is_some() && existing.attempted_ssid != client.attempted_ssid {
+                existing.attempted_ssid = client.attempted_ssid.clone();
+                changed = true;
+            }
+        } else {
+            history.push(client.clone());
+            changed = true;
+        }
+    }
+
+    // [A4] Use &str references instead of cloning Strings for MAC comparison
+    let current_macs: Vec<&str> = current.iter().map(|c| c.mac_address.as_str()).collect();
+    for hist_client in history.iter_mut() {
+        if !current_macs.contains(&hist_client.mac_address.as_str()) && hist_client.is_connected {
+            hist_client.is_connected = false;
+            hist_client.disconnected_time = Some(now.to_string());
+            changed = true;
+        }
+    }
+
+    (history, changed)
+}
+
 fn save_clients_to_history(interface: &str, clients: &[ManaClientInfo]) {
     use chrono::Utc;
     use std::fs;
@@ -10,7 +86,7 @@ fn save_clients_to_history(interface: &str, clients: &[ManaClientInfo]) {
     let history_file = format!("{}/clients_history_{}.json", WORK_DIR, interface);
 
     // [A11] Log parse error before falling back to empty — corrupted JSON shouldn't go unnoticed
-    let mut history: Vec<ManaClientInfo> = if let Ok(content) = fs::read_to_string(&history_file) {
+    let history: Vec<ManaClientInfo> = if let Ok(content) = fs::read_to_string(&history_file) {
         match serde_json::from_str(&content) {
             Ok(h) => h,
             Err(e) => {
@@ -26,36 +102,13 @@ fn save_clients_to_history(interface: &str, clients: &[ManaClientInfo]) {
         Vec::new()
     };
 
-    for client in clients {
-        if let Some(existing) = history
-            .iter_mut()
-            .find(|c| c.mac_address == client.mac_address)
-        {
-            existing.signal_strength = client.signal_strength;
-            existing.rx_bytes = client.rx_bytes;
-            existing.tx_bytes = client.tx_bytes;
-            existing.rx_packets = client.rx_packets;
-            existing.tx_packets = client.tx_packets;
-            existing.inactive_time = client.inactive_time;
-            existing.is_connected = true;
-            existing.disconnected_time = None;
-            // [D30] Only overwrite attempted_ssid when the new sample has one —
-            // a temporarily missing Karma map lookup shouldn't erase history.
-            if client.attempted_ssid.is_some() {
-                existing.attempted_ssid = client.attempted_ssid.clone();
-            }
-        } else {
-            history.push(client.clone());
-        }
-    }
+    let now = Utc::now().to_rfc3339();
+    let (history, changed) = merge_client_history(history, clients, &now);
 
-    // [A4] Use &str references instead of cloning Strings for MAC comparison
-    let current_macs: Vec<&str> = clients.iter().map(|c| c.mac_address.as_str()).collect();
-    for hist_client in history.iter_mut() {
-        if !current_macs.contains(&hist_client.mac_address.as_str()) && hist_client.is_connected {
-            hist_client.is_connected = false;
-            hist_client.disconnected_time = Some(Utc::now().to_rfc3339());
-        }
+    // [A5] Only rewrite the file when the merge actually changed something —
+    // avoids a disk write on every poll when clients are idle.
+    if !changed {
+        return;
     }
 
     if let Ok(json) = serde_json::to_string_pretty(&history) {
@@ -641,4 +694,59 @@ pub async fn get_mana_status(Path(interface): Path<String>) -> Json<ManaStatusRe
         event_log,
         wps_status: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A connected client with the given MAC; all counters zeroed.
+    fn client(mac: &str) -> ManaClientInfo {
+        ManaClientInfo {
+            mac_address: mac.to_string(),
+            signal_strength: -50,
+            connected_time: "10s".to_string(),
+            disconnected_time: None,
+            inactive_time: 0,
+            rx_bytes: 0,
+            tx_bytes: 0,
+            rx_packets: 0,
+            tx_packets: 0,
+            vendor: "Unknown".to_string(),
+            is_connected: true,
+            attempted_ssid: None,
+        }
+    }
+
+    #[test]
+    fn merge_adds_new_client() {
+        let (history, changed) = merge_client_history(Vec::new(), &[client("AA:BB")], "NOW");
+        assert!(changed);
+        assert_eq!(history.len(), 1);
+        assert!(history[0].is_connected);
+    }
+
+    #[test]
+    fn merge_identical_resample_is_unchanged() {
+        let existing = vec![client("AA:BB")];
+        // Resample the same client with identical fields.
+        let (history, changed) = merge_client_history(existing, &[client("AA:BB")], "NOW");
+        assert!(!changed, "identical resample must not report a change");
+        assert_eq!(history.len(), 1);
+        assert!(history[0].is_connected);
+    }
+
+    #[test]
+    fn merge_marks_absent_client_disconnected() {
+        let existing = vec![client("AA:BB")];
+        // No current clients → the previously-connected one goes offline.
+        let (history, changed) = merge_client_history(existing, &[], "2026-12-04T00:00:00+00:00");
+        assert!(changed);
+        assert_eq!(history.len(), 1);
+        assert!(!history[0].is_connected);
+        assert_eq!(
+            history[0].disconnected_time.as_deref(),
+            Some("2026-12-04T00:00:00+00:00")
+        );
+    }
 }

@@ -57,7 +57,8 @@ A3 (client history → SQLite), U1 (presets), U3 (sessions), U5 (toasts), U6
   `generate_mana_config()` sets `wpa_key_mgmt=SAE` and `ieee80211w=2` but omits `sae_pwe=2` (or 1). On modern hostapd (>= 2.10), this causes SAE negotiation failures on most clients. Without it, SAE may fall back to hunting-and-pecking only, which some newer clients reject.
   **Fix:** Add `sae_pwe=2\n` after `ieee80211w=2` for hash-to-element + H&P support.
 
-- [ ] **H2 — WPA3 with MANA/Karma is incompatible** `agent/src/web/mana.rs:290-317`
+- [x] **H2 — WPA3 with MANA/Karma is incompatible** `agent/src/web/mana.rs:290-317`
+  **Done (2026-12-04):** `mana/config.rs::karma_wpa3_warning()` (pure, unit-tested) returns a warning when `karma_enabled && security==wpa3`; `mana/mod.rs` appends it to the start response's message. The AP still starts (not rejected), matching the "at least warn" guidance.
   When `karma_enabled=true` and `security=wpa3`, the config generates both `enable_mana=1` and `wpa_key_mgmt=SAE`. hostapd-mana's Karma attack only works on open or WPA-PSK networks — SAE handshake requires AP-specific PMK derivation so Karma cannot impersonate networks. This will silently fail.
   **Fix:** Frontend should warn user that Karma + WPA3 is unsupported. Agent should reject the combination or at least return a warning in the response.
 
@@ -67,7 +68,8 @@ A3 (client history → SQLite), U1 (presets), U3 (sessions), U5 (toasts), U6
 
 ### Medium Priority
 
-- [ ] **H4 — No 802.11ac VHT settings for 5GHz** `agent/src/web/mana.rs:236-242`
+- [x] **H4 — No 802.11ac VHT settings for 5GHz** `agent/src/web/mana.rs:236-242`
+  **Done (2026-12-04):** `mana/config.rs::vht_seg0_center_channel()` maps a control channel to its 80 MHz segment-0 center; the `channel>14` branch emits `ht_capab=[HT40+/-]`, `vht_capab=[SHORT-GI-80]`, `vht_oper_chwidth=1`, `vht_oper_centr_freq_seg0_idx=<center>` for known 80 MHz blocks, else keeps 20 MHz. Unit-tested. NOTE: the on-air effect (that the adapter honours VHT80) is unverified — no WiFi hardware in the build env.
   When `channel > 14`, the config sets `hw_mode=a` + `ieee80211ac=1` but omits the required VHT capability and operating channel width settings (`vht_oper_chwidth`, `vht_oper_centr_freq_seg0_idx`, `ht_capab`). Without these, the AP falls back to 20MHz legacy mode, severely limiting throughput and making the rogue AP suspicious to users.
   **Fix:** Calculate VHT center frequency from the selected channel and add proper VHT configuration.
 
@@ -166,7 +168,8 @@ A3 (client history → SQLite), U1 (presets), U3 (sessions), U5 (toasts), U6
   `get_detailed_clients()` sets `connected_time: Utc::now().to_rfc3339()` for every poll cycle. The actual connection time is lost — it should be tracked from first appearance.
   **Fix:** Track first-seen time in the client history. Only set `connected_time` when a client appears for the first time; preserve it on subsequent polls.
 
-- [ ] **A5 — No rate limiting on config file writes**
+- [x] **A5 — No rate limiting on config file writes**
+  **Done (2026-12-04):** `mana/status.rs::merge_client_history()` (pure, unit-tested) reports a `changed` flag; `save_clients_to_history` skips the serialize+write when nothing changed.
   Every call to `get_mana_status()` (polled every 5s) calls `save_clients_to_history()` which writes a JSON file. Under normal operation this is fine, but with many interfaces or aggressive polling it could cause I/O overhead.
   **Fix:** Only write history when the client set has actually changed (compare MACs before writing).
 
