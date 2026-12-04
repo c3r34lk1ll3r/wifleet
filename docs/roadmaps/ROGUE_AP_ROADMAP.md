@@ -6,6 +6,49 @@ Legend: `[ ]` pending · `[x]` completed · `[~]` in progress
 
 ---
 
+## Reconciliation (2026-12-04) — read this first
+
+This file and `IMPROVEMENT_TASKS.md` predate the 35-commit hostapd-realign work
+(now on `master`), which split `agent/src/web/mana.rs` into `agent/src/web/mana/`
+(`config.rs`, `mod.rs`, `status.rs`, `logs.rs`, `events.rs`, `eap.rs`) and
+implemented many items below **without ticking them**. The checkboxes further
+down are therefore unreliable; the true state, verified against the code on
+2026-12-04, is:
+
+**Already implemented (evidence in current code):**
+- **H1** `sae_pwe=2` — `mana/config.rs:127`.
+- **H3** `loud_mode` defaults to `false` — `mana/config.rs:224`, `mana/mod.rs:399`.
+- **H5** stop restores monitor mode — `mana/mod.rs:700-716`.
+- **H6** the `ip link set <iface> address` call was removed; BSSID is the
+  `bssid=` directive only — `mana/config.rs:24-26`, note at `mana/mod.rs:515`.
+- **H7, H8, A0, A1 (log read), A2** — see their own `[x]` notes below.
+- **A1 (hardcoded path)** / `IMPROVEMENT_TASKS` A1 — hostapd is run via `PATH`
+  (`Command::new("hostapd")`, `mana/mod.rs:520`) with a capability probe
+  (`check_hostapd_karma_support`), not a hardcoded path.
+- **A4** `connected_time` is the real station duration (`status.rs:494`), not
+  `Utc::now()`.
+- **D1** captured handshakes shown (consolidated "Captured Data", see A1 note).
+- **D4** historical data shown when stopped — `StatusTab.tsx` `hasHistoricalData`.
+- **D5** SSID auto-fill — see its `[x]` note.
+- **D7 / D8 / D10 / A6** DHCP-to-AP interface linkage, interface IP assignment,
+  client traffic capture, and NAT/forwarding — `components/NatCaptureSection.tsx`.
+- **U2** attack wizard — `DeployWizardTab.tsx` (`IMPROVEMENT_TASKS` D14).
+
+**Open and done in this pass (2026-12-04), each verifiable without hardware:**
+- **H2** guard Karma + WPA3 (incompatible) — reject/warn in config generation.
+- **H4** 5 GHz VHT (80 MHz width + center-freq segment + capabs).
+- **A5** only write client history when the client set changed.
+- **D3 / `IMPROVEMENT_TASKS` D26** surface active rogue-detection alerts on the
+  Rogue AP page.
+- **D6** tag interface suitability (in-use / monitor) in the config dropdown.
+
+**Deferred — need real WiFi hardware + root + hostapd to validate, or are large
+new subsystems (not in this pass):** D2 (log streaming), D9 (captive portal),
+A3 (client history → SQLite), U1 (presets), U3 (sessions), U5 (toasts), U6
+(mode in status bar), the hashcat pipeline and multi-device coordinated attacks.
+
+---
+
 ## Section 1 — Hostapd Config Logic Issues (Agent)
 
 ### High Priority

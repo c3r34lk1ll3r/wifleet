@@ -6,6 +6,24 @@ Legend: `[ ]` pending · `[x]` completed · `[~]` in progress
 
 ---
 
+## Reconciliation (2026-12-04)
+
+The authoritative, code-verified status for the rogue-AP work lives in
+`ROGUE_AP_ROADMAP.md` → "Reconciliation (2026-12-04)". The checkboxes below
+predate the hostapd-realign refactor and are unreliable. In this file's terms:
+
+- **Already done** (not ticked here): A1 (hostapd path — now `PATH` + capability
+  probe), D3 (interface mode restored on stop), D14 (wizard), D20 (CSV/JSON
+  export on the capture tables via the shared `DataTable`).
+- **Done in the 2026-12-04 pass:** D30 (Karma + WPA3 warning), D31 (5 GHz VHT),
+  D26 (alert integration on the Rogue AP page). Ticked below.
+- **Deferred (hardware-bound or large):** D15 (presets), D16 (log streaming),
+  D18 (captive portal), D19 is done (traffic capture, see `NatCaptureSection`),
+  D22 (hashcat pipeline), D23 (sessions), D25 (toasts), D27 (SQLite history),
+  D28 (multi-device coordinated attacks).
+
+---
+
 ## Section A — Code Quality (Agent / Rust)
 
 ### Critical
