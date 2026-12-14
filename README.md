@@ -89,7 +89,7 @@ The dashboard is **multi-device**: register several agents (e.g. a Raspberry Pi 
 
 - **Linux** (the agent uses raw sockets and monitor mode; it will not run on macOS/Windows).
 - A **monitor-mode-capable WiFi adapter**.
-- **Rust** (stable, 2024 edition) and **Node.js 18+**.
+- **Rust** (stable, 2024 edition) and **Node.js 22.12+** (CI uses 24).
 - System tools the agent shells out to — see [`agent/DEPENDENCIES.md`](agent/DEPENDENCIES.md). Core: `iw`, `ip`, `iptables`. Attacks: `mdk4`, `hostapd`, `reaver`/`bully`, `hcxdumptool`, `hcxpcapngtool`, `hashcat`/`aircrack-ng`. The Karma rogue-AP feature additionally needs the patched `hostapd` from its [separate repository](#-rogue-ap--karma-feature-lives-in-a-separate-repository).
 
 ## Quick start
