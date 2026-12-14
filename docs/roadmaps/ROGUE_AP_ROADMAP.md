@@ -227,13 +227,13 @@ U1, U3, U5, U6, D9, A3, A5, H4
 Goal: align the existing MANA/karma rogue-AP code to the directives and
 control-socket commands the **installed** hostapd actually supports
 (`/usr/local/bin/hostapd v2.12-devel …g3f9b7ae07+`, built from
-`/path/to/hostap/`). This is a *realignment*, not a
+the Karma fork, `third_party/hostapd-karma`). This is a *realignment*, not a
 green-field build — karma config, EAP capture, the Unix-socket client, cert
 management, and the dashboard tabs already exist and largely work.
 
 Legend: `[ ]` pending · `[x]` done · `[~]` in progress · `[?]` blocked on decision
 
-**Decision (2026-11-30, confirmed by user):** `/path/to/hostap/`
+**Decision (2026-11-30, confirmed by user):** the Karma fork (`third_party/hostapd-karma`)
 is the **only** hostapd fork — there is no mana-capable build anywhere. The
 `mana_eapsuccess` / `mana_eaptls` / `mana_credout` directives in `config.rs` were
 a typo/error introduced by an earlier session, never a real feature. Therefore
@@ -247,7 +247,7 @@ to work without writing new C and is out of scope.
   `karma_mac_acl_policy`, `karma_mac_file`, `karma_eap_cred_file`,
   `karma_wpaout`. There is **no** `mana_eapsuccess` / `mana_eaptls` /
   `mana_credout` anywhere on disk (checked `hostap/`, `hostapd.zip`, and a
-  full `$HOME` grep — the strings survive only in old `.copilot`
+  full home-directory grep — the strings survive only in old `.copilot`
   session backups).
 - Unknown directive is **fatal**: `config_file.c:5008` final `else` →
   `return 1`; caller `:5097` → `hostapd_config_free(conf); return NULL`.

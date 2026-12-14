@@ -60,3 +60,7 @@ copilot_resume
 /agent/fuzz/corpus/
 /agent/fuzz/artifacts/
 /agent/fuzz/coverage/
+
+# Claude Code local state (per-developer, never commit)
+.claude/
+claude_res

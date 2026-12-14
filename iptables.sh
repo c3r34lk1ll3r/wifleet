@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# iptables-forward.sh
-# Enables IP forwarding between eth0 (WAN/uplink) and wlan0 (LAN/clients)
-# Usage: sudo ./iptables-forward.sh [start|stop|status]
+# iptables.sh
+# Enables IP forwarding + NAT between an uplink (WAN) and the rogue-AP interface (LAN).
+# Usage: sudo WAN=eth0 LAN=wlan0 ./iptables.sh [start|stop|status]
 
-WAN="eth0"
-LAN="wlan0"
+WAN="${WAN:-eth0}"
+LAN="${LAN:-wlan0}"
 
 enable_forwarding() {
     echo "[*] Enabling IP forwarding between $LAN (LAN) <-> $WAN (WAN)"

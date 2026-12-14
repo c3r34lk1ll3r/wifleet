@@ -29,7 +29,7 @@ predate the hostapd-realign refactor and are unreliable. In this file's terms:
 ### Critical
 
 - [ ] **A1 — Hardcoded hostapd path** `agent/src/web/mana.rs:281`
-  Path `/path/to/hostap/hostapd/hostapd` is non-portable and developer-specific. Will fail on any other machine.
+  The path was an absolute, developer-specific path to a local `hostapd` build: non-portable. Will fail on any other machine.
   **Fix:** Use environment variable (`HOSTAPD_BIN`) or config file, falling back to `hostapd` on PATH.
 
 - [x] **A2 — Interface name not validated** `agent/src/web/mana.rs`, `agent/src/web/dhcp.rs`, `agent/src/web/common.rs`
